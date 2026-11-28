@@ -294,5 +294,195 @@
     "original_sha256": "a979ee510024c1ef59b92802078ee317a8a1cfc195f2464411ddaae5d152a3e2",
     "published_sha256": "96edd1dc6e553b21046f48c3e555690811c10d0fc382fd95e77580298f02a56a",
     "changes": "Resized if needed, JPEG re-encoded; responsive display may crop. Map thumbnail resized/WebP encoded where applicable."
+  },
+  "assets/nonsan-photos/final-donam-226595.jpg": {
+    "title": "배롱나무 아래 경내",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=c137a25b8b9f8941c9a76c67f8d8615c",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=c137a25b8b9f8941c9a76c67f8d8615c&file_id=226595&dlgt=N",
+    "media_id": "226595",
+    "original_sha256": "4b74e38ce914ff5acbf407a65485e1f8d707540e6e063aad1e3300440f690f01",
+    "published_sha256": "96eea13c543d62d4aeeb662892e8087dae58e61ab1746c5b3948dd8c8bf1b033",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.24,
+    "year": "2026 (EXIF)"
+  },
+  "assets/map-thumbs/final-donam-226595.webp": {
+    "title": "배롱나무 아래 경내",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=c137a25b8b9f8941c9a76c67f8d8615c",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=c137a25b8b9f8941c9a76c67f8d8615c&file_id=226595&dlgt=N",
+    "media_id": "226595",
+    "original_sha256": "4b74e38ce914ff5acbf407a65485e1f8d707540e6e063aad1e3300440f690f01",
+    "published_sha256": "a2f86c432423fed420c781e67d0b31a86271cd115299c7285d6a4bb44898c8e6",
+    "changes": "Resized to max 480px, WebP encoded for map thumbnail; responsive display may crop.",
+    "crop_vertical_anchor": 0.24,
+    "year": "2026 (EXIF)"
+  },
+  "assets/nonsan-photos/final-donam-226596.jpg": {
+    "title": "누마루에서 본 배롱나무",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=c137a25b8b9f8941c9a76c67f8d8615c",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=c137a25b8b9f8941c9a76c67f8d8615c&file_id=226596&dlgt=N",
+    "media_id": "226596",
+    "original_sha256": "e7a7b7ea005d1a91bee74b3be0725a8925379c13e70765505b803420a0a88184",
+    "published_sha256": "4e637224a3a120104f9d182b58d53aafac8c727f402d03fb0d0c271fdf5fae9f",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.42,
+    "year": "2026 (EXIF)"
+  },
+  "assets/nonsan-photos/final-sunshine-235074.jpg": {
+    "title": "근대 거리와 시계탑",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=763e7a24153495a2f0d109a03e0d5f0d",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=763e7a24153495a2f0d109a03e0d5f0d&file_id=235074&dlgt=N",
+    "media_id": "235074",
+    "original_sha256": "c8f9fba6588907ca2e897d6544ef3a05e104aa47a70c7f95494dfd0d45a86671",
+    "published_sha256": "8619810a5da1078ce0d9ed06a031df79239b2d5a3d31a5dc1c86e8b016e6f97e",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.3,
+    "year": "2026 (EXIF)"
+  },
+  "assets/nonsan-photos/final-sunshine-235071.jpg": {
+    "title": "근대 상점가 전경",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=763e7a24153495a2f0d109a03e0d5f0d",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=763e7a24153495a2f0d109a03e0d5f0d&file_id=235071&dlgt=N",
+    "media_id": "235071",
+    "original_sha256": "f97bbd7db04191de87449270160dd0f6267945d4de0ef65d42567fb4ab86be57",
+    "published_sha256": "daf1cd49f6474f6ca27ac48a500353e50511ecef0ba4a6dc1062e03e050037f8",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.32,
+    "year": "2026 (EXIF)"
+  },
+  "assets/nonsan-photos/final-sunshine-235073.jpg": {
+    "title": "근대 골목과 목조 상점",
+    "author": "논산시청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=V&no=763e7a24153495a2f0d109a03e0d5f0d",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.nonsan.go.kr/kor/html/sub03/030106.html?mode=D&no=763e7a24153495a2f0d109a03e0d5f0d&file_id=235073&dlgt=N",
+    "media_id": "235073",
+    "original_sha256": "2b0054c05d2e4fd7b9209073652061fe876e705d86be1695fb84868114e9ee71",
+    "published_sha256": "ac8beb3a9acf35f4d8c50515f3649ae477e4c7e3040937d2324f7ee01be49284",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.42,
+    "year": "2026 (EXIF)"
+  },
+  "assets/nonsan-photos/final-ssanggyesa-c4a8dac5.jpg": {
+    "title": "전각과 산세가 보이는 경내",
+    "author": "한국학중앙연구원",
+    "license": "공공누리 제1유형",
+    "source": "https://encykorea.aks.ac.kr/Media/Search?query=%EB%85%BC%EC%82%B0%20%EC%8C%8D%EA%B3%84%EC%82%AC%20%EC%A0%84%EA%B2%BD",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://encykorea.aks.ac.kr/Media/Download",
+    "media_id": "c4a8dac5-e2d2-4606-8084-5cd630ef1d16",
+    "original_sha256": "88c8a7a81910e0acb4c37303c44a55bd0f8b459f1ef94465c5fb801eab595641",
+    "published_sha256": "7862c6699c6d956b24eefb3af9e09849a2ed00f16758de6790ad4912253fc79c",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.43,
+    "year": "1997"
+  },
+  "assets/nonsan-photos/final-gwanchoksa-10001555.jpg": {
+    "title": "미륵보살입상과 미륵전",
+    "author": "국가유산청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=10001555&ccbaKdcd=11&ccbaAsno=0003230000000&ccbaCtcd=34",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.heritage.go.kr/unisearch/images/national_treasure/2025032110005100.jpg",
+    "media_id": "10001555",
+    "original_sha256": "2fb796d216d62f22620fb7aabd224a5592930c2798f27eafcc8ae117535a56a0",
+    "published_sha256": "4e629228463412ff61321cd02a08efabb61b0a114deecf04afeebef594369c7e",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.55,
+    "year": "2024 (기관 및 EXIF)"
+  },
+  "assets/nonsan-photos/final-gwanchoksa-10001564.jpg": {
+    "title": "미륵보살입상과 석등·배례석",
+    "author": "국가유산청",
+    "license": "공공누리 제1유형",
+    "source": "https://www.heritage.go.kr/heri/cul/imgHeritage.do?ccimId=10001564&ccbaKdcd=11&ccbaAsno=0003230000000&ccbaCtcd=34",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://www.heritage.go.kr/unisearch/images/national_treasure/2025032110005601.jpg",
+    "media_id": "10001564",
+    "original_sha256": "8324209c721259f001d4f3a1a93e3672ec1719e970cd67912ddd4201bd862085",
+    "published_sha256": "2d178ade08644ad1fd47e05fd0e887e7c9ac3086a07297be1df49ac0f44d81eb",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.54,
+    "year": "2024 (기관)"
+  },
+  "assets/nonsan-photos/final-gyeonhwon-82680345.jpg": {
+    "title": "비석과 봉분 측면",
+    "author": "한국학중앙연구원",
+    "license": "공공누리 제1유형",
+    "source": "https://encykorea.aks.ac.kr/Media/Search?query=%EA%B2%AC%ED%9B%A4",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://encykorea.aks.ac.kr/Media/Download",
+    "media_id": "82680345-00a7-4b2d-a30d-e89d27e6ad02",
+    "original_sha256": "c3dd7b0ac6e094fbca4904bf39a375715d863e760019ff72e9e0b4bec5f01455",
+    "published_sha256": "3ba968ab771343a503c80144ee6a1589aa337aa2d62fc3fc5f5fae3de36ff807",
+    "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
+    "crop_vertical_anchor": 0.46,
+    "year": "1988년 이전"
   }
 }

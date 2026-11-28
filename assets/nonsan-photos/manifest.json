@@ -7,15 +7,16 @@
   },
   "312e55ba-196c-4bc1-ad86-5f5bc5328cf3": {
     "photos": [
-      "assets/nonsan-photos/gwanchoksa-1.jpg",
-      "assets/nonsan-photos/gwanchoksa-2.jpg",
-      "assets/nonsan-photos/gwanchoksa-3.jpg"
+      "assets/nonsan-photos/final-gwanchoksa-10001555.jpg",
+      "assets/nonsan-photos/final-gwanchoksa-10001564.jpg",
+      "assets/nonsan-photos/gwanchoksa-2.jpg"
     ],
     "source": "See photo-credits.json for individual source, creator, license and changes."
   },
   "ff718453-06a2-494b-930c-23d4b6a68e6a": {
     "photos": [
-      "assets/nonsan-photos/gyeonhwon-tomb-1.jpg"
+      "assets/nonsan-photos/gyeonhwon-tomb-1.jpg",
+      "assets/nonsan-photos/final-gyeonhwon-82680345.jpg"
     ],
     "source": "See photo-credits.json for individual source, creator, license and changes."
   },
@@ -29,18 +30,27 @@
   },
   "ae611a9c-ec22-4fd6-8d3d-5e89fe473b58": {
     "photos": [
+      "assets/nonsan-photos/final-ssanggyesa-c4a8dac5.jpg",
       "assets/nonsan-photos/ssanggyesa-1.jpg",
-      "assets/nonsan-photos/ssanggyesa-2.jpg",
       "assets/nonsan-photos/ssanggyesa-3.jpg"
     ],
     "source": "See photo-credits.json for individual source, creator, license and changes."
   },
   "2887ef08-b1a8-4ac4-94fc-c4e742d22337": {
     "photos": [
-      "assets/nonsan-photos/sunshine-land-1.jpg",
-      "assets/nonsan-photos/sunshine-land-2.jpg",
-      "assets/nonsan-photos/sunshine-land-3.jpg"
+      "assets/nonsan-photos/final-sunshine-235074.jpg",
+      "assets/nonsan-photos/final-sunshine-235071.jpg",
+      "assets/nonsan-photos/final-sunshine-235073.jpg"
     ],
+    "source": "See photo-credits.json for individual source, creator, license and changes."
+  },
+  "story:donam": {
+    "photos": [
+      "assets/nonsan-photos/final-donam-226596.jpg",
+      "assets/nonsan-photos/final-donam-226595.jpg",
+      "assets/donam-seowon.jpg"
+    ],
+    "card": "assets/nonsan-photos/final-donam-226595.jpg",
     "source": "See photo-credits.json for individual source, creator, license and changes."
   }
 }

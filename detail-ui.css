@@ -55,7 +55,7 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 
 #placeDialog{background:white;width:min(980px,calc(100% - 28px));margin:auto}
 #placeDialog .p2-hero{height:auto;aspect-ratio:3.2/1;object-position:center}
-#placeDialog .p2-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0;margin:6px 0 2px;align-items:center}
+#placeDialog .p2-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0;margin:2px 0;align-items:center}
 #placeDialog #placeDetailTitle{grid-column:2;text-align:center;color:#164c2e;font-size:clamp(30px,2.4vw,34px);line-height:1.25}
 #placeDialog .p2-title .ux-bookmark{grid-column:3;width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:#185433}
 #placeDialog .p2-chips{justify-content:center}
@@ -225,8 +225,8 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 /* Shop-only detail: match the existing tourist detail header and hero. */
 #shopDialog.p2-dialog{background:white;width:min(980px,calc(100% - 28px));max-width:none;margin:auto;border-radius:24px}
 #shopDialog .sheet-scroll{--shop-gutter:clamp(8px,1.6vw,18px);padding:0 var(--shop-gutter) 14px;scroll-behavior:auto}
-#shopDialog .p2-detail>.p2-hero{display:block;width:calc(100% + var(--shop-gutter) + var(--shop-gutter));max-width:none;margin:0 calc(-1 * var(--shop-gutter));height:auto;aspect-ratio:3.2/1;object-fit:cover;object-position:center;border-radius:0 0 15px 15px}
-#shopDialog .p2-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0;margin:6px 0 2px;align-items:center}
+#shopDialog .p2-detail>.p2-hero{display:block;width:calc(100% + var(--shop-gutter) + var(--shop-gutter));max-width:none;margin:0 calc(-1 * var(--shop-gutter));height:auto;aspect-ratio:2.6/1;object-fit:cover;object-position:center 58%;border-radius:0 0 15px 15px}
+#shopDialog .p2-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0;margin:2px 0;align-items:center}
 #shopDialog #detailName{grid-column:2;text-align:center;color:#164c2e;font-size:clamp(30px,2.4vw,34px);line-height:1.25;margin:0;overflow-wrap:anywhere}
 #shopDialog .p2-title .ux-bookmark{grid-column:3;width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:#185433}
 #shopDialog .ux-bookmark svg{width:32px;height:32px}
@@ -234,7 +234,9 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 #shopDialog .p2-chips span{background:#e7f1e3;color:#194e2c;font-weight:700}
 #shopDialog .p2-intro{display:block;width:100%;max-width:none;text-align:left;overflow:visible;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:1.65;color:#202922;margin:9px 0}
 #shopDialog .p2-shop-demo{margin:6px 0 10px;font-size:13px;color:#63756a;line-height:1.5}
-#shopDialog #detailPhotoNote{font-size:12px;text-align:center;margin:6px 0;color:#63756a}
+#shopDialog .p2-shop-photo-credit{margin:3px 0 0}
+#shopDialog .p2-hero[role=button]{cursor:zoom-in}
+#shopDialog .p2-hero[role=button]:focus-visible{outline:3px solid #285b43;outline-offset:-4px}
 #shopDialog #shopHeartStatus:empty{display:none}
 #shopDialog .p2-actions{margin-top:10px}
 #shopDialog .p2-actions .p2-button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px;border:1px solid #34704a;border-radius:99px;background:white;color:#195431;font-weight:700;text-align:center}
@@ -253,9 +255,6 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 #shopDialog .p2-shop-panel .product-list li{font-size:16px;padding:15px 0;align-items:center}
 #shopDialog .p2-shop-panel .product-list b{color:#285b43}
 #shopDialog .p2-shop-panel .p2-gallery{margin-top:12px}
-#shopDialog .p2-shop-review-note{color:#63756a;font-size:13px;margin:8px 0 12px}
-#shopDialog .p2-shop-review-note summary{cursor:pointer;min-height:32px;line-height:32px}
-#shopDialog .p2-shop-review-note p{margin:0;line-height:1.6}
 #shopDialog .p2-shop-obsolete-preview{display:none!important}
 /* The review tab displays every review fetched by the existing 20-item query. */
 
@@ -265,7 +264,7 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 @media(max-width:600px){
  #shopDialog.p2-dialog{width:calc(100% - 12px);border-radius:20px}
  #shopDialog .sheet-scroll{--shop-gutter:6px}
- #shopDialog .p2-detail>.p2-hero{aspect-ratio:2.15/1}
+ #shopDialog .p2-detail>.p2-hero{aspect-ratio:1.85/1}
  #shopDialog #detailName{font-size:25px}
  #shopDialog .p2-intro{font-size:16px}
  #shopDialog .ux-bookmark svg{width:27px;height:27px}

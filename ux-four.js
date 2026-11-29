@@ -37,18 +37,36 @@
   const qr=document.querySelector('.qrbtn');qr.removeAttribute('data-i18n');qr.replaceChildren();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 13v4h-3v4h4M6 6h1v1H6zM17 6h1v1h-1zM6 17h1v1H6zM13 20h1"/>';qr.append(svg);controls.replaceChildren(qr,trigger);top.append(controls);
   const nav=document.querySelector('.phase-navigation'),navAnchor=document.createComment('main navigation');nav.before(navAnchor);
-  const menu=document.createElement('dialog');menu.className='ux-menu-dialog';menu.id='uxStoryMenu';menu.setAttribute('aria-labelledby','uxMenuTitle');
-  menu.innerHTML='<div class="ux-menu-head"><h2 id="uxMenuTitle" data-i18n="phaseMenu"></h2><button type="button" data-i18n="mapClose"></button></div>';
-  const menuTrigger=document.createElement('button');menuTrigger.type='button';menuTrigger.className='ux-menu-trigger';menuTrigger.setAttribute('aria-haspopup','dialog');menuTrigger.setAttribute('aria-controls',menu.id);
+  const menu=document.createElement('dialog');menu.className='ux-menu-dialog';menu.id='uxStoryMenu';
+  const menuTrigger=document.createElement('button');menuTrigger.type='button';menuTrigger.className='ux-menu-trigger';menuTrigger.setAttribute('aria-haspopup','dialog');menuTrigger.setAttribute('aria-controls',menu.id);menuTrigger.setAttribute('aria-expanded','false');
   const lines=document.createElement('span');lines.className='ux-menu-lines';lines.setAttribute('aria-hidden','true');menuTrigger.append(lines);top.prepend(menuTrigger);document.body.append(menu);
-  menuTrigger.onclick=()=>{menuLayout();menu.showModal();};menu.querySelector('button').onclick=()=>menu.close();
-  menu.addEventListener('click',e=>{if(e.target===menu||e.target.closest('[data-phase-menu]'))menu.close();});
+  function menuLabels(){
+   if(nav.parentElement!==menu)return;
+   nav.querySelector('[data-phase-menu=story] span').textContent=I.t('uxNewAttractions');
+   nav.querySelector('[data-phase-menu=discover] span').textContent=I.t('uxNewBusinesses');
+  }
+  menuTrigger.onclick=()=>{
+   if(menu.open){menu.close();return;}
+   menuLayout();menu.showModal();menuTrigger.setAttribute('aria-expanded','true');
+   nav.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+  };
+  menu.addEventListener('close',()=>{
+   if(menu.open)return;
+   menuTrigger.setAttribute('aria-expanded','false');
+   const target=menuTrigger.getClientRects().length?menuTrigger:document.querySelector('.brand-home');
+   target?.focus({preventScroll:true});
+  });
+  menu.addEventListener('click',e=>{
+   if(e.target.closest('[data-phase-menu]')){menu.close();return;}
+   if(e.target!==menu)return;
+   // A modal delivers clicks on its inert background, including the launcher, to the dialog.
+   const bounds=menu.getBoundingClientRect();
+   if(e.clientX<bounds.left||e.clientX>=bounds.right||e.clientY<bounds.top||e.clientY>=bounds.bottom)menu.close();
+  });
   const homeMenu=document.createElement('button');homeMenu.type='button';homeMenu.dataset.phaseMenu='home';const homeLabel=document.createElement('span');homeLabel.dataset.i18n='uiHome';homeMenu.append(window.MUSUBU_PHASE_ONE.icon('home'),homeLabel);homeMenu.onclick=()=>window.MUSUBU_UI.go('home');nav.prepend(homeMenu);
   const shopDialog=document.getElementById('shopDialog'),shopPanel=document.getElementById('shop-panel-reviews'),shopForm=document.getElementById('reviewForm');
-  const shopTrigger=menuTrigger.cloneNode(true);shopTrigger.classList.add('ux-shop-review-menu');shopTrigger.hidden=true;shopTrigger.onclick=()=>{menuLayout();menu.showModal();};
-  // Keep the shop detail header wordmark-only; no cloned menu trigger.
   function shopReviewOpen(){return !!(shopDialog.open&&shopPanel&&!shopPanel.hidden);}
-  function menuLayout(){const view=document.body.dataset.browseView,shopReview=shopReviewOpen();const subpage=shopReview||['story','new','discover','coupon','bookmarks','review'].includes(view);shopTrigger.hidden=true;homeMenu.hidden=!subpage;if(subpage){if(nav.parentElement!==menu)menu.append(nav);}else {menu.close();navAnchor.after(nav);if(view==='home'){const preview=document.querySelector('.p3-preview');if(preview)nav.after(preview);}}const active=window.MUSUBU_UI.menuView();nav.querySelectorAll('[data-phase-menu]').forEach(b=>b.setAttribute('aria-current',b.dataset.phaseMenu===active?'page':'false'));}
+  function menuLayout(){const view=document.body.dataset.browseView,shopReview=shopReviewOpen();const subpage=shopReview||['story','new','discover','coupon','bookmarks','review'].includes(view);homeMenu.hidden=!subpage;if(subpage){if(nav.parentElement!==menu)menu.append(nav);menuLabels();}else {menu.close();navAnchor.after(nav);if(view==='home'){const preview=document.querySelector('.p3-preview');if(preview)nav.after(preview);}}const active=window.MUSUBU_UI.menuView();nav.querySelectorAll('[data-phase-menu]').forEach(b=>b.setAttribute('aria-current',b.dataset.phaseMenu===active?'page':'false'));}
   const observer=new MutationObserver(menuLayout);observer.observe(shopDialog,{attributes:true,attributeFilter:['open']});if(shopPanel)observer.observe(shopPanel,{attributes:true,attributeFilter:['hidden']});
   shopDialog.addEventListener('close',menuLayout);
   menu.addEventListener('click',e=>{const b=e.target.closest('[data-phase-menu]');if(!b||!shopReviewOpen())return;const P=window.MUSUBU_REVIEW_PHOTOS;if(P&&!P.canLeave('reviewForm')){e.preventDefault();e.stopImmediatePropagation();return;}P?.discard('reviewForm');menu.close();shopDialog.close();},true);
@@ -59,7 +77,7 @@
   function labels(){
    const name=window.MUSUBU_MAP_CONFIG.regions[R.current][I.lang==='ja'?'name_ja':'name_ko'];
    trigger.replaceChildren(window.MUSUBU_PHASE_ONE.icon('globe'));
-   const text=document.createElement('span');text.textContent=name+' · '+(I.lang==='ja'?'日本語':I.lang==='ko'?'한국어':'English')+' ▾';trigger.append(text);trigger.setAttribute('aria-label',I.t('uxSettings'));qr.setAttribute('aria-label',I.t('qrButton'));I.apply(dialog);I.apply(menu);menuTrigger.setAttribute('aria-label',I.t('phaseMenu'));shopTrigger.setAttribute('aria-label',I.t('phaseMenu'));
+   const text=document.createElement('span');text.textContent=name+' · '+(I.lang==='ja'?'日本語':I.lang==='ko'?'한국어':'English')+' ▾';trigger.append(text);trigger.setAttribute('aria-label',I.t('uxSettings'));qr.setAttribute('aria-label',I.t('qrButton'));I.apply(dialog);I.apply(menu);menuLabels();menu.setAttribute('aria-label',I.t('phaseMenu'));menuTrigger.setAttribute('aria-label',I.t('phaseMenu'));
   }
   ['musubu:languagechange','musubu:regionchange'].forEach(event=>document.addEventListener(event,labels));labels();
  });

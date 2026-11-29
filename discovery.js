@@ -71,13 +71,13 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
    if(options.newListing){badge.classList.add('discovery-new-badge');button.append(badge);}
    else cat.prepend(badge);
   }
-  const registered=options.newListing?Date.parse(p.created_at||''):NaN;
-  const displayDate=Number.isFinite(registered)?registered:ms;
-  if(displayDate!==null){
-   const date=new Date(displayDate),time=el('time','ux-date',date.toLocaleDateString(I.locale));
-   time.dateTime=date.toISOString();
-   text.append(time);
-  }else text.append(el('small','ux-date',t('uxDateUnknown')));
+  if(!options.newListing){
+   if(ms!==null){
+    const date=new Date(ms),time=el('time','ux-date',date.toLocaleDateString(I.locale));
+    time.dateTime=date.toISOString();
+    text.append(time);
+   }else text.append(el('small','ux-date',t('uxDateUnknown')));
+  }
  }
  button.append(text);
  const heart=el('button','discovery-heart ux-bookmark');heart.append(U.icon('bookmark'));heart.dataset.photo=String(!!src);heart.type='button';heart.setAttribute('aria-label',v.name+' · '+t(favorite(p)?'favoriteSaved':'favoriteAdd'));heart.setAttribute('aria-pressed',String(favorite(p)));heart.disabled=saving||(!!p.shop_id&&!shopLoaded);heart.onclick=()=>toggle(p,heart);card.append(button);if(options.favorite!==false)card.append(heart);return card;

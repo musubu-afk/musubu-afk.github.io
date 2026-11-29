@@ -166,6 +166,9 @@ body[data-browse-view=discover] #discovery .phase-demo{font-size:10px;line-heigh
  .ux-menu-dialog .phase-navigation button{min-height:60px;font-size:21px}
  .ux-menu-dialog .phase-navigation button svg{width:27px;height:27px}
 }
+@media(min-width:900px) and (pointer:fine){
+ .ux-menu-dialog{width:min(390px,calc(100% - 32px))}
+}
 /* Responsive recommendation track: up to three visible cards on desktop. */
 @media(min-width:601px){.p3-preview .ux-recommend-viewport{max-width:none}.p3-preview:not([data-item-count="1"]) .ux-recommend-card{flex-basis:calc((100% - 12px)/2)}}
 @media(min-width:900px){.p3-preview:not([data-item-count="1"]):not([data-item-count="2"]) .ux-recommend-card{flex-basis:calc((100% - 24px)/3)}}

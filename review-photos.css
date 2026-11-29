@@ -45,3 +45,6 @@
 #placeReviewForm .rp-add,#reviewForm .rp-add{background:#fff;border-color:#A9BDAA}
 #placeReviewForm .submit,#reviewForm .submit{background:#285849;color:white;border:0;border-radius:12px}
 @media(max-width:600px){#placeReviewForm:not([hidden]),#reviewForm:not([hidden]){padding:14px;border-radius:16px;margin:1rem auto 1.25rem}}
+
+/* Review pagination matches the home carousel; large invisible touch targets. */
+.visitor-review-nav{gap:4px;margin-top:8px}.visitor-review-nav .visitor-review-dot{display:grid;place-items:center;width:28px;min-width:28px;height:36px;padding:0;background:none;border:0;cursor:pointer}.visitor-review-dot::after{content:'';display:block;width:9px;height:9px;border-radius:50%;background:#b8c2bb}.visitor-review-dot[aria-current=true]::after{background:var(--musubu-primary,#345b48)}.visitor-review-dot:focus-visible{outline:2px solid var(--musubu-primary,#345b48);outline-offset:1px;border-radius:8px}

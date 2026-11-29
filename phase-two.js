@@ -183,8 +183,8 @@ class Detail {
  openShopReviewForm(){this.selectShopTab('reviews');$('reviewForm').hidden=false;}
  renderShopTabs(p,v){
  this.shopDemo.hidden=!p.is_demo;this.shopDemo.textContent=t('p2DemoInfo');
- const note=$('detailPhotoNote');if(note){this.hero.after(note);note.hidden=!p.reference_photo;note.textContent=t('referencePhoto');}
- let credit=this.root.querySelector('.p2-shop-photo-credit');if(!credit){credit=make('div','reference-photo-note p2-shop-photo-credit');(note||this.hero).after(credit);}credit.replaceChildren();const c=p.photo_credit;credit.hidden=!c;if(c){const toggle=make('details'),summary=make('summary','',I.lang==='ja'?'写真の出典・ライセンス':I.lang==='en'?'Photo source & license':'사진 출처 및 이용조건'),line=make('span');line.append(document.createTextNode(c.author+' · Pexels · '),creditLink(c.source,I.lang==='ja'?'原典':I.lang==='en'?'Original source':'원본 출처'),document.createTextNode(' · '),creditLink(c.license_url,c.license));toggle.append(summary,line);credit.append(toggle);}
+ const note=$('detailPhotoNote');if(note){note.hidden=true;note.style.display='none';}
+ let credit=this.root.querySelector('.p2-shop-photo-credit');if(!credit){credit=make('div','reference-photo-note p2-shop-photo-credit');this.hero.after(credit);}credit.replaceChildren();const c=p.photo_credit;credit.hidden=!c;if(c){const toggle=make('details'),summary=make('summary','',I.lang==='ja'?'写真の出典・ライセンス':I.lang==='en'?'Photo source & license':'사진 출처 및 이용조건'),line=make('span');line.append(document.createTextNode(c.author+' · Pexels · '),creditLink(c.source,I.lang==='ja'?'原典':I.lang==='en'?'Original source':'원본 출처'),document.createTextNode(' · '),creditLink(c.license_url,c.license));toggle.append(summary,line);credit.append(toggle);}
  this.copyAddress.hidden=!v.address||p.is_demo;this.copyStatus.textContent='';
  for(const id of ['detailAddress','detailPhone']){const n=$(id);n.hidden=n.previousElementSibling.hidden=!n.textContent.trim();}
  const hours=$('detailHours');hours.hidden=hours.previousElementSibling.hidden=p.category==='stay'||!hours.textContent.trim();

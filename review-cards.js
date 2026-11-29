@@ -71,18 +71,18 @@ const instances=new WeakMap(),motion=matchMedia('(prefers-reduced-motion: reduce
 function list(host,rows,kind){
  instances.get(host)?.();host.replaceChildren();
  if(!rows.length){host.append(make('p','review-empty',I.t('emptyReviews')));return;}
- const track=make('div','visitor-review-track'),nav=make('div','visitor-review-nav'),pos=make('span');
+ const track=make('div','visitor-review-track'),nav=make('div','visitor-review-nav');
  track.append(...rows.map(r=>card(r,kind)));track.tabIndex=0;
- host.append(track,nav);let timer,visible=false,held=false,manual=false;
+ host.append(track,nav);let timer,visible=false,held=false;
  function limit(){return Math.max(0,track.scrollWidth-track.clientWidth);}
  function stride(){return track.children.length>1?track.children[1].offsetLeft-track.children[0].offsetLeft:track.clientWidth;}
- function move(dir){const x=track.scrollLeft,m=limit();const dest=dir>0&&x>=m-2?0:dir<0&&x<=2?m:x+dir*stride();track.scrollTo({left:dest,behavior:motion.matches?'instant':'smooth'});}
- const prev=button('‹',()=>move(-1)),next=button('›',()=>move(1)),pause=button('Ⅱ',()=>{manual=!manual;paint();});
- prev.setAttribute('aria-label',I.t('reviewPrevious'));next.setAttribute('aria-label',I.t('reviewNext'));
- nav.append(prev,pos,next,pause);
- function paint(){clearTimeout(timer);const m=limit();nav.hidden=m<2;pause.textContent=manual?'▶':'Ⅱ';pause.setAttribute('aria-label',I.t(manual?'p3Play':'p3Pause'));
-  pos.textContent=(1+Math.round(track.scrollLeft/Math.max(1,stride())))+' / '+(1+Math.round(m/Math.max(1,stride())));
-  if(m>1&&visible&&!held&&!manual&&!motion.matches&&!document.hidden)timer=setTimeout(()=>{if(!host.matches(':hover,:focus-within')&&!document.querySelector('.rp-viewer[open],.visitor-review-dialog[open],dialog[open] form:focus-within'))move(1);paint();},5000);
+ function positions(){const m=limit(),s=Math.max(1,stride());const a=[0];for(let x=s;x<m-2;x+=s)a.push(x);if(m>2)a.push(m);return a;}
+ function current(a){return a.reduce((best,x,i)=>Math.abs(x-track.scrollLeft)<Math.abs(a[best]-track.scrollLeft)?i:best,0);}
+ function go(i){const a=positions();track.scrollTo({left:a[i]??0,behavior:motion.matches?'instant':'smooth'});}
+ function paint(){clearTimeout(timer);const a=positions(),i=current(a);nav.hidden=a.length<2;
+  if(nav.children.length!==a.length){nav.replaceChildren();a.forEach((_,j)=>{const dot=button('',()=>go(j));dot.className='visitor-review-dot';dot.setAttribute('aria-label',I.lang==='ja'?'口コミ '+(j+1):I.lang==='en'?'Review page '+(j+1):'후기 페이지 '+(j+1));nav.append(dot);});}
+  [...nav.children].forEach((dot,j)=>dot.setAttribute('aria-current',String(j===i)));
+  if(a.length>1&&visible&&!held&&!motion.matches&&!document.hidden)timer=setTimeout(()=>{if(!host.matches(':hover,:focus-within')&&!document.querySelector('.rp-viewer[open],.visitor-review-dialog[open],dialog[open] form:focus-within'))go((current(positions())+1)%positions().length);paint();},5000);
  }
  const abort=new AbortController(),on=(el,type,fn)=>el.addEventListener(type,fn,{signal:abort.signal});
  on(track,'scroll',paint);on(track,'pointerdown',()=>{held=true;paint();});for(const type of ['pointerup','pointercancel'])on(window,type,()=>{held=false;paint();});

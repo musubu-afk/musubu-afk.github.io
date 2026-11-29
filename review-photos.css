@@ -10,7 +10,7 @@
 @media(min-width:1200px){.visitor-review-track .visitor-review-card{flex-basis:min(calc((100% - 28px)/3),410px)}}
 .visitor-review-card header,.visitor-review-card footer{display:flex;align-items:center;justify-content:space-between;gap:.5rem;position:static;background:none;padding:0}
 .visitor-review-card header span{color:#ba871b}.visitor-review-card time,.visitor-review-card footer{font-size:.78rem;color:#596a60}
-.visitor-review-card .visitor-review-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.6}
+.visitor-review-card time{white-space:nowrap;flex-shrink:0}.visitor-review-card .visitor-review-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;line-height:1.6}
 .visitor-review-card footer{margin-top:auto;align-items:baseline;flex-wrap:wrap}.visitor-review-card footer div{margin-inline-start:auto}
 .visitor-review-card footer button,.visitor-review-nav button{background:none;color:#365b46;border:0;min-height:36px;padding:4px;cursor:pointer}.visitor-review-card summary{cursor:pointer}.visitor-review-nav{display:flex;align-items:center;justify-content:center;gap:12px}.visitor-review-nav[hidden]{display:none}
 .visitor-review-card .review-attachments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.visitor-review-card .review-attachments button:has(img){width:100%}
@@ -22,6 +22,24 @@
 .review-attachments>button:has(img){display:block;width:100%;max-width:none;min-width:0;padding:0;border:0;background:none}
 .review-attachments>button:only-child>img{aspect-ratio:4/3;object-fit:cover}
 .review-attachments>button:not(:only-child)>img{aspect-ratio:1;object-fit:cover}
+/* Only review lists with four or more entries use horizontal pagination. */
+.visitor-review-track:not([data-layout=carousel]){
+ display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;scroll-snap-type:none;
+}
+@media(min-width:650px){
+ .visitor-review-track[data-layout="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .visitor-review-track[data-layout="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.visitor-review-track[data-layout="1"] .visitor-review-card{gap:10px;padding:clamp(12px,2vw,18px)}
+.visitor-review-track[data-layout="1"] .visitor-review-body{font-size:1rem;line-height:1.6}
+.visitor-review-track[data-layout="1"] .review-attachments img{
+ display:block;width:100%;height:auto;max-height:240px;aspect-ratio:auto;object-fit:contain;
+ background:#f1f6f0;border-radius:11px;
+}
+.visitor-review-track[data-layout="1"] .review-attachments img.review-landscape{object-fit:cover}
+@media(max-width:600px){
+ .visitor-review-track[data-layout="1"] .review-attachments img{max-height:200px}
+}
 #reviewList,#placeReviewList{display:block;min-width:0;max-width:100%}
 .visitor-review-dialog{box-sizing:border-box;width:min(94vw,520px);max-height:90dvh;border:0;border-radius:16px;padding:20px}.visitor-review-dialog h3{display:inline-block;margin:0 1rem 1rem 0}.visitor-review-dialog form{display:grid;gap:.7rem}.visitor-review-dialog textarea{min-height:7rem;width:100%;box-sizing:border-box}
 .community-reviews:has(#placeReviewForm:not([hidden])) #writePlaceReview,#shopDialog:has(#shop-panel-reviews:not([hidden]) #reviewForm:not([hidden])) :is(#writeShopReview,#openReview){display:none}

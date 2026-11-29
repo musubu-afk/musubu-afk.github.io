@@ -1,0 +1,38 @@
+{
+  "official": {
+    "ohori": [
+      "assets/fukuoka-photos/ohp-19.webp",
+      "assets/fukuoka-photos/ohl-09.webp",
+      "assets/fukuoka-photos/ohlk-11.webp"
+    ],
+    "yufuin": [
+      "assets/fukuoka-photos/yt-09.webp",
+      "assets/fukuoka-photos/yk-06.webp",
+      "assets/fukuoka-photos/yt-02.webp"
+    ]
+  },
+  "examples": [
+    {
+      "name": "오호리공원의 조용한 벤치",
+      "lat": 33.5889,
+      "lng": 130.3755,
+      "photo": "assets/fukuoka-photos/ohlk-14.webp",
+      "labels": {
+        "ko": "참고 이미지 · 오호리공원의 일반 풍경이며 이 가상 추천 장소의 실제 위치를 보여주지 않습니다.",
+        "ja": "参考写真｜大濠公園の風景です。この架空のおすすめスポットの位置を示すものではありません。",
+        "en": "Reference photo of Ohori Park, not the actual location of this fictional recommendation."
+      }
+    },
+    {
+      "name": "학생 추천 산책 쉼터",
+      "lat": 33.5847,
+      "lng": 130.3802,
+      "photo": "assets/fukuoka-photos/ohl-11.webp",
+      "labels": {
+        "ko": "참고 이미지 · 오호리공원의 일반 풍경이며 이 가상 추천 장소의 실제 위치를 보여주지 않습니다.",
+        "ja": "参考写真｜大濠公園の風景です。この架空のおすすめスポットの位置を示すものではありません。",
+        "en": "Reference photo of Ohori Park, not the actual location of this fictional recommendation."
+      }
+    }
+  ]
+}

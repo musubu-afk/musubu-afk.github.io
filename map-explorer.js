@@ -69,7 +69,7 @@ function showCard(){
  category.textContent=t(D.listCategories().find(([id])=>id===D.group(p))?.[1]||'phaseExperience')+' · '+t(kind(p))+(p.is_example?' · '+t('mapExample'):p.is_demo?' · '+t('phaseDemoShop'):'');
  const metric=D.metrics(p);stats.textContent=metric.count?'★ '+metric.rating.toFixed(1)+' ('+metric.count+')':t('noStats');
  if(position)stats.textContent+=' · '+t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)});
- reason.textContent=v.description||v.reason||'';reason.hidden=!reason.textContent;
+ reason.textContent=[v.description||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||''].filter(Boolean).join(' ');reason.hidden=!reason.textContent;
  detail.textContent=t(p.story_key?'m4Story':'mapDetails');route.textContent=t('p2Directions');
  route.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.latitude+','+p.longitude);
  route.title=p.is_demo?t('p2DemoRoute'):t('p2Directions');

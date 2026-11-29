@@ -95,6 +95,17 @@ async function attachNonsanPhotos(rows){
   }
  }
 }
+const licensedFukuokaPhotos={"ohori":["assets/fukuoka-photos/ohp-19.webp","assets/fukuoka-photos/ohl-09.webp","assets/fukuoka-photos/ohlk-11.webp"],"yufuin":["assets/fukuoka-photos/yt-09.webp","assets/fukuoka-photos/yk-06.webp","assets/fukuoka-photos/yt-02.webp"]};
+const fukuokaExamplePhotos=[{"name":"오호리공원의 조용한 벤치","lat":33.5889,"lng":130.3755,"photo":"assets/fukuoka-photos/ohlk-14.webp","labels":{"ko":"참고 이미지 · 오호리공원의 일반 풍경이며 이 가상 추천 장소의 실제 위치를 보여주지 않습니다.","ja":"参考写真｜大濠公園の風景です。この架空のおすすめスポットの位置を示すものではありません。","en":"Reference photo of Ohori Park, not the actual location of this fictional recommendation."}},{"name":"학생 추천 산책 쉼터","lat":33.5847,"lng":130.3802,"photo":"assets/fukuoka-photos/ohl-11.webp","labels":{"ko":"참고 이미지 · 오호리공원의 일반 풍경이며 이 가상 추천 장소의 실제 위치를 보여주지 않습니다.","ja":"参考写真｜大濠公園の風景です。この架空のおすすめスポットの位置を示すものではありません。","en":"Reference photo of Ohori Park, not the actual location of this fictional recommendation."}}];
+function attachFukuokaPhotos(rows){
+ for(const p of rows){if(p.region!=='fukuoka')continue;
+  const official=p.kind==='official'&&licensedFukuokaPhotos[p.story_key];
+  if(official){p.image_url=official[0];p.photos=official.slice();p.photo_url=null;continue;}
+  if(p.kind!=='resident'||!p.is_example||p.image_url)continue;
+  const entry=fukuokaExamplePhotos.find(x=>x.name===p.name&&Math.abs(Number(p.latitude)-x.lat)<0.00001&&Math.abs(Number(p.longitude)-x.lng)<0.00001);
+  if(entry){p.image_url=entry.photo;p.photos=[entry.photo];p.photo_url=null;p.photoReference=entry.labels;}
+ }
+}
 async function load(){
  const version=++loadVersion;text('mapStatus','mapLoading');$('refreshPlaces').disabled=true;
  try{
@@ -103,7 +114,7 @@ async function load(){
    db.from('places').select('id,region,latitude,longitude,name,kind,category,reason,tip,language,story_key,translations,is_example,address,address_original,pin_color,created_at,status,image_url,route_points,distance_m,duration_minutes').eq('status','approved').order('created_at',{ascending:false}).limit(1000),
    db.from('tour_regions').select('*')]);
   if(a.error||b.error)throw a.error||b.error;if(version!==loadVersion)return;
-  const nextPlaces=a.data;await attachNonsanPhotos(nextPlaces);if(version!==loadVersion)return;places=nextPlaces;if(window.MUSUBU_COMMUNITY)await window.MUSUBU_COMMUNITY.decorate(places);for(const r of b.data)C.regions[r.id]=r;
+  const nextPlaces=a.data;await attachNonsanPhotos(nextPlaces);attachFukuokaPhotos(nextPlaces);if(version!==loadVersion)return;places=nextPlaces;if(window.MUSUBU_COMMUNITY)await window.MUSUBU_COMMUNITY.decorate(places);for(const r of b.data)C.regions[r.id]=r;
   if(selected){selected=places.find(p=>p.id===selected.id)||null;if(!selected){$('mapPreview').hidden=true;if($('placeDialog').open)$('placeDialog').close();}}
   draw();text('mapStatus','mapCount',{count:shownPlaces().length});await loadCounts();document.dispatchEvent(new Event('musubu:places-loaded'));
  }catch{if(version===loadVersion)text('mapStatus','mapLoadError');}

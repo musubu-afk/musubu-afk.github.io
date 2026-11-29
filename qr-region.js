@@ -1,6 +1,8 @@
 (() => {
 const region=new URL(location.href).searchParams.get('region')==='fukuoka'?'fukuoka':'nonsan';
 function render(){
+ // Shared translations may set the browser chrome color; this page stays green.
+ document.querySelector('meta[name="theme-color"]').content='#0e5c49';
  const I=window.MUSUBU_I18N, ja=I.lang==='ja',en=I.lang==='en';
  const back=document.querySelector('.qr-top>a'), backUrl=new URL(back.href);backUrl.searchParams.set('region',region);back.href=backUrl.href;
  if(region!=='fukuoka')return;

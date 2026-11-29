@@ -1,0 +1,182 @@
+{
+  "dessert-01": {
+    "author": "Gül Işık",
+    "source": "https://www.pexels.com/photo/strawberry-dessert-inside-glass-jar-2350428/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/2350428/pexels-photo-2350428.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "dessert-02": {
+    "author": "Clayton de Araujo",
+    "source": "https://www.pexels.com/photo/close-up-of-a-slice-of-cake-with-cream-and-strawberries-15228657/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/15228657/pexels-photo-15228657.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "meal-01": {
+    "author": "세훈 예",
+    "source": "https://www.pexels.com/photo/a-korean-beef-soup-on-a-table-with-other-dishes-15876419/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/15876419/pexels-photo-15876419.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "meal-02": {
+    "author": "Luis Becerra Fotógrafo",
+    "source": "https://www.pexels.com/photo/bowl-of-bibimbap-beside-plate-of-lettuce-on-a-wooden-surface-5773962/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/5773962/pexels-photo-5773962.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "gift-01": {
+    "author": "Monstera Production",
+    "source": "https://www.pexels.com/photo/gift-boxes-on-table-tied-with-ropes-5876705/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/5876705/pexels-photo-5876705.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "gift-02": {
+    "author": "George Dolgikh",
+    "source": "https://www.pexels.com/photo/assorted-gift-boxes-on-wooden-surface-1303096/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/1303096/pexels-photo-1303096.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "nonsan-stay-01": {
+    "author": "Chris",
+    "source": "https://www.pexels.com/photo/wooden-cabin-in-forest-by-lake-shore-10530007/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/10530007/pexels-photo-10530007.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "nonsan-stay-02": {
+    "author": "Daria",
+    "source": "https://www.pexels.com/photo/traditional-korean-architecture-with-courtyard-view-36880423/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/36880423/pexels-photo-36880423.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: search index matched existing source; direct page retrieval unavailable",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "nonsan-stay-03": {
+    "author": "Ahmet ÇÖTÜR",
+    "source": "https://www.pexels.com/photo/cozy-modern-hotel-room-with-sea-view-29702285/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/29702285/pexels-photo-29702285.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-meal-01": {
+    "author": "Connor Scott McManus",
+    "source": "https://www.pexels.com/photo/a-bowl-of-ramen-with-meat-and-vegetables-16068585/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/16068585/pexels-photo-16068585.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-meal-02": {
+    "author": "Lily Lili",
+    "source": "https://www.pexels.com/photo/delicious-hot-pot-with-fresh-ingredients-29479438/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/29479438/pexels-photo-29479438.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-dessert-01": {
+    "author": "Betül Nur",
+    "source": "https://www.pexels.com/photo/clear-glass-jar-with-green-and-red-liquid-topped-with-strawberry-8134134/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/8134134/pexels-photo-8134134.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-dessert-02": {
+    "author": "SpotwizardLee",
+    "source": "https://www.pexels.com/photo/photo-of-a-glass-of-coffee-beside-a-pudding-9419634/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/9419634/pexels-photo-9419634.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: search index matched existing source; direct page retrieval unavailable",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-gift-01": {
+    "author": "Jeffry Surianto",
+    "source": "https://www.pexels.com/photo/fabric-fans-in-different-colors-and-patterns-17984244/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/17984244/pexels-photo-17984244.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-gift-02": {
+    "author": "elif tekkaya",
+    "source": "https://www.pexels.com/photo/cookies-on-white-ceramic-plate-4276481/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/4276481/pexels-photo-4276481.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-stay-01": {
+    "author": "Frank Lv",
+    "source": "https://www.pexels.com/photo/minimalist-bedroom-interior-with-wooden-bed-34766501/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/34766501/pexels-photo-34766501.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-stay-02": {
+    "author": "Ahmet ÇÖTÜR",
+    "source": "https://www.pexels.com/photo/cozy-modern-hotel-room-with-sea-view-29702285/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/29702285/pexels-photo-29702285.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  },
+  "fukuoka-stay-03": {
+    "author": "Rosie C",
+    "source": "https://www.pexels.com/photo/hotel-room-with-sea-view-14746026/",
+    "license": "Pexels License",
+    "license_url": "https://www.pexels.com/license/",
+    "image_url": "https://images.pexels.com/photos/14746026/pexels-photo-14746026.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    "reference": "Illustration only; not the actual fictional business.",
+    "source_review": "2026-11-29: source page retrieved",
+    "changes": "Responsive display crop; provider CDN width 1200."
+  }
+}

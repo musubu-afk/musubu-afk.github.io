@@ -16,14 +16,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "논산 딸기의 달콤함을 담은 작은 디저트 가게. 주민의 이야기와 함께 쉬어가는 오후를 제안합니다.",
-    "image_url": "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/2350428/pexels-photo-2350428.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=dessert-01",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.19,
-    "longitude": 127.14
+    "longitude": 127.14,
+    "image_fallback": "assets/nearby-dessert.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Gül Işık",
+      "source": "https://www.pexels.com/photo/strawberry-dessert-inside-glass-jar-2350428/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "dessert-02",
@@ -42,14 +50,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "지역 농산물로 만드는 디저트 공방을 가정한 발표용 상점입니다. 여행의 달콤한 기억을 담아보세요.",
-    "image_url": "https://images.unsplash.com/photo-1464305795204-6f5bbfc7fb81?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/15228657/pexels-photo-15228657.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=dessert-02",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.193,
-    "longitude": 127.142
+    "longitude": 127.142,
+    "image_fallback": "assets/nearby-dessert.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Clayton de Araujo",
+      "source": "https://www.pexels.com/photo/close-up-of-a-slice-of-cake-with-cream-and-strawberries-15228657/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "meal-01",
@@ -68,14 +84,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "제철 채소와 정갈한 반찬으로 지역의 일상을 만나는 한식 밥상. 농가와 상점의 연결을 보여주는 가상 사례입니다.",
-    "image_url": "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/15876419/pexels-photo-15876419.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=meal-01",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.196,
-    "longitude": 127.144
+    "longitude": 127.144,
+    "image_fallback": "assets/nearby-meal.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "세훈 예",
+      "source": "https://www.pexels.com/photo/a-korean-beef-soup-on-a-table-with-other-dishes-15876419/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "meal-02",
@@ -94,14 +118,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "골목을 둘러본 뒤 편하게 머물 수 있는 식당을 상상했습니다. 음식과 사람의 이야기가 이어지는 한 끼입니다.",
-    "image_url": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/5773962/pexels-photo-5773962.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=meal-02",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.199,
-    "longitude": 127.146
+    "longitude": 127.146,
+    "image_fallback": "assets/nearby-meal.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Luis Becerra Fotógrafo",
+      "source": "https://www.pexels.com/photo/bowl-of-bibimbap-beside-plate-of-lettuce-on-a-wooden-surface-5773962/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "gift-01",
@@ -120,14 +152,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "여행에서 만난 풍경을 작은 기념품으로 간직하는 공간. 지역 작가와 함께하는 상점을 가정했습니다.",
-    "image_url": "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/5876705/pexels-photo-5876705.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=gift-01",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.202,
-    "longitude": 127.148
+    "longitude": 127.148,
+    "image_fallback": "assets/nearby-gift.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Monstera Production",
+      "source": "https://www.pexels.com/photo/gift-boxes-on-table-tied-with-ropes-5876705/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "gift-02",
@@ -146,14 +186,22 @@ window.MUSUBU_SHOPS = [
       }
     ],
     "description": "주민의 이야기를 엽서와 생활 소품에 담는 가상 편집숍입니다. 작은 소비가 지역 참여로 이어지는 모습을 보여줍니다.",
-    "image_url": "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=900&q=80",
+    "image_url": "https://images.pexels.com/photos/1303096/pexels-photo-1303096.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "phone": "000-0000-0000 (가상)",
     "external_url": "https://musubu-afk.github.io/demo-shop.html?shop=gift-02",
     "map_url": "https://map.naver.com/p/search/%EB%85%BC%EC%82%B0%EC%8B%9C",
     "is_demo": true,
     "region": "nonsan",
     "latitude": 36.205,
-    "longitude": 127.15
+    "longitude": 127.15,
+    "image_fallback": "assets/nearby-gift.svg",
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "George Dolgikh",
+      "source": "https://www.pexels.com/photo/assorted-gift-boxes-on-wooden-surface-1303096/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "nonsan-stay-01",
@@ -170,7 +218,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/lake.jpg",
+    "image_url": "https://images.pexels.com/photos/10530007/pexels-photo-10530007.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=nonsan-stay-01&region=nonsan",
     "map_url": "https://www.google.com/maps/search/?api=1&query=36.184,127.165",
     "is_demo": true,
@@ -198,7 +246,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Chris",
+      "source": "https://www.pexels.com/photo/wooden-cabin-in-forest-by-lake-shore-10530007/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "nonsan-stay-02",
@@ -215,7 +269,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/hanok.jpg",
+    "image_url": "https://images.pexels.com/photos/36880423/pexels-photo-36880423.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=nonsan-stay-02&region=nonsan",
     "map_url": "https://www.google.com/maps/search/?api=1&query=36.205,127.18",
     "is_demo": true,
@@ -243,7 +297,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Daria",
+      "source": "https://www.pexels.com/photo/traditional-korean-architecture-with-courtyard-view-36880423/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "nonsan-stay-03",
@@ -260,7 +320,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/twin.jpg",
+    "image_url": "https://images.pexels.com/photos/29702285/pexels-photo-29702285.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=nonsan-stay-03&region=nonsan",
     "map_url": "https://www.google.com/maps/search/?api=1&query=36.19,127.1",
     "is_demo": true,
@@ -288,7 +348,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Ahmet ÇÖTÜR",
+      "source": "https://www.pexels.com/photo/cozy-modern-hotel-room-with-sea-view-29702285/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-meal-01",
@@ -305,7 +371,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/ramen.jpg",
+    "image_url": "https://images.pexels.com/photos/16068585/pexels-photo-16068585.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-meal-01&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.59,130.416",
     "is_demo": true,
@@ -333,7 +399,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-meal.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Connor Scott McManus",
+      "source": "https://www.pexels.com/photo/a-bowl-of-ramen-with-meat-and-vegetables-16068585/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-meal-02",
@@ -350,7 +422,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/hotpot.jpg",
+    "image_url": "https://images.pexels.com/photos/29479438/pexels-photo-29479438.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-meal-02&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.592,130.398",
     "is_demo": true,
@@ -378,7 +450,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-meal.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Lily Lili",
+      "source": "https://www.pexels.com/photo/delicious-hot-pot-with-fresh-ingredients-29479438/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-dessert-01",
@@ -395,7 +473,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/matcha.jpg",
+    "image_url": "https://images.pexels.com/photos/8134134/pexels-photo-8134134.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-dessert-01&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.587,130.374",
     "is_demo": true,
@@ -423,7 +501,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-dessert.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Betül Nur",
+      "source": "https://www.pexels.com/photo/clear-glass-jar-with-green-and-red-liquid-topped-with-strawberry-8134134/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-dessert-02",
@@ -440,7 +524,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/pudding.jpg",
+    "image_url": "https://images.pexels.com/photos/9419634/pexels-photo-9419634.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-dessert-02&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.585,130.419",
     "is_demo": true,
@@ -468,7 +552,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-dessert.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "SpotwizardLee",
+      "source": "https://www.pexels.com/photo/photo-of-a-glass-of-coffee-beside-a-pudding-9419634/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-gift-01",
@@ -485,7 +575,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/fans.jpg",
+    "image_url": "https://images.pexels.com/photos/17984244/pexels-photo-17984244.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-gift-01&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.595,130.407",
     "is_demo": true,
@@ -513,7 +603,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-gift.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Jeffry Surianto",
+      "source": "https://www.pexels.com/photo/fabric-fans-in-different-colors-and-patterns-17984244/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-gift-02",
@@ -530,7 +626,7 @@ window.MUSUBU_SHOPS = [
         "price": "가격 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/cookies.jpg",
+    "image_url": "https://images.pexels.com/photos/4276481/pexels-photo-4276481.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-gift-02&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.592,130.353",
     "is_demo": true,
@@ -558,7 +654,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-gift.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "elif tekkaya",
+      "source": "https://www.pexels.com/photo/cookies-on-white-ceramic-plate-4276481/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-stay-01",
@@ -575,7 +677,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/quiet.jpg",
+    "image_url": "https://images.pexels.com/photos/34766501/pexels-photo-34766501.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-stay-01&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.585,130.378",
     "is_demo": true,
@@ -603,7 +705,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Frank Lv",
+      "source": "https://www.pexels.com/photo/minimalist-bedroom-interior-with-wooden-bed-34766501/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-stay-02",
@@ -620,7 +728,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/twin.jpg",
+    "image_url": "https://images.pexels.com/photos/29702285/pexels-photo-29702285.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-stay-02&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.587,130.422",
     "is_demo": true,
@@ -648,7 +756,13 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Ahmet ÇÖTÜR",
+      "source": "https://www.pexels.com/photo/cozy-modern-hotel-room-with-sea-view-29702285/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   },
   {
     "shop_id": "fukuoka-stay-03",
@@ -665,7 +779,7 @@ window.MUSUBU_SHOPS = [
         "price": "요금 미정 · 데모"
       }
     ],
-    "image_url": "assets/nearby-photos/sea.jpg",
+    "image_url": "https://images.pexels.com/photos/14746026/pexels-photo-14746026.jpeg?auto=compress&cs=tinysrgb&w=1200",
     "external_url": "demo-shop.html?shop=fukuoka-stay-03&region=fukuoka",
     "map_url": "https://www.google.com/maps/search/?api=1&query=33.597,130.352",
     "is_demo": true,
@@ -693,6 +807,12 @@ window.MUSUBU_SHOPS = [
       }
     },
     "image_fallback": "assets/nearby-stay.svg",
-    "reference_photo": true
+    "reference_photo": true,
+    "photo_credit": {
+      "author": "Rosie C",
+      "source": "https://www.pexels.com/photo/hotel-room-with-sea-view-14746026/",
+      "license": "Pexels License",
+      "license_url": "https://www.pexels.com/license/"
+    }
   }
 ];

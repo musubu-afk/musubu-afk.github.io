@@ -484,5 +484,45 @@
     "changes": "Resized to max 1800px, JPEG re-encoded; responsive display may crop.",
     "crop_vertical_anchor": 0.46,
     "year": "1988년 이전"
+  },
+  "assets/nonsan-photos/final-gaetaesa-f0630c16.jpg": {
+    "title": "논산 개태사 전경 (1997년)",
+    "author": "한국민족문화대백과사전 · 한국학중앙연구원",
+    "license": "공공누리 제1유형",
+    "source": "https://encykorea.aks.ac.kr/Article/E0001741",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://encykorea.aks.ac.kr/Media/Download",
+    "download_method": "Official download form POST with media ID",
+    "media_id": "f0630c16-4390-41df-9057-81cd46c51f8c",
+    "original_sha256": "4581ee352251506e51a8b5eb0044904208fede29e3dd93eb107210e15830f039",
+    "published_sha256": "ba0c25b1c51b88d827e0dc2f35f34ca9cf1d7d1d48ac74f19b2f0b6f3a08332b",
+    "year": "1997",
+    "crop_vertical_anchor": 0.48,
+    "changes": "JPEG re-encoded, resized to max 1800px where necessary; responsive display may crop."
+  },
+  "assets/nonsan-photos/final-gaetaesa-402a7e34.jpg": {
+    "title": "논산 개태사",
+    "author": "한국민족문화대백과사전 · 한국학중앙연구원",
+    "license": "공공누리 제1유형",
+    "source": "https://encykorea.aks.ac.kr/Article/E0001741",
+    "licenseLinks": [
+      [
+        "공공누리 제1유형",
+        "https://www.kogl.or.kr/info/licenseType1.do"
+      ]
+    ],
+    "original": "https://encykorea.aks.ac.kr/Media/Download",
+    "download_method": "Official download form POST with media ID",
+    "media_id": "402a7e34-1b7e-488a-91cd-53c34403b7bd",
+    "original_sha256": "ef2f8ddb8701f06c8fa37d2d70679a6c33e1a8d7524bb10a9f16d4d017f0e1e8",
+    "published_sha256": "9a79de2660aa83cd8dbd9cd410d73eb9bcc7f56b0e10f60674b26d100c415806",
+    "year": "미확인",
+    "crop_vertical_anchor": 0.51,
+    "changes": "JPEG re-encoded, resized to max 1800px where necessary; responsive display may crop."
   }
 }

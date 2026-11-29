@@ -116,7 +116,7 @@ body:is([data-browse-view=story],[data-browse-view=new],[data-browse-view=discov
 .ux-menu-dialog{box-sizing:border-box;width:min(300px,calc(100% - 32px));max-height:calc(100dvh - 112px);padding:10px;margin:auto;overflow:auto;border:1px solid var(--musubu-border);border-radius:18px;color:var(--musubu-primary)}
 .ux-menu-dialog::backdrop{background:#132e2466}
 .ux-menu-dialog .phase-navigation{display:grid!important;grid-template-columns:1fr;gap:6px;margin:0;padding:0}
-.ux-menu-dialog .phase-navigation button{flex-direction:row;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:7px 12px}
+.ux-menu-dialog .phase-navigation button{flex-direction:row;align-items:center;justify-content:center;gap:11px;min-height:54px;padding:7px 12px;font-size:18px;font-weight:650;line-height:1.2}
 body:is([data-browse-view=story],[data-browse-view=new],[data-browse-view=discover],[data-browse-view=bookmarks]) #discovery .discovery-cards{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1040px;margin-inline:auto;gap:16px;align-items:stretch}
 body:is([data-browse-view=story],[data-browse-view=new],[data-browse-view=discover],[data-browse-view=bookmarks]) #discovery .discovery-card{border:1px solid var(--musubu-border);border-radius:16px;background:white;box-shadow:0 2px 5px #173d2510}
 body:is([data-browse-view=story],[data-browse-view=new],[data-browse-view=discover],[data-browse-view=bookmarks]) #discovery .discovery-open{display:flex;flex-direction:column;height:100%;min-height:0;text-align:center;align-items:stretch;justify-content:flex-start}
@@ -155,7 +155,17 @@ body:is([data-browse-view=story],[data-browse-view=new],[data-browse-view=discov
 .ux-menu-dialog .phase-navigation button[aria-current=page]{background:var(--musubu-primary);color:white}
 body[data-browse-view=discover] #discovery .phase-demo{font-size:10px;line-height:1.4;white-space:normal}
 
-.ux-menu-dialog .phase-navigation button svg{flex:none;color:inherit;stroke:currentColor}
+.ux-menu-dialog .phase-navigation button svg{width:25px;height:25px;flex:none;color:inherit;stroke:currentColor}
+@media(min-width:601px){
+ .ux-menu-dialog{width:min(360px,calc(100% - 32px));padding:12px}
+ .ux-menu-dialog .phase-navigation button{min-height:56px;font-size:19px}
+}
+@media(min-width:900px){
+ .ux-menu-dialog{width:min(440px,calc(100% - 32px));padding:14px}
+ .ux-menu-dialog .phase-navigation{gap:7px}
+ .ux-menu-dialog .phase-navigation button{min-height:60px;font-size:21px}
+ .ux-menu-dialog .phase-navigation button svg{width:27px;height:27px}
+}
 /* Responsive recommendation track: up to three visible cards on desktop. */
 @media(min-width:601px){.p3-preview .ux-recommend-viewport{max-width:none}.p3-preview:not([data-item-count="1"]) .ux-recommend-card{flex-basis:calc((100% - 12px)/2)}}
 @media(min-width:900px){.p3-preview:not([data-item-count="1"]):not([data-item-count="2"]) .ux-recommend-card{flex-basis:calc((100% - 24px)/3)}}

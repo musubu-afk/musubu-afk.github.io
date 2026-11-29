@@ -234,7 +234,6 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 #shopDialog .p2-chips span{background:#e7f1e3;color:#194e2c;font-weight:700}
 #shopDialog .p2-intro{display:block;width:100%;max-width:none;text-align:left;overflow:visible;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:1.65;color:#202922;margin:9px 0}
 #shopDialog .p2-shop-demo{margin:6px 0 10px;font-size:13px;color:#63756a;line-height:1.5}
-#shopDialog .p2-shop-photo-credit{margin:3px 0 0}
 #shopDialog .p2-hero[role=button]{cursor:zoom-in}
 #shopDialog .p2-hero[role=button]:focus-visible{outline:3px solid #285b43;outline-offset:-4px}
 #shopDialog #shopHeartStatus:empty{display:none}

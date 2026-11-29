@@ -22,11 +22,12 @@ const ctx={window:win,document:doc,Intl,Date,AbortController,localStorage:{getIt
  ResizeObserver:class{observe(){} disconnect(){}},IntersectionObserver:class{constructor(f){intersection=f;}observe(){} disconnect(){}}};
 vm.createContext(ctx);vm.runInContext(source,ctx);
 const host=new Element(),rows=Array.from({length:4},(_,i)=>({id:String(i),rating:4,created_at:new Date().toISOString(),review_text:'fixture',photo_paths:Array(i).fill('photo')}));
-function render(n){win.MUSUBU_REVIEW_CARDS.list(host,rows.slice(0,n),'reviews');if(n)intersection([{isIntersecting:true}]);}
-render(0);assert.equal(host.children[0].tag,'p');render(1);assert.equal(host.children[1].hidden,true);assert.equal(timers.size,0);
+function render(n){win.MUSUBU_REVIEW_CARDS.list(host,rows.slice(0,n),'reviews');if(n>=4)intersection([{isIntersecting:true}]);}
+render(0);assert.equal(host.children[0].tag,'p');
+for(const n of [1,2,3]){render(n);assert.equal(host.children.length,1);assert.equal(host.children[0].dataset.layout,String(n));assert.equal(host.children[0].children.length,n);assert.equal(timers.size,0);}
 render(4);const [track,nav]=host.children;assert(!nav.hidden);assert.equal(track.children[0].children.length,3);
 for(let i=1;i<4;i++)assert.deepEqual(track.children[i].children.map(x=>x.tag),['header','gallery'+i,'p','footer']);
 assert.equal([...timers.values()][0].ms,5000);[...timers.values()][0].f();assert.equal(track.scrollLeft,390);
 track.events.pointerdown();assert.equal(timers.size,0);win.events.pointerup();assert.equal(timers.size,1);
-motion.matches=true;render(4);assert.equal(timers.size,0);motion.matches=false;width=900;step=300;render(3);assert(host.children[1].hidden);render(4);assert(!host.children[1].hidden);
+motion.matches=true;render(4);assert.equal(timers.size,0);motion.matches=false;width=900;step=300;render(3);assert.equal(host.children.length,1);assert.equal(timers.size,0);render(4);assert(!host.children[1].hidden);
 const app=fs.readFileSync('app.js','utf8');const handler=app.slice(app.indexOf('function imageError(event)'),app.indexOf("$('detailImage').onerror"));const imgCtx={fallback:'assets/shop-placeholder.svg'};vm.createContext(imgCtx);vm.runInContext(handler,imgCtx);const img={dataset:{fallback:'assets/nearby-stay.svg'},onerror:()=>{},src:'missing.jpg'};imgCtx.imageError({currentTarget:img});assert.equal(img.src,'assets/nearby-stay.svg');assert.equal(img.onerror,null);console.log('PASS: image error returns to category placeholder, removes handler to prevent error loops.');

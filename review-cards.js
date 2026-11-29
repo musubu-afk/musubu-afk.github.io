@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const I=window.MUSUBU_I18N, db=()=>window.MUSUBU_EXPLORE.db;
-const label=(ko,ja)=>I.lang==='ja'?ja:ko;
+const label=(ko,ja,en)=>I.lang==='ja'?ja:I.lang==='en'?en:ko;
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
 function button(text,action){const b=make('button','',text);b.type='button';b.onclick=action;return b;}
 const key='musubu.review.credential.v1';
@@ -45,7 +45,7 @@ async function history(row,kind){
 function edit(row,kind){
  const d=modal(I.t('editReview')),f=make('form'),rating=make('select'),body=make('textarea'),msg=make('p'),save=make('button','',I.t('editReview'));
  for(let i=1;i<=5;i++)rating.add(new Option('★ '+i,i));rating.value=row.rating;rating.setAttribute('aria-label',I.t('rating'));
- body.value=row.review_text;body.required=true;body.minLength=2;body.maxLength=kind==='reviews'?500:1000;body.setAttribute('aria-label',label('방문 후기','訪問の感想'));
+ body.value=row.review_text;body.required=true;body.minLength=2;body.maxLength=kind==='reviews'?500:1000;body.setAttribute('aria-label',label('방문 후기','訪問の感想','Visit review'));
  save.type='submit';msg.setAttribute('role','status');f.append(rating,body,save,msg);d.append(f);
  const pick=window.MUSUBU_REVIEW_PHOTOS.picker(save,row.photo_paths||[]);
  f.onsubmit=async e=>{e.preventDefault();if(f.inert)return;f.inert=true;d.querySelector('button').disabled=true;
@@ -55,13 +55,22 @@ function edit(row,kind){
  };
  d.oncancel=e=>{if(f.inert)e.preventDefault();};d.onclose=()=>pick.clear();d.showModal();
 }
-function card(row,kind){
+function card(row,kind,single){
  const c=make('article','visitor-review-card');c.dataset.reviewId=row.id;
  const head=make('header'),score=make('strong'),date=make('time');date.dateTime=row.created_at;date.textContent=new Intl.DateTimeFormat(I.locale,{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Seoul'}).format(new Date(row.created_at));
  score.append(make('span','','★'.repeat(row.rating)),document.createTextNode(' '+Number(row.rating).toFixed(1)));head.append(score,date);c.append(head);
- if(row.photo_paths?.length)c.append(window.MUSUBU_REVIEW_PHOTOS.gallery(row,kind));
+ if(row.photo_paths?.length){
+  const gallery=window.MUSUBU_REVIEW_PHOTOS.gallery(row,kind);
+  if(single&&row.photo_paths.length===1){
+   const image=gallery.querySelector('img');
+   const updateCrop=()=>image.classList.toggle('review-landscape',image.naturalWidth>image.naturalHeight);
+   image.addEventListener('load',updateCrop);
+   if(image.complete)updateCrop();
+  }
+  c.append(gallery);
+ }
  const content=make('p','visitor-review-body',row.review_text);if(row.language)content.lang=row.language;
- const foot=make('footer'),actions=make('div'),source=make('details'),summary=make('summary','',label('방문자 후기','訪問者のクチコミ'));
+ const foot=make('footer'),actions=make('div'),source=make('details'),summary=make('summary','',label('방문자 후기','訪問者のクチコミ','Visitor review'));
  source.append(summary,button(I.t('history'),()=>history(row,kind)));
  const remove=button(I.t('deleteReview'),()=>window.MUSUBU_COMMUNITY.requestReviewDelete(row,kind));actions.append(remove);
  mine().then(ids=>{if(ids.has(kind+'/'+row.id))actions.prepend(button(I.t('editReview'),()=>edit(row,kind)));});
@@ -71,9 +80,15 @@ const instances=new WeakMap(),motion=matchMedia('(prefers-reduced-motion: reduce
 function list(host,rows,kind){
  instances.get(host)?.();host.replaceChildren();
  if(!rows.length){host.append(make('p','review-empty',I.t('emptyReviews')));return;}
- const track=make('div','visitor-review-track'),nav=make('div','visitor-review-nav');
- track.append(...rows.map(r=>card(r,kind)));track.tabIndex=0;
- host.append(track,nav);let timer,visible=false,held=false;
+ const count=rows.length,carousel=count>=4;
+ const track=make('div','visitor-review-track');
+ track.dataset.layout=carousel?'carousel':String(count);
+ track.append(...rows.map(row=>card(row,kind,count===1)));
+ host.append(track);
+ if(!carousel){instances.delete(host);return;}
+ const nav=make('div','visitor-review-nav');
+ track.tabIndex=0;
+ host.append(nav);let timer,visible=false,held=false;
  function limit(){return Math.max(0,track.scrollWidth-track.clientWidth);}
  function stride(){return track.children.length>1?track.children[1].offsetLeft-track.children[0].offsetLeft:track.clientWidth;}
  function positions(){const m=limit(),s=Math.max(1,stride());const a=[0];for(let x=s;x<m-2;x+=s)a.push(x);if(m>2)a.push(m);return a;}

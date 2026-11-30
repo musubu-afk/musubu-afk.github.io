@@ -59,20 +59,28 @@
   }
   function renderReviews(rows) {
     cachedRows = rows; document.dispatchEvent(new CustomEvent('musubu:shop-reviews',{detail:{shopId:activeShop?.shop_id,rows}})); I.clear($('reviewList'));
-    window.MUSUBU_REVIEW_CARDS.list($('reviewList'),rows,'reviews');
+    window.MUSUBU_REVIEW_CARDS.list($('reviewList'),rows,'reviews',activeShop?.shop_id);
   }
   document.addEventListener('musubu:review-changed',refreshReviews);
+  async function loadShopReviews(shopId, version) {
+    const rows = [], batchSize = 500;
+    for (let start = 0; version === requestVersion; start += batchSize) {
+      const { data, error } = await client.from('reviews').select('id,shop_id,rating,review_text,created_at,photo_paths')
+        .eq('shop_id', shopId).order('created_at', { ascending: false }).order('id', { ascending: false })
+        .range(start, start + batchSize - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < batchSize) break;
+    }
+    return rows;
+  }
   async function refreshReviews() {
     if (!client || !activeShop) return;
     const shopId = activeShop.shop_id, version = ++requestVersion;
     try {
-      const [{ data, error }] = await Promise.all([
-        client.from('reviews').select('id,shop_id,rating,review_text,created_at,photo_paths').eq('shop_id', shopId).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(20),
-        loadStats()
-      ]);
-      if (error) throw error;
+      const [rows] = await Promise.all([loadShopReviews(shopId, version), loadStats()]);
       if (activeShop?.shop_id !== shopId || version !== requestVersion) return;
-      renderReviews(data); $('retryReviews').hidden = true;
+      renderReviews(rows); $('retryReviews').hidden = true;
     } catch {
       if (activeShop?.shop_id !== shopId || version !== requestVersion) return;
       cachedRows = null; document.dispatchEvent(new CustomEvent('musubu:shop-reviews',{detail:{shopId,rows:[]}})); msg('reviewList', 'reviewsError');

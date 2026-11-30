@@ -1,33 +1,41 @@
 // In-memory fixtures never reach the public review database.
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('review-cards.js','utf8');
-const timers=new Map(),motion={matches:false};
-let width=390,step=390,id=0,intersection;
 class Element {
- constructor(tag){this.tag=tag;this.children=[];this.scrollLeft=0;this.dataset={};this.events={};}
- get clientWidth(){return width;}
- get scrollWidth(){return Math.max(width,this.children.length*step);}
- append(...nodes){for(const n of nodes){n.offsetLeft=this.children.length*step;this.children.push(n);}}
- replaceChildren(...nodes){this.children=[];this.append(...nodes);}
- addEventListener(k,f){this.events[k]=f;}
- setAttribute(){} matches(){return false;}
- scrollTo({left}){this.scrollLeft=Math.max(0,Math.min(this.scrollWidth-width,left));}
+ constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.classList={add:name=>this.className+=' '+name};}
+ append(...nodes){this.children.push(...nodes);}
+ replaceChildren(...nodes){this.children=nodes;}
+ addEventListener(){} focus(){this.focused=true;}
 }
-const win=new Element();win.MUSUBU_I18N={t:k=>k,locale:'ko',lang:'ko'};
+const win=new Element();
+win.MUSUBU_I18N={t:k=>k,locale:'ko',lang:'ko'};
 win.MUSUBU_REVIEW_PHOTOS={gallery:r=>new Element('gallery'+r.photo_paths.length)};
-const doc=new Element();doc.createElement=t=>new Element(t);doc.createTextNode=t=>new Element('text');doc.querySelector=()=>null;
-motion.addEventListener=()=>{};
-const ctx={window:win,document:doc,Intl,Date,AbortController,localStorage:{getItem:()=>null},matchMedia:()=>motion,
- setTimeout(f,ms){timers.set(++id,{f,ms});return id;},clearTimeout:i=>timers.delete(i),
- ResizeObserver:class{observe(){} disconnect(){}},IntersectionObserver:class{constructor(f){intersection=f;}observe(){} disconnect(){}}};
+const doc=new Element();
+doc.createElement=t=>new Element(t);
+doc.createTextNode=t=>Object.assign(new Element('text'),{textContent:t});
+const ctx={window:win,document:doc,Intl,Date,localStorage:{getItem:()=>null}};
 vm.createContext(ctx);vm.runInContext(source,ctx);
-const host=new Element(),rows=Array.from({length:4},(_,i)=>({id:String(i),rating:4,created_at:new Date().toISOString(),review_text:'fixture',photo_paths:Array(i).fill('photo')}));
-function render(n){win.MUSUBU_REVIEW_CARDS.list(host,rows.slice(0,n),'reviews');if(n>=4)intersection([{isIntersecting:true}]);}
-render(0);assert.equal(host.children[0].tag,'p');
-for(const n of [1,2,3]){render(n);assert.equal(host.children.length,1);assert.equal(host.children[0].dataset.layout,String(n));assert.equal(host.children[0].children.length,n);assert.equal(timers.size,0);}
-render(4);const [track,nav]=host.children;assert(!nav.hidden);assert.equal(track.children[0].children.length,3);
-for(let i=1;i<4;i++)assert.deepEqual(track.children[i].children.map(x=>x.tag),['header','gallery'+i,'p','footer']);
-assert.equal([...timers.values()][0].ms,5000);[...timers.values()][0].f();assert.equal(track.scrollLeft,390);
-track.events.pointerdown();assert.equal(timers.size,0);win.events.pointerup();assert.equal(timers.size,1);
-motion.matches=true;render(4);assert.equal(timers.size,0);motion.matches=false;width=900;step=300;render(3);assert.equal(host.children.length,1);assert.equal(timers.size,0);render(4);assert(!host.children[1].hidden);
-const app=fs.readFileSync('app.js','utf8');const handler=app.slice(app.indexOf('function imageError(event)'),app.indexOf("$('detailImage').onerror"));const imgCtx={fallback:'assets/shop-placeholder.svg'};vm.createContext(imgCtx);vm.runInContext(handler,imgCtx);const img={dataset:{fallback:'assets/nearby-stay.svg'},onerror:()=>{},src:'missing.jpg'};imgCtx.imageError({currentTarget:img});assert.equal(img.src,'assets/nearby-stay.svg');assert.equal(img.onerror,null);console.log('PASS: image error returns to category placeholder, removes handler to prevent error loops.');
+const host=new Element();
+const rows=Array.from({length:8},(_,i)=>({
+ id:String(i),rating:4,created_at:new Date(Date.UTC(2026,10,i+1)).toISOString(),
+ review_text:'First line\nSecond line',photo_paths:Array(i%4).fill('photo')
+}));
+const render=(list=rows,scope='first')=>win.MUSUBU_REVIEW_CARDS.list(host,list,'reviews',scope);
+const count=()=>host.children[0].children.length;
+const ids=()=>host.children[0].children.map(n=>n.dataset.reviewId);
+render([]);assert.equal(host.children[0].textContent,'emptyReviews');
+for(let n=1;n<=3;n++){render(rows.slice(0,n));assert.equal(count(),n);assert.equal(host.children[1].hidden,true);}
+render(rows.slice(0,4));assert.equal(count(),3);assert.equal(host.children[1].hidden,false);
+render();assert.deepEqual(ids(),['7','6','5']);
+assert.deepEqual(host.children[0].children[0].children[1].children.map(n=>n.tag),['gallery3','p']);
+assert.equal(host.children[0].children[0].children[1].children[1].textContent,'First line\nSecond line');
+host.children[1].onclick();assert.deepEqual(ids(),['7','6','5','4','3','2']);assert(host.children[0].children[3].focused);
+assert.deepEqual(host.children[0].children[3].children[1].children.map(n=>n.tag),['p']);
+render();assert.equal(count(),6);host.children[1].onclick();assert.equal(count(),8);assert.equal(host.children[1].hidden,true);
+render(rows,'second');assert.equal(count(),3);
+const app=fs.readFileSync('app.js','utf8');
+const handler=app.slice(app.indexOf('function imageError(event)'),app.indexOf("$('detailImage').onerror"));
+const imgCtx={fallback:'assets/shop-placeholder.svg'};vm.createContext(imgCtx);vm.runInContext(handler,imgCtx);
+const img={dataset:{fallback:'assets/nearby-stay.svg'},onerror:()=>{},src:'missing.jpg'};
+imgCtx.imageError({currentTarget:img});assert.equal(img.src,'assets/nearby-stay.svg');assert.equal(img.onerror,null);
+console.log('PASS: latest-first review lists, incremental expansion, original text, and image fallback.');

@@ -78,7 +78,7 @@ async function loadReviews(){
 function renderReviews(){
  document.dispatchEvent(new Event('musubu:place-reviews-updated'));
  const rows=reviewRows.map(currentReview);I.message($('placeReviewStats'),'stats',{rating:rows.length?(rows.reduce((a,r)=>a+r.rating,0)/rows.length).toFixed(1):'—',count:rows.length});$('placeReviewList').replaceChildren();
- window.MUSUBU_REVIEW_CARDS.list($('placeReviewList'),rows,'place_reviews');
+ window.MUSUBU_REVIEW_CARDS.list($('placeReviewList'),rows,'place_reviews',activePlace);
 }
 let reviewRequestId=crypto.randomUUID();
 function selectReviews(id){if(id!==activePlace){$('placeReviewForm').reset();reviewRequestId=crypto.randomUUID();}activePlace=id;reviewRows=[];reviewEdits=[];if(channel){db.removeChannel(channel);channel=null;}$('savePlaceReview').disabled=!id;I.clear($('placeReviewStatus'));loadReviews();if(id){channel=db.channel('place-review-'+id).on('postgres_changes',{event:'*',schema:'public',table:'place_reviews',filter:'place_id=eq.'+id},loadReviews).on('postgres_changes',{event:'INSERT',schema:'public',table:'place_review_edits'},loadReviews).subscribe(state=>status($('placeReviewConnection'),state==='SUBSCRIBED'?'connected':'connecting'));}else I.clear($('placeReviewConnection'));}

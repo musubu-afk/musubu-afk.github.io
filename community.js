@@ -22,7 +22,7 @@ const deleteDialog=el('dialog','place-dialog');deleteDialog.innerHTML=`<div clas
 let deleteReviewId=null,deleteKind='place_reviews';
 function requestReviewDelete(r,kind='place_reviews'){deleteReviewId=r.id;deleteKind=kind;deleteDialog.querySelector('form').reset();deleteDialog.querySelector('p[role]').textContent='';deleteDialog.showModal();}
 deleteDialog.querySelector('form').onsubmit=async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button'),msg=e.currentTarget.querySelector('p[role]');b.disabled=true;try{const reason=new FormData(e.currentTarget).get('reason').trim();if(reason.length<5)throw Error();const {error}=await db.from('review_deletion_requests').insert({[deleteKind==='reviews'?'shop_review_id':'review_id']:deleteReviewId,reason});if(error)throw error;status(msg,'mapDeleteSent');}catch{status(msg,'mapSaveError');}finally{b.disabled=false;}};
-function mount(){ $(region()==='nonsan'?'review':'fukuoka-review').append(reviewSection);fillPlaces();renderRewards(); }
+function mount(){ $(region()==='nonsan'?'review':'fukuoka-review').append(reviewSection);fillPlaces(); }
 function fillPlaces(){const select=$('reviewPlace'),old=select.value;select.replaceChildren();const first=el('option','',t('choosePlace'));first.value='';select.append(first);X.places.filter(p=>p.region===region()).forEach(p=>{const o=el('option','',X.view(p).name);o.value=p.id;select.append(o);});if([...select.options].some(o=>o.value===old))select.value=old;else{select.value='';selectReviews(null);} $('savePlaceReview').disabled=!select.value;}
 async function allRows(table,filter,order){let rows=[];for(let start=0;;start+=500){let q=db.from(table).select('*').order(order,{ascending:false}).range(start,start+499);if(filter)q=q.eq(filter[0],filter[1]);const r=await q;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)return rows;}}
 async function decorate(places){
@@ -88,26 +88,16 @@ $('placeReviewForm').onsubmit=async e=>{e.preventDefault();if(busy||!activePlace
  const photo_paths=await window.MUSUBU_REVIEW_PHOTOS.form('placeReviewForm').paths();
  const {error}=await window.MUSUBU_REVIEW_CARDS.authorize(db.from('place_reviews').insert({id,place_id,rating,review_text,language,photo_paths}));
  if(error){if(error.code!=='23505')throw error;const existing=await db.from('place_reviews').select('id').eq('id',id).eq('place_id',place_id).single();if(existing.error)throw error;}
+ document.dispatchEvent(new Event('musubu:coupon-change'));
  window.MUSUBU_REVIEW_CARDS.changed();
- if(activePlace!==place_id)return;reviewRequestId=crypto.randomUUID();e.target.reset();status($('placeReviewStatus'),'placeReviewSaved');await Promise.all([loadReviews(),renderRewards()]);}catch{status($('placeReviewStatus'),'mapSaveError');}finally{busy=false;$('savePlaceReview').disabled=!activePlace;}};
-async function renderRewards(){
- const hosts=[$('voucher'),$('fukuoka-voucher')];let rows=[],error;try{const r=await db.from('community_rewards').select('id,kind,amount,used,created_at').order('created_at');rows=r.data||[];error=r.error;}catch{error=true;}
- hosts.forEach(host=>{let box=host.querySelector('.community-rewards');if(!box){box=el('div','community-rewards');host.prepend(box);}box.replaceChildren();box.append(el('h2','',t('rewardTitle')),el('p','notice',t('rewardRules')));
- if(error){box.append(el('p','',t('rewardError')));return;}
- for(const kind of ['place','review']){const row=rows.find(r=>r.kind===kind),card=el('div','reward-card'+(!row?' locked':''));card.append(el('strong','',t(kind==='place'?'placeReward':'reviewReward')),el('p','', '₩1,000 · MUSUBU DEMO COUPON'));const b=button(row?.used?'voucherUsed':row?'useVoucher':'rewardLocked',async()=>{b.disabled=true;const {error}=await db.from('community_rewards').update({used:true}).eq('id',row.id);if(error){b.disabled=false;b.textContent=t('mapSaveError');}else renderRewards();});b.disabled=!row||row.used;card.append(b);box.append(card);}
- });
- // Keep legacy shop-review coupon available in Nonsan, marked separately.
- const legacy=$('voucherBox');legacy.closest('section').querySelectorAll(':scope > [data-i18n]').forEach(n=>n.hidden=true);legacy.hidden=legacy.classList.contains('locked');
- $('fukuoka-voucher').querySelectorAll(':scope > :not(.community-rewards)').forEach(n=>n.hidden=true);
-}
+ if(activePlace!==place_id)return;reviewRequestId=crypto.randomUUID();e.target.reset();status($('placeReviewStatus'),'placeReviewSaved');await loadReviews();}catch{status($('placeReviewStatus'),'mapSaveError');}finally{busy=false;$('savePlaceReview').disabled=!activePlace;}};
 function applyLocal(){[reviewSection,editor,historyDialog,deleteDialog].forEach(n=>I.apply(n));
  reviewSection.querySelector('[data-review-owner-notice]').textContent=I.lang==='ja'?'クチコミを編集できるのは投稿者だけです。削除依頼はどなたでも送信でき、運営が確認します。':'후기는 작성자만 수정할 수 있습니다. 삭제 요청은 누구나 보낼 수 있으며 운영팀이 검토합니다.';}
-function relabel(){applyLocal();detailActions.querySelectorAll('button:not(#detailDislike)').forEach((b,i)=>b.textContent=t(['editPlace','history','placeReviews'][i]));fillPlaces();renderVotes();renderReviews();renderRewards();}
+function relabel(){applyLocal();detailActions.querySelectorAll('button:not(#detailDislike)').forEach((b,i)=>b.textContent=t(['editPlace','history','placeReviews'][i]));fillPlaces();renderVotes();renderReviews();}
 document.addEventListener('musubu:places-loaded',()=>{fillPlaces();if($('placeDialog').open)renderWiki(X.selected);});
 document.addEventListener('musubu:place-detail',e=>renderWiki(e.detail.place));
 document.addEventListener('musubu:regionchange',()=>{selectReviews(null);editor.close();historyDialog.close();deleteDialog.close();mount();});
 document.addEventListener('musubu:languagechange',relabel);
-document.addEventListener('musubu:reward-earned',renderRewards);
 async function previewReviews(id){
  const rows=await allRows('place_reviews',id?['place_id',id]:null,'created_at');
  const revisions=rows.length?await allRows('place_review_edits',null,'id'):[];

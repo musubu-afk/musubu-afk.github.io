@@ -41,37 +41,78 @@ function summary(p){if(p.shop_id)return A.summary(p.shop_id);const rows=reviewSt
 function metrics(p){if(p.shop_id){const nums=A.summary(p.shop_id).match(/\d+(?:\.\d+)?/g);return {count:nums?.length>=2?Number(nums[1]):0,rating:nums?.length>=2?Number(nums[0]):0};}const rows=reviewStats.get(p.id)||[];return {count:rows.length,rating:rows.length?rows.reduce((n,r)=>n+Number(r.rating),0)/rows.length:0};}
 function allPlaces(){return [...X.places.filter(M.publicPlace),...window.MUSUBU_SHOPS];}
 function ranked(shops=false){return M.recommendations(allPlaces(),region(),shops,metrics);}
+let cardTitleId=0;
 function createCard(p,showNew=source==='new',options={}){
 const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),button=el('button','discovery-open');button.type='button';button.onclick=()=>open(p);
+ const content=options.mobileListing?el('span','discovery-card-content'):button;
+ const media=options.mobileListing?el('span','discovery-card-media'):button;
  const src=image(p);if(src){const img=el('img');img.src=src;img.alt=v.name;img.loading='lazy';img.onerror=()=>{
   img.onerror=null;
   if(options.newListing)img.replaceWith(el('span','discovery-no-photo',t('discoverNoPhoto')));
   else img.src=p.image_fallback||'assets/shop-placeholder.svg';
- };button.append(img);}else button.append(el('span','discovery-no-photo',t('discoverNoPhoto')));
+ };media.append(img);}else media.append(el('span','discovery-no-photo',t('discoverNoPhoto')));
+ if(options.mobileListing)content.append(media);
  const U=window.MUSUBU_PHASE_ONE;
 
  const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_local')));
- if(p.shop_id||M.business(p)||M.userPlace(p))cat.append(el('span','phase-origin',t(M.origin(p))));
- if(!options.story&&(p.is_demo||p.is_example))cat.append(el('span','phase-demo',t(p.is_demo?'phaseDemoShop':'phaseDemo')));
+ if(p.shop_id||M.business(p)||M.userPlace(p)){
+  const origin=M.origin(p),label=t(origin),badge=el('span','phase-origin');
+  if(options.mobileListing&&I.lang==='en'&&origin==='p3Operator'){
+   badge.append(el('span','discovery-desktop-note',label),el('span','discovery-mobile-label','Staff'));
+  }else badge.textContent=label;
+  cat.append(badge);
+ }
+ const demo=!options.story&&(p.is_demo||p.is_example)?t(p.is_demo?'phaseDemoShop':'phaseDemo'):'';
+ const reference=p.shop_id&&p.reference_photo?(I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지'):'';
+ if(demo)cat.append(el('span','phase-demo discovery-desktop-note',demo));
  const meta=el('span','phase-card-meta'),rawDistance=distance(p),dist=el('small','phase-distance');dist.dataset.unavailable=String(!window.MUSUBU_LOCATION?.available(p));dist.title=rawDistance;dist.setAttribute('aria-label',rawDistance);dist.append(U.icon('pin'),document.createTextNode(U.distance(rawDistance)));
  const stat=el('span','discovery-summary',U.stats(summary(p)));stat.title=summary(p);
  if(options.story||options.shopGallery||options.newListing){
   dist.hidden=!window.MUSUBU_LOCATION?.available(p);
-  stat.hidden=!options.newListing&&metrics(p).count===0;
+  const unrated=metrics(p).count===0;
+  stat.hidden=!options.newListing&&unrated;
+  if(unrated)stat.classList.add('discovery-unrated');
   meta.hidden=dist.hidden&&stat.hidden;
   if(!stat.hidden)meta.append(stat);
   if(!stat.hidden&&!dist.hidden){const divider=el('span','story-meta-divider','|');divider.setAttribute('aria-hidden','true');meta.append(divider);}
   if(!dist.hidden)meta.append(dist);
  }else meta.append(stat,dist);
- text.append(el('strong','',v.name),cat,meta);if(p.shop_id&&p.reference_photo){const ref=el('small','phase-demo',I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지');ref.title=t('referencePhoto');text.append(ref);}if(p.photoReference){const ref=el('small','phase-demo',I.lang==='ja'?'参考写真・体験用の架空スポット':I.lang==='en'?'Reference photo · fictional demo':'참고 이미지 · 체험용 예시 장소');ref.title=p.photoReference[I.lang]||p.photoReference.ko;text.append(ref);}
+ const title=el('strong','',v.name);
+ text.append(title,cat,meta);
+ if(reference){
+  const ref=el('small','phase-demo discovery-desktop-note',reference);
+  ref.title=t('referencePhoto');text.append(ref);
+ }
+ const footer=el('span','discovery-card-footer');
+ if(options.mobileListing&&(demo||reference)){
+  const shortDemo=I.lang==='en'&&p.is_demo?'Demo shop':demo;
+  const note=el('small','discovery-mobile-note',[shortDemo,I.lang==='en'&&reference?'Ref. photo':reference].filter(Boolean).join(' · '));
+  if(reference)note.title=t('referencePhoto');
+  footer.append(note);
+ }
+ if(p.photoReference){
+  const ref=el('small','phase-demo',I.lang==='ja'?'参考写真・体験用の架空スポット':I.lang==='en'?'Reference photo · fictional demo':'참고 이미지 · 체험용 예시 장소');
+  ref.title=p.photoReference[I.lang]||p.photoReference.ko;text.append(ref);
+  if(options.mobileListing){
+   ref.classList.add('discovery-desktop-note');
+   const note=el('small','discovery-mobile-note',ref.textContent);
+   note.title=ref.title;footer.append(note);
+  }
+ }
  if(showNew&&M.userPlace(p)){
   const ms=newDate(p),now=Date.now();
   if(ms!==null&&now>=ms&&now-ms<30*86400000){
    const badge=el('span','ux-new-badge',t('uxNewBadge'));
-   if(options.newListing){badge.classList.add('discovery-new-badge');button.append(badge);}
+   if(options.newListing){badge.classList.add('discovery-new-badge');content.append(badge);}
    else cat.prepend(badge);
   }
-  if(!options.newListing){
+  if(options.newListing){
+   const created=Date.parse(p.created_at||'');
+   if(Number.isFinite(created)){
+    const date=new Date(created),time=el('time','ux-date discovery-mobile-note',date.toLocaleDateString(I.locale));
+    time.dateTime=date.toISOString();footer.append(time);
+   }
+  }else{
    if(ms!==null){
     const date=new Date(ms),time=el('time','ux-date',date.toLocaleDateString(I.locale));
     time.dateTime=date.toISOString();
@@ -79,7 +120,13 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
    }else text.append(el('small','ux-date',t('uxDateUnknown')));
   }
  }
- button.append(text);
+ if(footer.childElementCount)text.append(footer);
+ content.append(text);
+ if(options.mobileListing){
+  title.id='discovery-card-title-'+(++cardTitleId);
+  button.setAttribute('aria-labelledby',title.id);
+  card.append(content);
+ }
  const heart=el('button','discovery-heart ux-bookmark');heart.append(U.icon('bookmark'));heart.dataset.photo=String(!!src);heart.type='button';heart.setAttribute('aria-label',v.name+' · '+t(favorite(p)?'favoriteSaved':'favoriteAdd'));heart.setAttribute('aria-pressed',String(favorite(p)));heart.disabled=saving||(!!p.shop_id&&!shopLoaded);heart.onclick=()=>toggle(p,heart);card.append(button);if(options.favorite!==false)card.append(heart);return card;
 }
 function renderCards(){cards.replaceChildren();let list;
@@ -89,7 +136,7 @@ function renderCards(){cards.replaceChildren();let list;
  else if(recommendation==='popular')list=ranked();
  else if(recommendation==='new')list=M.newest(X.places.filter(p=>p.region===region()));
  else list=allPlaces().filter(p=>p.region===region()&&M.business(p));
- list=list.filter(matches);list.forEach(p=>cards.append(createCard(p,source==='new',{newListing:source==='new',story:source==='places'||(source==='bookmarks'&&!M.business(p)),shopGallery:source==='shops'||(source==='bookmarks'&&M.business(p))})));
+ list=list.filter(matches);list.forEach(p=>cards.append(createCard(p,source==='new',{mobileListing:['places','shops','new'].includes(source),newListing:source==='new',story:source==='places'||(source==='bookmarks'&&!M.business(p)),shopGallery:source==='shops'||(source==='bookmarks'&&M.business(p))})));
  if(!list.length)cards.append(el('p','notice',t(source==='bookmarks'?'uxBookmarksEmpty':source==='new'?'uxNewEmpty':'discoverEmpty')));
  document.dispatchEvent(new Event('musubu:discovery-rendered'));
 }

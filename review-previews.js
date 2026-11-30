@@ -12,7 +12,7 @@ class ReviewPreview {
  }
  labels(){this.heading.textContent=t('recentReviews');this.all.textContent=t('allReviews')+' ›';this.set(this.rows);}
  set(rows){this.rows=rows;this.root.hidden=!rows.length;this.stats.textContent=rows.length?t('stats',{rating:(rows.reduce((n,r)=>n+Number(r.rating),0)/rows.length).toFixed(1),count:rows.length}):'';
-  window.MUSUBU_REVIEW_CARDS.list(this.cards,rows.slice(0,5),this.dialog.id==='shopDialog'?'reviews':'place_reviews');
+  window.MUSUBU_REVIEW_CARDS.list(this.cards,rows,this.dialog.id==='shopDialog'?'reviews':'place_reviews',this.dialog.id==='shopDialog'?rows[0]?.shop_id:rows[0]?.place_id);
  }
 }
 const shop=new ReviewPreview($('shopDialog'),$('reviewList'),()=>{$('reviewList').scrollIntoView({block:'start',behavior:motion.matches?'auto':'smooth'});});
@@ -26,7 +26,8 @@ function stopPlace(){++version;placeId=null;if(channel)X.db.removeChannel(channe
 function openPlace(p){if(placeId===p.id){place.labels();return;}stopPlace();place.set([]);placeId=p.id;refreshPlace();if(X.db)channel=X.db.channel('preview-'+p.id+'-'+crypto.randomUUID()).on('postgres_changes',{event:'*',schema:'public',table:'place_reviews',filter:'place_id=eq.'+p.id},()=>{refreshPlace();refreshStats();}).on('postgres_changes',{event:'*',schema:'public',table:'place_review_edits'},()=>{refreshPlace();refreshStats();}).subscribe(s=>{if(s==='SUBSCRIBED')refreshPlace();});}
 document.addEventListener('musubu:shop-reviews',e=>{shop.set(e.detail.rows);shop.stats.hidden=true;});
 document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>{if($('placeDialog').open)openPlace(e.detail.place);}));
-$('placeDialog').addEventListener('close',stopPlace);
+$('placeDialog').addEventListener('close',()=>{if(!place.dialog.open)stopPlace();});
+document.addEventListener('musubu:review-changed',refreshPlace);
 document.addEventListener('musubu:place-reviews-updated',()=>{refreshPlace();refreshStats();});
 document.addEventListener('musubu:places-loaded',refreshStats);
 document.addEventListener('musubu:place-list-rendered',showPlaceStats);

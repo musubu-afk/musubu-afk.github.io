@@ -12,7 +12,7 @@ const query = new URL(location.href).searchParams.get('region');
 let region = valid(query) ? query : 'nonsan';
 const I = window.MUSUBU_I18N;
 function render() {
- const w=words[I.lang], fk=region==='fukuoka';
+ const w=words[I.lang]||words.ko, fk=region==='fukuoka';
  document.querySelectorAll('[data-region-alt]').forEach(el=>el.alt=w[el.dataset.regionAlt]);
  document.querySelectorAll('[data-region-text]').forEach(el=>el.textContent=w[el.dataset.regionText]);
  document.querySelectorAll('[data-region-aria]').forEach(el=>el.setAttribute('aria-label',w[el.dataset.regionAria]));
@@ -39,7 +39,7 @@ document.querySelectorAll('[data-region]').forEach(b=>b.addEventListener('click'
 document.addEventListener('musubu:languagechange',render);
 document.addEventListener('DOMContentLoaded',render);
 window.addEventListener('popstate',()=>{const value=new URL(location.href).searchParams.get('region');setRegion(valid(value)?value:'nonsan',false);});
-window.MUSUBU_REGION_TEXT=key=>words[I.lang][key];
+window.MUSUBU_REGION_TEXT=key=>(words[I.lang]||words.ko)[key];
 window.MUSUBU_REGION={get current(){return region;},setRegion};
 render();
 })();

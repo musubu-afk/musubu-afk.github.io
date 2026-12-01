@@ -65,21 +65,10 @@ const photoLabels={
  en:['Review photos','Enlarge photo','Close'],'zh-CN':['评论照片','查看大图','关闭'],
  'zh-TW':['評論照片','放大照片','關閉']
 };
-function photoSlides(root,paths,index,open){
- const [title,enlarge]=photoLabels[I.lang]||photoLabels.en;
+function photoSlides(root,paths,index,title){
  const stage=node('div','rp-photo-stage'),im=node('img');
- const imageButton=open?btn('',()=>open(current)):null;
- if(imageButton){
-  imageButton.className='rp-photo-open';imageButton.append(im);
-  im.addEventListener('load',()=>{
-   const portrait=im.naturalHeight>im.naturalWidth;
-   imageButton.toggleAttribute('data-portrait',portrait);
-   if(portrait)imageButton.style.setProperty('--review-photo-backdrop',`url(${JSON.stringify(im.currentSrc)})`);
-   else imageButton.style.removeProperty('--review-photo-backdrop');
-  });
- }
  im.draggable=false;
- stage.append(imageButton||im);root.append(stage);
+ stage.append(im);root.append(stage);
  let current=index;
  const dots=node('div','ux-slide-dots rp-photo-dots');
  const position=i=>(i+1)+' / '+paths.length;
@@ -101,7 +90,6 @@ function photoSlides(root,paths,index,open){
   const path=paths[current];
   buttons.forEach((dot,n)=>dot.setAttribute('aria-current',String(n===current)));
   im.alt=title+' '+position(current);
-  imageButton?.setAttribute('aria-label',enlarge+' '+position(current));
   url(path).then(src=>{if(paths[current]===path)im.src=src;}).catch(()=>{
    if(paths[current]===path)im.removeAttribute('src');
   });
@@ -110,20 +98,26 @@ function photoSlides(root,paths,index,open){
 }
 function gallery(row){
  const paths=row.photo_paths||[],wrap=node('div','review-attachments');
- if(!paths.length)return wrap;
- function view(index){
-  const [,enlarge,closeLabel]=photoLabels[I.lang]||photoLabels.en;
-  const d=node('dialog','rp-viewer'),origin=document.activeElement;
+ const [title,enlarge,closeLabel]=photoLabels[I.lang]||photoLabels.en;
+ function view(index,origin){
+  const d=node('dialog','rp-viewer');
   const head=node('div','rp-viewer-head'),close=btn('',()=>d.close());
   close.className='rp-viewer-close';close.setAttribute('aria-label',closeLabel);
   close.append(window.MUSUBU_PHASE_ONE.icon('close'));
   head.append(close);d.setAttribute('aria-label',enlarge);d.append(head);
-  photoSlides(d,paths,index);
+  photoSlides(d,paths,index,title);
   document.body.append(d);
-  d.onclose=()=>{d.remove();if(origin?.isConnected)origin.focus({preventScroll:true});};
+  d.onclose=()=>{d.remove();if(origin.isConnected)origin.focus({preventScroll:true});};
   d.showModal();
  }
- photoSlides(wrap,paths,0,view);
+ paths.forEach((path,index)=>{
+  const thumbnail=btn('',()=>view(index,thumbnail)),im=node('img');
+  thumbnail.className='rp-photo-open';
+  thumbnail.setAttribute('aria-label',enlarge+' '+(index+1)+' / '+paths.length);
+  im.alt='';im.draggable=false;im.loading='lazy';
+  thumbnail.append(im);wrap.append(thumbnail);
+  url(path).then(src=>im.src=src).catch(()=>{});
+ });
  return wrap;
 }
 function install(f){

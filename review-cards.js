@@ -57,12 +57,9 @@ function card(row,kind){
  const head=make('header'),score=make('strong'),date=make('time');date.dateTime=row.created_at;date.textContent=new Intl.DateTimeFormat(I.locale,{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Seoul'}).format(new Date(row.created_at));
  score.append(make('span','','★'.repeat(row.rating)),document.createTextNode(' '+Number(row.rating).toFixed(1)));head.append(score,date);c.append(head);
  const content=make('div','visitor-review-content');
- if(row.photo_paths?.length){
-  content.classList.add('has-photos');
-  content.append(window.MUSUBU_REVIEW_PHOTOS.gallery(row,kind));
- }
  const body=make('p','visitor-review-body',row.review_text);if(row.language)body.lang=row.language;
  content.append(body);
+ if(row.photo_paths?.length)content.append(window.MUSUBU_REVIEW_PHOTOS.gallery(row));
  const foot=make('footer'),actions=make('div'),source=make('details'),summary=make('summary','',label('방문자 후기','訪問者のクチコミ','Visitor review'));
  source.append(summary,button(I.t('history'),()=>history(row,kind)));
  const remove=button(I.t('deleteReview'),()=>window.MUSUBU_COMMUNITY.requestReviewDelete(row,kind));actions.append(remove);

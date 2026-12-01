@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const I=window.MUSUBU_I18N, A=window.MUSUBU_ACCOUNT;
-const D=window.MUSUBU_DISCOVERY, UI=window.MUSUBU_UI;
+const D=window.MUSUBU_DISCOVERY, UI=window.MUSUBU_UI, P=window.MUSUBU_ACCOUNT_PANEL;
 const t=key=>I.t(key), icon=name=>window.MUSUBU_PHASE_ONE.icon(name);
 const el=(tag,cls='',text='')=>Object.assign(document.createElement(tag),{className:cls,textContent:text});
 const button=(key,action,cls='coupon-button')=>{
@@ -18,6 +18,7 @@ const date=iso=>iso&&Number.isFinite(Date.parse(iso))
  ?new Intl.DateTimeFormat(I.locale,{dateStyle:'medium'}).format(new Date(iso)):t('couponNoDate');
 const inWallet=()=>document.body.dataset.browseView==='coupon';
 let selected='earn',rows=null,loadError=false,request=0,activeId=null,confirming=false,redeeming=false,redeemError=false;
+let linking=false,resumeId=null;
 
 const root=el('div','coupon-wallet'), summary=el('section','coupon-summary'), notice=el('p','coupon-disclaimer');
 summary.setAttribute('aria-live','polite');
@@ -68,8 +69,7 @@ function renderSummary(){
  const top=el('div','coupon-summary-top'),badge=el('div','coupon-summary-icon');
  badge.append(icon('coupon'));
  const open=button('accountTitle',openAccount,'coupon-account-button');
- const profile=icon('pin');
- profile.querySelector('path').setAttribute('d','M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2');
+ const profile=P.icon('user');
  open.replaceChildren(profile);open.setAttribute('aria-label',t('accountTitle'));open.setAttribute('aria-haspopup','dialog');
  const tools=el('div','coupon-summary-tools');tools.append(badge,open);
  top.append(el('h2','',t('couponWallet')),tools);
@@ -79,8 +79,8 @@ function renderSummary(){
  field(counts,'couponAvailable',available?String(available.length):'—');
  field(counts,'couponUsed',used?String(used.length):'—');
  const guidance=el('div','coupon-account-note');
- const connected=A.hasGoogle(A.account);
- guidance.append(el('span','',t(connected?'accountRestorable':'accountPrompt')),
+ const connected=A.currentPolicy.kind!=='guest';
+ guidance.append(el('span','',t(connected?'accountRestorable':'accountConnectHelp')),
   button(connected?'accountTitle':'accountDetails',openAccount,'coupon-account-link'));
  summary.replaceChildren(top,balance,counts,guidance);
  notice.textContent=t('couponDemoNotice');
@@ -146,14 +146,22 @@ function renderShops(){
  shopGrid.replaceChildren(...entries.map(shop=>D.createCard(shop,false,{shopGallery:true,mobileListing:true,favorite:false})));
 }
 function openDetail(id){
- activeId=id;confirming=false;redeemError=false;
- if(renderDetail()){dialog.showModal();close.focus();}
+ activeId=id;confirming=false;redeemError=false;linking=false;
+ if(renderDetail()){if(!dialog.open)dialog.showModal();close.focus();}
 }
 function renderDetail(){
  const row=rows?.find(coupon=>coupon.id===activeId&&!coupon.used);
  if(!row){if(dialog.open)dialog.close();return false;}
  close.setAttribute('aria-label',t('mapClose'));close.disabled=redeeming;
  const title=el('h2','',t('couponTitle'));title.id='couponDialogTitle';
+ if(linking){
+  const invite=el('div','coupon-link-invite'),avatar=el('div','account-avatar');avatar.append(P.icon('shield'));
+  title.textContent=t('accountUseTitle');
+  invite.append(avatar,title,el('strong','coupon-value',won(row.amount)),el('p','',t('accountUseHelp')),
+   button('accountConnectNow',()=>{dialog.close();accountPanel.open({rewardId:row.id});}),
+   button('accountUseLater',()=>{linking=false;renderDetail();detail.querySelector('.coupon-redeem')?.focus();},'account-text-button'));
+  detail.replaceChildren(invite);return true;
+ }
  const qr=el('img','coupon-qr');qr.src='assets/coupon-qr-'+row.kind+'.svg';
  qr.alt=t('couponQr');qr.width=132;qr.height=132;
  const fields=el('dl','coupon-fields');
@@ -172,7 +180,9 @@ function renderDetail(){
    dialog.close();shopTitle.tabIndex=-1;shopTitle.focus({preventScroll:true});shops.scrollIntoView({block:'start'});
   },'coupon-button coupon-secondary');
   detail.append(detailsLink,button('couponRedeem',()=>{
-   confirming=true;renderDetail();detail.querySelector('.coupon-confirm-actions button').focus();
+   if(A.currentPolicy.required&&A.currentPolicy.kind==='guest'){
+    linking=true;renderDetail();detail.querySelector('.coupon-link-invite button').focus();
+   }else{confirming=true;renderDetail();detail.querySelector('.coupon-confirm-actions button').focus();}
   },'coupon-button coupon-redeem'));
  }
  if(redeemError){
@@ -181,7 +191,13 @@ function renderDetail(){
  return true;
 }
 function render(){
- renderSummary();renderTabs();renderPanel();if(accountDialog.open)renderAccount();
+ renderSummary();renderTabs();renderPanel();accountPanel.render();
+ if(resumeId&&rows){
+  const target=resumeId;resumeId=null;
+  if(A.currentPolicy.kind!=='guest'&&rows.some(row=>row.id===target&&!row.used)){
+   selected='available';renderTabs();renderPanel();openDetail(target);
+  }
+ }
  if(dialog.open)renderDetail();
 }
 async function refresh(explicit=false){
@@ -190,8 +206,10 @@ async function refresh(explicit=false){
  try{
   const identity=await A.ensure();
   if(version!==request||identity.id!==A.account?.id)return;
-  const {data,error}=await A.db.from('community_rewards')
-   .select('id,kind,amount,used,created_at,used_at').order('created_at');
+  const [{data,error}]=await Promise.all([
+   A.db.from('community_rewards').select('id,kind,amount,used,created_at,used_at').order('created_at'),
+   A.policy()
+  ]);
   if(error)throw error;
   if(version===request&&identity.id===A.account?.id){
    rows=data.filter(row=>Object.hasOwn(types,row.kind));loadError=false;
@@ -218,73 +236,20 @@ async function redeem(row){
   row.used=true;row.used_at=data;redeeming=false;
   dialog.close();selected='used';render();
   await refresh();if(inWallet()&&owner===A.account?.id)tabButtons.used.focus();
- }catch{
+ }catch(error){
   if(version!==request||owner!==A.account?.id)return;
-  redeeming=false;confirming=false;redeemError=true;renderDetail();
-  detail.querySelector('.coupon-redeem')?.focus();
+  redeeming=false;confirming=false;
+  linking=error?.message==='verified account required';
+  redeemError=!linking;renderDetail();
+  detail.querySelector(linking?'.coupon-link-invite button':'.coupon-redeem')?.focus();
  }
 }
 
-const accountDialog=el('dialog','place-dialog coupon-dialog coupon-account-dialog');
-accountDialog.setAttribute('aria-labelledby','couponAccountTitle');
-document.body.append(accountDialog);
-const accountBody=el('div','coupon-account-body');
-accountDialog.append(accountBody);
-let googleReady=false,accountError='',accountBusy=false,confirmLogin=false;
-function openAccount(){
- confirmLogin=false;accountError='';renderAccount();
- if(!accountDialog.open)accountDialog.showModal();
- A.providers().then(result=>{googleReady=result.google;if(accountDialog.open)renderAccount();});
-}
-function renderAccount(){
- const linked=A.hasGoogle(A.account);
- const head=el('div','coupon-account-head');
- const title=el('h2','',t('accountTitle'));title.id='couponAccountTitle';
- head.append(title,button('mapClose',()=>accountDialog.close(),'coupon-button coupon-secondary'));
- const access=el('strong','',t(linked?'accountLinked':A.account?'accountGuest':'accountSignedOut'));
- const help=el('p','',t(linked?'accountRestorable':'accountGuestHelp'));
- accountBody.replaceChildren(head,access,help);
- if(linked){
-  const email=A.account?.email;
-  if(email)accountBody.append(el('p','coupon-identity',email));
-  const out=button('accountSignOut',signOutAccount);
-  out.disabled=accountBusy;accountBody.append(out);
- }else{
-  if(!googleReady)accountBody.append(el('p','',t('accountGoogleUnavailable')));
-  if(confirmLogin){
-   accountBody.append(el('p','',t('accountSwitchWarning')));
-   const go=button('accountLogin',()=>startGoogle('login'));
-   go.disabled=accountBusy;accountBody.append(go);
-  }else{
-   const link=button('accountLink',()=>startGoogle('link'));
-   const login=button('accountLogin',()=>{
-    if(!rows||rows.length){confirmLogin=true;renderAccount();return;}
-    startGoogle('login');
-   },'coupon-button coupon-secondary');
-   link.disabled=login.disabled=!googleReady||accountBusy;
-   accountBody.append(link,login);
-  }
-  accountBody.append(button('accountLater',()=>accountDialog.close(),'coupon-button coupon-secondary'));
- }
- if(accountError){
-  const status=el('p','',t(accountError));status.setAttribute('role','status');accountBody.append(status);
- }
-}
-async function startGoogle(mode){
- if(accountBusy)return;
- accountBusy=true;accountError='';renderAccount();
- try{await A.google(mode);}
- catch(error){
-  accountError=error.code==='identity_already_exists'?'accountConflict':'accountOAuthFailed';
- }finally{accountBusy=false;renderAccount();}
-}
-async function signOutAccount(){
- if(accountBusy)return;
- accountBusy=true;accountError='';renderAccount();
- try{await A.signOut();accountDialog.close();}
- catch{accountError='accountAuthError';}
- finally{accountBusy=false;if(accountDialog.open)renderAccount();}
-}
+const accountPanel=P.makePanel({
+ balance:()=>rows?rows.filter(row=>!row.used).reduce((sum,row)=>sum+row.amount,0):null,
+ resume:id=>{resumeId=id;refresh();}
+});
+function openAccount(){accountPanel.open();}
 for(const host of hosts)for(const child of host.children)child.hidden=true;
 mount();render();
 document.addEventListener('musubu:browse-view',e=>{if(e.detail.view==='coupon')refresh();});
@@ -299,7 +264,8 @@ document.addEventListener('musubu:account-change',()=>{
  render();if(inWallet()&&A.account)refresh();
 });
 document.addEventListener('musubu:account-oauth',e=>{
- openAccount();accountError=e.detail;renderAccount();
+ if(e.detail.rewardId){resumeId=e.detail.rewardId;refresh();}
+ else accountPanel.open({notice:e.detail.outcome});
 });
 window.addEventListener('focus',()=>{if(inWallet())refresh();});
 })();

@@ -28,8 +28,8 @@ const ids=()=>track().children.map(n=>n.dataset.reviewId);
 render([]);assert.equal(host.children[0].textContent,'emptyReviews');
 for(let n=1;n<=3;n++){render(rows.slice(0,n));assert.equal(count(),Math.min(n,2));assert.equal(more().hidden,n<3);}
 render();assert.deepEqual(ids(),['7','6']);
-assert.deepEqual(track().children[0].children[1].children.map(n=>n.tag),['gallery3','p']);
-assert.equal(track().children[0].children[1].children[1].textContent,'First line\nSecond line');
+assert.deepEqual(track().children[0].children[1].children.map(n=>n.tag),['p','gallery3']);
+assert.equal(track().children[0].children[1].children[0].textContent,'First line\nSecond line');
 more().onclick();assert.deepEqual(ids(),['7','6','5','4']);assert(track().children[2].focused);
 assert.deepEqual(track().children[3].children[1].children.map(n=>n.tag),['p']);
 render();assert.equal(count(),4);

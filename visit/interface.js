@@ -1,0 +1,186 @@
+import {visitProfile} from './catalog.js';
+import {forecast, sky, validCoordinates} from './weather.js';
+import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
+import {translator} from './labels.js';
+
+const dialog=document.getElementById('placeDialog');
+const mobile=matchMedia('(max-width:600px)');
+let active, timer;
+function el(tag, text, cls) {
+  const node=document.createElement(tag);
+  if(text!=null) node.textContent=text;
+  if(cls) node.className=cls;
+  return node;
+}
+function link(label,url) {
+  const a=el('a',label);
+  a.href=url; a.target='_blank'; a.rel='noopener noreferrer';
+  return a;
+}
+const paths={
+  hours:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5v5l4 2',
+  tip:'M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z',
+  access:'M5 16V6q0-3 7-3t7 3v10H5zm0-6h14M8 16l-2 4m10-4 2 4M8 13h1m6 0h1',
+  sun:'M12 7a5 5 0 1 0 .01 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2m0-16-2 2M6 18l-2 2',
+  moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  cloud:'M6 18a4 4 0 0 1-1-8 6 6 0 0 1 11-2 5 5 0 1 1 2 10Z',
+  partly:'M4 12a4 4 0 1 1 6-5M3 3l1 1M1 8h2M8 1v2M8 18a3 3 0 0 1-1-6 5 5 0 0 1 9-2 4 4 0 1 1 2 8Z',
+  nightCloud:'M11 4A5 5 0 0 0 17 9a6 6 0 0 1-9-6M6 19a3 3 0 0 1 0-6 5 5 0 0 1 9-2 4 4 0 1 1 3 8Z',
+  rain:'M6 14a3 3 0 0 1-1-6 5 5 0 0 1 10-1 4 4 0 1 1 3 7M8 16l-2 4m7-4-2 4m7-4-2 4',
+  snow:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3m-6 16 3-3 3 3',
+  fog:'M4 10a4 4 0 0 1 4-5 5 5 0 0 1 9 2 3 3 0 0 1 3 3M3 13h18M5 17h14M7 21h10',
+  storm:'M5 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 4 4 0 0 1 3 7m-7-4-4 7h5l-2 5 7-9h-5l2-3'
+};
+function icon(key) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const p=document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true');
+  p.setAttribute('d',paths[key]); svg.append(p); return svg;
+}
+function disclosure(label, symbol) {
+  const box=el('details'), summary=el('summary');
+  if(symbol) summary.append(icon(symbol));
+  summary.append(el('strong',label)); box.append(summary);
+  return {box,summary};
+}
+function row(list, label, value) {
+  if(value==null || value==='') return;
+  const line=el('div',null,'visit-row');
+  line.append(el('dt',label),el('dd',value));list.append(line);
+}
+function skyLabel(t,h) {
+  const key=sky(h.code,h.day);
+  return {key,label:t(key==='unknown'?'skyUnknown':key)};
+}
+function drawHours(state,now) {
+  const {p,t,lang,info,heading,tip}=state, date=now.slice(0,10);
+  const day=scheduleDay(p.schedule,date,state.data?.days.find(d=>d.date===date));
+  const status=operatingState(day,now.slice(11));
+  heading.textContent=t(status);
+  heading.dataset.open=String(status==='open'||status==='always');
+  const list=el('dl');
+  const intervals=day.periods.map(r=>r.open+'–'+r.close).join(' / ');
+  const daylight=p.schedule?.mode==='daylight';
+  row(list,t('today'),daylight?[t('daylight'),intervals].filter(Boolean).join(' · '):day.state==='scheduled'?intervals:t(day.state));
+  if(p.schedule?.closedWeekdays) {
+    const weekdays=p.schedule.closedWeekdays.map(i=>new Intl.DateTimeFormat(lang,{weekday:'long',timeZone:'UTC'}).format(Date.UTC(2023,0,1+i)));
+    row(list,t('closure'),weekdays.join(' · ')||t('noClosure'));
+  }
+  const entries=day.periods.map(r=>r.lastEntry).filter(Boolean);
+  row(list,t('entry'),entries.join(' / '));
+  const money=amount=>new Intl.NumberFormat(lang,{style:'currency',currency:p.fee.currency,maximumFractionDigits:0}).format(amount);
+  row(list,t('fee'),p.fee ? (p.fee.amount===0?t('free'):money(p.fee.amount)) : t('confirm'));
+  if(info.firstElementChild) info.firstElementChild.replaceWith(list);
+  else {
+    info.append(list);
+    if(p.fee?.extras?.length) {
+      const extra=disclosure(t('feeDetails')),fees=el('dl');
+      for(const f of p.fee.extras) row(fees,f.label[lang],money(f.amount));
+      extra.box.append(fees);info.append(extra.box);
+    }
+    if(p.note)info.append(el('p',p.note[lang],'visit-note'));
+  }
+  const result=recommend(p,state.data,now);
+  tip.replaceChildren(icon('tip'),el('strong',t('tip')));
+  if(result.date) tip.append(el('b',result.date.slice(5).replace('-','/')+' '+result.start+'–'+result.end));
+  tip.append(el('span',t(result.reason)));
+}
+
+function drawPage(s) {
+  const size=mobile.matches?4:6, pages=Math.ceil(s.upcoming.length/size);
+  s.page=Math.max(0,Math.min(s.page,pages-1));
+  s.track.style.setProperty('--visit-columns',size);
+  s.track.replaceChildren();
+  for(const h of s.upcoming.slice(s.page*size,(s.page+1)*size)) {
+    const cell=el('div',null,'visit-hour'), condition=skyLabel(s.t,h);
+    cell.append(el('small',h.time.slice(5,10).replace('-','/')),el('time',h.time.slice(11)));
+    if(paths[condition.key]) {
+      const glyph=icon(condition.key);
+      const label=el('span',null,'visit-condition');
+      label.setAttribute('role','img');label.setAttribute('aria-label',condition.label);label.title=condition.label;
+      label.append(glyph);cell.append(label);
+    }
+    cell.append(el('strong',Number.isFinite(h.temp)?Math.round(h.temp)+'°':'—'));s.track.append(cell);
+  }
+  // Keep the focused dot when changing page by keyboard.
+  if(s.dots.childElementCount!==(pages>1?pages:0)) {
+    s.dots.replaceChildren();
+    for(let i=0;pages>1 && i<pages;i++) {
+      const dot=el('button'); dot.type='button';dot.setAttribute('aria-label',s.t('page')+' '+(i+1)+' / '+pages);
+      dot.onclick=()=>{s.page=i;drawPage(s);};s.dots.append(dot);
+    }
+  }
+  Array.from(s.dots.children).forEach((b,i)=>b.setAttribute('aria-current',String(i===s.page)));
+}
+
+async function refresh(s) {
+  const now=localTime(new Date(),s.p.timezone);
+  drawHours(s,now);
+  if(!validCoordinates(s.p.latitude,s.p.longitude)) {s.badge.textContent=s.t('noCoords');return;}
+  try {
+    const data=await forecast(s.p);
+    if(s!==active || !dialog.open)return;
+    s.data=data;
+    const time=localTime(new Date(),s.p.timezone);
+    drawHours(s,time);
+    const current=skyLabel(s.t,data.current);
+    s.badge.replaceChildren();
+    if(paths[current.key])s.badge.append(icon(current.key));
+    s.badge.append(el('b',Math.round(data.current.temp)+'°C'));
+    s.caption.textContent=current.label+' · '+s.t('updated')+' '+data.current.time.replace('T',' ');
+    s.upcoming=data.hours.filter(h=>h.time>=time).slice(0,24);
+    drawPage(s);
+  } catch {
+    if(s!==active || !dialog.open)return;
+    s.data=null;s.badge.textContent=s.t('failed');s.caption.textContent='';
+    s.track.replaceChildren();s.dots.replaceChildren();s.upcoming=[];
+    drawHours(s,localTime(new Date(),s.p.timezone));
+  }
+}
+
+function unmount() {clearInterval(timer);active?.root.remove();active=null;}
+function show(place) {
+  if(!dialog.open || !place)return;
+  const selectedLang=window.MUSUBU_I18N.lang;
+  const lang=['ko','ja'].includes(selectedLang)?selectedLang:'en';
+  unmount();
+  if(place.is_example || place.is_demo || window.MUSUBU_PHASE_THREE_MODEL.business(place))return;
+  const p=visitProfile(place);
+  if(!p.timezone)return;
+  const t=translator(lang), root=el('section',null,'visit-info');
+  const hours=el('section',null,'visit-hours'), header=el('div',null,'visit-head');
+  const title=el('h3');title.append(icon('hours'),document.createTextNode(t('hours')));
+  const heading=el('span',null,'visit-state');
+  header.append(title,heading);hours.append(header);
+  if(p.scope)hours.append(el('small',p.scope[lang],'visit-scope'));
+  const info=el('div'), tip=el('div',null,'visit-tip');hours.append(info,tip);
+  const access=disclosure(t('access'),'access'), details=el('dl');
+  row(details,t('address'),p.address || window.MUSUBU_EXPLORE.view(place).address);
+  row(details,t('transit'),p.transit?.[lang]);row(details,t('parking'),p.parking?.[lang]);
+  if(p.duration)row(details,t('duration'),p.duration.minutes+t('minutes')+(p.duration.scope?' · '+p.duration.scope[lang]:''));
+  access.box.append(details,el('p',t('maps'),'visit-note'));
+  if(p.sources?.length) {
+    const refs=disclosure(t('evidence'));
+    for(const ref of p.sources)refs.box.append(link(new URL(ref.url).hostname+' · '+ref.checked,ref.url));
+    access.box.append(refs.box);
+  }
+  const weather=disclosure(t('weather')), badge=el('span',t('loading'),'visit-weather-now');
+  weather.summary.append(badge);
+  const caption=el('p',null,'visit-note'),track=el('div',null,'visit-track'),dots=el('div',null,'visit-dots');
+  const credit=el('small',null,'visit-credit');
+  credit.append(link('Open-Meteo','https://open-meteo.com/'),document.createTextNode(' · '),link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
+  weather.box.append(caption,track,dots,credit);
+  root.append(hours,access.box,weather.box);
+  dialog.querySelector('.detail-audio').after(root);
+  const s={root,p,t,lang,info,heading,tip,badge,caption,track,dots,data:null,page:0,upcoming:[]};
+  active=s;
+  window.MUSUBU_SWIPE.bind(track,delta=>{s.page+=delta;drawPage(s);},{enabled:()=>s.dots.childElementCount>1});
+  refresh(s);
+  timer=setInterval(()=>{if(!document.hidden && dialog.open)refresh(s);},60000);
+}
+document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>show(e.detail.place)));
+document.addEventListener('musubu:languagechange',()=>queueMicrotask(()=>show(window.MUSUBU_EXPLORE.selected)));
+dialog.addEventListener('close',()=>{if(!dialog.open)unmount();});
+mobile.addEventListener('change',()=>{if(active?.data)drawPage(active);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && active && dialog.open)refresh(active);});
+if(dialog.open)show(window.MUSUBU_EXPLORE.selected);

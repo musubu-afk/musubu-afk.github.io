@@ -303,10 +303,8 @@
   }
   function setRoot() {
     document.documentElement.lang = lang;
-    document.documentElement.classList.remove('lang-ko','lang-ja','lang-en','lang-zh-CN','lang-zh-TW','theme-ko','theme-ja','theme-en','theme-zh-CN','theme-zh-TW');
-    document.documentElement.classList.add('lang-' + lang, 'theme-' + lang);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = lang === 'ja' ? '#263354' : '#0e5c49';
+    document.documentElement.classList.remove('lang-ko','lang-ja','lang-en','lang-zh-CN','lang-zh-TW');
+    document.documentElement.classList.add('lang-' + lang);
   }
   function message(el, key, vars = {}) {
     el.dataset.i18n = key; el.dataset.i18nVars = JSON.stringify(vars); el.textContent = t(key, vars);

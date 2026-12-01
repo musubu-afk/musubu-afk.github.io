@@ -106,6 +106,20 @@ function gallery(row){
   close.append(window.MUSUBU_PHASE_ONE.icon('close'));
   head.append(close);d.setAttribute('aria-label',enlarge);d.append(head);
   photoSlides(d,paths,index,title);
+  const onBackdrop=event=>{
+   if(event.target!==d)return false;
+   const {left,right,top,bottom}=d.getBoundingClientRect();
+   return event.clientX<left||event.clientX>=right||event.clientY<top||event.clientY>=bottom;
+  };
+  let backdropPressed=false;
+  d.addEventListener('pointerdown',event=>{
+   backdropPressed=event.isPrimary&&event.button===0&&onBackdrop(event);
+  });
+  d.addEventListener('pointercancel',()=>{backdropPressed=false;});
+  d.addEventListener('click',event=>{
+   if(backdropPressed&&event.detail>0&&onBackdrop(event))d.close();
+   backdropPressed=false;
+  });
   document.body.append(d);
   d.onclose=()=>{d.remove();if(origin.isConnected)origin.focus({preventScroll:true});};
   d.showModal();

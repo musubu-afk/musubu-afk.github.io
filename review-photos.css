@@ -2,7 +2,8 @@
 #reviewForm h3,#placeReviewForm h3,.rp-place-name,.rp-stars{text-align:center}.rp-place-name{margin:.25rem auto 1rem}
 #reviewForm textarea,#placeReviewForm textarea{width:100%;min-height:7.5rem;resize:vertical;box-sizing:border-box}
 .rp-stars{border:0;margin:.8rem auto;padding:0}.rp-stars legend{margin:auto}.rp-stars>div{display:flex;justify-content:center}.rp-stars label{position:relative;display:grid;place-items:center;margin:0;min-width:44px;min-height:44px;cursor:pointer}.rp-stars input{position:absolute;opacity:0;width:1px;height:1px}.rp-stars span{color:#c6cbca;font-size:30px}.rp-stars label:has(:checked) span,.rp-stars label:has(~ label :checked) span{color:#dcaa43}.rp-stars label:focus-within{outline:2px solid #357454;border-radius:6px}
-.rp-head{display:flex;align-items:center;justify-content:space-between}.review-photo-picker{margin:1rem 0}.rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.55rem 0}.rp-grid img,.review-attachments img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.7rem}.rp-grid button,.review-attachments button,.rp-viewer button,.rp-edit button{min-height:44px;color:#345849;cursor:pointer}.rp-grid>div>button{width:100%;background:none;border:0}.rp-grid .rp-add{align-self:start;aspect-ratio:1;border:1px dashed #88a18e;border-radius:.7rem;background:#f3f7f3;display:grid;align-content:center;justify-items:center;gap:.3rem}.rp-add svg{width:27px;fill:none;stroke:currentColor;stroke-width:1.7}.review-photo-picker small{display:block}.review-attachments{display:flex;align-items:start;flex-wrap:wrap;gap:.45rem}.review-attachments:empty{display:none}.review-attachments button:has(img){border:0;padding:0;background:none;width:min(29%,110px)}.rp-viewer,.rp-edit{width:min(94vw,600px);box-sizing:border-box;max-height:90dvh;border:0;border-radius:1rem;padding:1rem}.rp-viewer img{width:100%;height:min(65dvh,500px);object-fit:contain;display:block}.rp-viewer::backdrop,.rp-edit::backdrop{background:#0008}.review-preview-card .review-attachments{grid-column:1/-1}
+.rp-head{display:flex;align-items:center;justify-content:space-between}.review-photo-picker{margin:1rem 0}.rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.55rem 0}.rp-grid img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.7rem}.rp-grid button,.rp-edit button{min-height:44px;color:#345849;cursor:pointer}.rp-grid>div>button{width:100%;background:none;border:0}.rp-grid .rp-add{align-self:start;aspect-ratio:1;border:1px dashed #88a18e;border-radius:.7rem;background:#f3f7f3;display:grid;align-content:center;justify-items:center;gap:.3rem}.rp-add svg{width:27px;fill:none;stroke:currentColor;stroke-width:1.7}.review-photo-picker small{display:block}.rp-viewer,.rp-edit{width:min(94vw,600px);box-sizing:border-box;max-height:90dvh;border:0;border-radius:1rem;padding:1rem}
+.rp-viewer::backdrop,.rp-edit::backdrop{background:#0008}
 .visitor-review-track{
  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;
  container:visitor-reviews / inline-size;
@@ -35,45 +36,31 @@
 }
 .visitor-review-more[hidden]{display:none}
 .visitor-review-more:focus-visible,.visitor-review-card:focus-visible{outline:2px solid #347458;outline-offset:2px}
-/* Size the gallery to the actual number of attached photos. */
-.review-attachments:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0}
-.review-attachments:empty{display:none}
-.review-attachments:has(>button:only-child){grid-template-columns:minmax(0,1fr)}
-.review-attachments:has(>button:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
-.review-attachments>button:has(img){display:block;width:100%;max-width:none;min-width:0;padding:0;border:0;background:none}
-.review-attachments>button:only-child>img{aspect-ratio:4/3;object-fit:cover}
-.review-attachments>button:not(:only-child)>img{aspect-ratio:1;object-fit:cover}
-/* Keep each review thumbnail and its button at the photo's rendered size. */
-.visitor-review-content.has-photos{
- container-type:inline-size;
- --review-gallery-width:min(100cqi,340px);
- --review-photo-height:190px;
+.visitor-review-filters{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.visitor-review-filters button{
+ min-height:36px;padding:5px 11px;border:1px solid var(--musubu-border,#cbdecf);
+ border-radius:999px;background:#fff;color:var(--musubu-primary,#285642);
+ font:inherit;font-size:13px;cursor:pointer;
 }
-.visitor-review-content .review-attachments:not(:empty){
- display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px;
- justify-self:center;width:max-content;max-width:var(--review-gallery-width);
- --review-photo-width:var(--review-gallery-width);
+.visitor-review-filters button[aria-pressed=true]{
+ background:var(--musubu-primary,#285642);border-color:var(--musubu-primary,#285642);color:#fff;
 }
-.visitor-review-content .review-attachments:has(>button:nth-child(2)){
- --review-photo-width:calc((var(--review-gallery-width) - 6px) / 2);
- --review-photo-height:132px;
+.visitor-review-filters button:focus-visible,.rp-photo-open:focus-visible{outline:2px solid #347458;outline-offset:2px}
+.review-attachments{min-width:0}
+.rp-photo-stage{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;min-width:0}
+.rp-swipeable{touch-action:pan-y pinch-zoom;user-select:none}
+.rp-swipeable.ux-dragging,.rp-swipeable.ux-dragging .rp-photo-open{cursor:grabbing}
+.rp-photo-open{display:block;max-width:100%;min-width:0;padding:0;border:0;border-radius:11px;background:none;cursor:zoom-in}
+.rp-photo-open img{
+ display:block;width:auto;height:auto;max-width:100%;max-height:min(300px,42dvh);border-radius:11px;
 }
-.visitor-review-content .review-attachments:has(>button:nth-child(3)){
- --review-photo-width:calc((var(--review-gallery-width) - 12px) / 3);
-}
-.visitor-review-content .review-attachments>button:has(img){
- flex:none;width:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;
-}
-.visitor-review-content .review-attachments>button>img{
- display:block;width:auto;height:auto;max-width:var(--review-photo-width);
- max-height:var(--review-photo-height);aspect-ratio:auto;border-radius:11px;
+.review-attachments .rp-photo-dots,.rp-viewer .rp-photo-dots{justify-content:center;margin:2px 0 0}
+@media(max-width:600px){
+ .rp-photo-open img{max-height:min(220px,36dvh)}
+ .visitor-review-card header{column-gap:6px}
 }
 @container visitor-reviews (min-width:520px){
- .visitor-review-content.has-photos{
-  display:flex;gap:14px;--review-gallery-width:28cqi;--review-photo-height:170px;
- }
- .visitor-review-card .visitor-review-body{min-width:0;font-size:16px;text-align:start}
- .visitor-review-content.has-photos .visitor-review-body{flex:1}
+ .visitor-review-card .visitor-review-body{font-size:16px}
 }
 #reviewList,#placeReviewList{display:block;min-width:0;max-width:100%}
 .visitor-review-dialog{box-sizing:border-box;width:min(94vw,520px);max-height:90dvh;border:0;border-radius:16px;padding:20px}.visitor-review-dialog h3{display:inline-block;margin:0 1rem 1rem 0}.visitor-review-dialog form{display:grid;gap:.7rem}.visitor-review-dialog textarea{min-height:7rem;width:100%;box-sizing:border-box}
@@ -85,7 +72,7 @@
 .rp-viewer .rp-viewer-close{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;background:transparent;border:0;box-shadow:none;color:#214d31}
 .rp-viewer-close svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rp-viewer img{width:auto;height:auto;max-width:min(calc(94vw - 24px),956px);max-height:calc(88dvh - 96px);object-fit:contain;display:block;margin:auto;border-radius:10px}
-.rp-viewer-nav{display:flex;justify-content:center;gap:12px;padding-top:8px}.rp-viewer-nav button{width:44px;height:44px;border:1px solid #d6e2d8;border-radius:12px;background:white;font-size:26px}
+
 
 /* Review composition panel: white inputs on a soft green card. */
 #placeReviewForm:not([hidden]),#reviewForm:not([hidden]){box-sizing:border-box;width:100%;max-width:40rem;margin:1.25rem auto 1.5rem;padding:clamp(14px,3vw,28px);background:#F1F6F0;border:1px solid #D4E2D6;border-radius:20px;color:#345849}

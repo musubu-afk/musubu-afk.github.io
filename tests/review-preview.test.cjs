@@ -6,6 +6,7 @@ class Element {
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
  addEventListener(){} focus(){this.focused=true;}
+ setAttribute(name,value){this[name]=value;}
 }
 const win=new Element();
 win.MUSUBU_I18N={t:k=>k,locale:'ko',lang:'ko'};
@@ -21,18 +22,21 @@ const rows=Array.from({length:8},(_,i)=>({
  review_text:'First line\nSecond line',photo_paths:Array(i%4).fill('photo')
 }));
 const render=(list=rows,scope='first')=>win.MUSUBU_REVIEW_CARDS.list(host,list,'reviews',scope);
-const count=()=>host.children[0].children.length;
-const ids=()=>host.children[0].children.map(n=>n.dataset.reviewId);
+const [track,more,filter]=[()=>host.children[1],()=>host.children[3],i=>host.children[0].children[i].onclick()];
+const count=()=>track().children.length;
+const ids=()=>track().children.map(n=>n.dataset.reviewId);
 render([]);assert.equal(host.children[0].textContent,'emptyReviews');
-for(let n=1;n<=3;n++){render(rows.slice(0,n));assert.equal(count(),n);assert.equal(host.children[1].hidden,true);}
-render(rows.slice(0,4));assert.equal(count(),3);assert.equal(host.children[1].hidden,false);
-render();assert.deepEqual(ids(),['7','6','5']);
-assert.deepEqual(host.children[0].children[0].children[1].children.map(n=>n.tag),['gallery3','p']);
-assert.equal(host.children[0].children[0].children[1].children[1].textContent,'First line\nSecond line');
-host.children[1].onclick();assert.deepEqual(ids(),['7','6','5','4','3','2']);assert(host.children[0].children[3].focused);
-assert.deepEqual(host.children[0].children[3].children[1].children.map(n=>n.tag),['p']);
-render();assert.equal(count(),6);host.children[1].onclick();assert.equal(count(),8);assert.equal(host.children[1].hidden,true);
-render(rows,'second');assert.equal(count(),3);
+for(let n=1;n<=3;n++){render(rows.slice(0,n));assert.equal(count(),Math.min(n,2));assert.equal(more().hidden,n<3);}
+render();assert.deepEqual(ids(),['7','6']);
+assert.deepEqual(track().children[0].children[1].children.map(n=>n.tag),['gallery3','p']);
+assert.equal(track().children[0].children[1].children[1].textContent,'First line\nSecond line');
+more().onclick();assert.deepEqual(ids(),['7','6','5','4']);assert(track().children[2].focused);
+assert.deepEqual(track().children[3].children[1].children.map(n=>n.tag),['p']);
+render();assert.equal(count(),4);
+filter(1);assert.deepEqual(ids(),['7','6']);more().onclick();assert.deepEqual(ids(),['7','6','5','3']);
+filter(2);assert.deepEqual(ids(),['4','0']);assert.equal(more().hidden,true);
+render(rows.filter(r=>r.photo_paths.length));assert.equal(count(),0);assert.equal(host.children[2].hidden,false);
+render(rows,'second');assert.equal(count(),2);assert.equal(host.children[0].children[0]['aria-pressed'],'true');
 const app=fs.readFileSync('app.js','utf8');
 const handler=app.slice(app.indexOf('function imageError(event)'),app.indexOf("$('detailImage').onerror"));
 const imgCtx={fallback:'assets/shop-placeholder.svg'};vm.createContext(imgCtx);vm.runInContext(handler,imgCtx);

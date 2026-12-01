@@ -3,9 +3,11 @@ test('shared carousel advances at 3s and stops for interaction, offscreen, reduc
  let now=0,id=0;const jobs=new Map();
  function advance(ms){const end=now+ms;while(true){const next=[...jobs].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end)break;now=next[1].at;jobs.delete(next[0]);next[1].fn();}now=end;}
  class Element{constructor(){this.events={};this.children=[];this.style={};this.scrollWidth=1000;this.clientWidth=300;this.dataset={};this.classList={contains:()=>false,add(){},remove(){}};}setPointerCapture(){}remove(){}before(){}prepend(...items){this.children.unshift(...items);}insertBefore(item){this.children.push(item);}querySelector(){return new Element();}querySelectorAll(){return [];}getBoundingClientRect(){return {width:100};}append(...items){this.children.push(...items);}replaceChildren(...items){this.children=items;}addEventListener(k,fn){this.events[k]=fn;}setAttribute(){}removeAttribute(){}contains(){return false;}animate(){}}
- const windowEvents={}; const motion={matches:false,addEventListener(){}},context={window:{addEventListener:(k,fn)=>windowEvents[k]=fn},queueMicrotask:fn=>fn(),el:()=>new Element(),button:(key,fn)=>Object.assign(new Element(),{onclick:fn}),I:{apply(){}},t:()=>'',matchMedia:()=>motion,document:{hidden:false,body:{},addEventListener(){},querySelector(){return null;}},IntersectionObserver:class{observe(){}},MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},setTimeout:(fn,ms)=>{jobs.set(++id,{fn,at:now+ms});return id;},clearTimeout:i=>jobs.delete(i)};
+ const motion={matches:false,addEventListener(){}},mobile={matches:false};
+ const swipe={bind(target,move,{pause}){Object.assign(target,{move,pause});}};
+ const context={window:{MUSUBU_SWIPE:swipe},queueMicrotask:fn=>fn(),el:()=>new Element(),t:()=>'',matchMedia:q=>q.includes('600px')?mobile:motion,document:{hidden:false,body:{},addEventListener(){},querySelector(){return null;}},IntersectionObserver:class{observe(){}},MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},setTimeout:(fn,ms)=>{jobs.set(++id,{fn,at:now+ms});return id;},clearTimeout:i=>jobs.delete(i)};
  vm.createContext(context);const source=fs.readFileSync('phase-three.js','utf8');vm.runInContext(source.slice(source.indexOf('class Carousel'),source.indexOf('let festivalDialog'))+';this.Carousel=Carousel;this.RecommendationCarousel=RecommendationCarousel;this.TravelCarousel=TravelCarousel',context);
- const c=new context.Carousel(new Element(),()=>new Element());c.set([{id:1},{id:2}]);advance(2999);assert.equal(c.index,0);advance(1);assert.equal(c.index,1);
+ const c=new context.TravelCarousel(new Element(),()=>new Element());c.set([{id:1},{id:2}]);advance(2999);assert.equal(c.index,0);advance(1);assert.equal(c.index,1);advance(360);
  for(const reason of ['touch','hover','focus','offscreen']){c.hold(reason,true);assert.equal(jobs.size,0);advance(6000);assert.equal(c.index,1);c.hold(reason,false);assert.equal(jobs.size,1);}
  motion.matches=true;c.update();assert.equal(jobs.size,0);motion.matches=false;c.set([{id:1}]);assert.equal(jobs.size,0);
  const r=new context.RecommendationCarousel(new Element(),()=>new Element());r.set([{id:1},{id:2}]);const first=r.body.children[0];r.move(1);assert.equal(r.body.children[0],first);assert.equal(r.body.style.transform,'translateX(-112px)');assert.equal(r.body.style.transition,'transform 360ms ease');r.hold('offscreen',true);advance(360);assert.equal(r.index,1);
@@ -16,12 +18,13 @@ test('shared carousel advances at 3s and stops for interaction, offscreen, reduc
  r.dots.children[0].onclick();advance(360);assert.equal(r.index,0);r.dots.children[2].onclick();assert.equal(r.body.style.transform,'translateX(-224px)');advance(360);assert.equal(r.index,2);
  r.set([]);assert.equal(jobs.size,0);
  r.set([{id:8}]);assert.equal(r.index,0);assert.equal(jobs.size,0);
- assert.equal(r.root.events.mouseenter,undefined);
- r.set([{id:1},{id:2},{id:3}]);r.body.events.pointerdown({button:0,clientX:200,clientY:20,pointerId:1});assert.equal(jobs.size,0);
- r.body.hasPointerCapture=()=>false;r.body.events.pointerup({type:'pointerup',clientX:100,clientY:20,pointerId:1});advance(360);assert.equal(r.index,1);advance(3000);assert.equal(r.index,2);r.set([]);
- const festival=new context.TravelCarousel(new Element(),()=>new Element());festival.set([{id:'a'},{id:'b'}]);
- festival.start={x:0,y:0};festival.hold('touch',true);windowEvents.pointerup();assert.equal(festival.start,null);assert.equal(festival.pauses.has('touch'),false);
- context.document.activeElement={matches:()=>true};festival.root.events.focusin();assert.equal(festival.pauses.has('festivalFocus'),true);festival.root.events.focusout();assert.equal(festival.pauses.has('festivalFocus'),false);
- advance(3000);assert.equal(festival.index,1);advance(360);festival.root.events.focusin();festival.root.events.pointerdown();assert.equal(festival.pauses.has('festivalFocus'),false);advance(3000);assert.equal(festival.index,0);
- festival.start={x:0,y:0};festival.hold('touch',true);windowEvents.blur();assert.equal(festival.pauses.has('touch'),false);
+ r.set([{id:1},{id:2},{id:3}]);r.body.pause(true);assert.equal(jobs.size,0);
+ r.body.move(1);r.body.move(1);assert.equal(r.index,2);
+ r.body.pause(false);advance(360);advance(2640);assert.equal(r.index,0);advance(360);
+ r.root.events.pointerenter({pointerType:'touch'});assert.equal(jobs.size,1);
+ r.root.events.pointerenter({pointerType:'mouse'});assert.equal(jobs.size,0);
+ r.root.events.pointerleave({pointerType:'mouse'});assert.equal(jobs.size,1);
+ r.root.events.focusin({target:{matches:()=>true}});assert.equal(jobs.size,0);
+ r.root.events.focusout();assert.equal(jobs.size,1);
+ mobile.matches=true;r.set([{id:1},{id:2}]);advance(3000);assert.equal(r.index,1);r.set([]);
 });

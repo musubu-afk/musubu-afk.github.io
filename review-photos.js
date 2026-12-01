@@ -60,17 +60,62 @@ function picker(host,initial=[]){
  },clear(){version++;entries.forEach(e=>e.preview&&URL.revokeObjectURL(e.preview));entries.length=0;status.textContent='';draw();}};
 }
 function form(id){return pickers.get(document.getElementById(id));}
-function gallery(row,kind,allowEdit=false){
- const paths=row.photo_paths||[],wrap=node('div','review-attachments');
- async function view(index){
-  const d=node('dialog','rp-viewer'),im=node('img');let current=index;
-  function paint(){const path=paths[current];im.removeAttribute('src');im.alt=tr('view')+' '+(current+1)+'/'+paths.length;url(path).then(src=>{if(paths[current]===path)im.src=src;}).catch(()=>{});}
-  const origin=document.activeElement,head=node('div','rp-viewer-head'),close=btn('',()=>d.close());
-  close.className='rp-viewer-close';close.setAttribute('aria-label',tr('close'));close.append(window.MUSUBU_PHASE_ONE.icon('close'));head.append(close);d.setAttribute('aria-label',tr('view'));d.append(head,im);
-  if(paths.length>1){const nav=node('div','rp-viewer-nav');for(const [label,delta] of [['‹',-1],['›',1]]){const b=btn(label,()=>{current=(current+delta+paths.length)%paths.length;paint();});b.setAttribute('aria-label',I.lang==='ja'?(delta<0?'前の写真':'次の写真'):(delta<0?'이전 사진':'다음 사진'));nav.append(b);}d.append(nav);}
-  document.body.append(d);d.onclose=()=>{d.remove();if(origin?.isConnected)origin.focus({preventScroll:true});};paint();d.showModal();
+const photoLabels={
+ ko:['후기 사진','사진 확대 보기','닫기'],ja:['クチコミ写真','写真を拡大','閉じる'],
+ en:['Review photos','Enlarge photo','Close'],'zh-CN':['评论照片','查看大图','关闭'],
+ 'zh-TW':['評論照片','放大照片','關閉']
+};
+function photoSlides(root,paths,index,open){
+ const [title,enlarge]=photoLabels[I.lang]||photoLabels.en;
+ const stage=node('div','rp-photo-stage'),im=node('img');
+ const imageButton=open?btn('',()=>open(current)):null;
+ if(imageButton){imageButton.className='rp-photo-open';imageButton.append(im);}
+ im.draggable=false;
+ stage.append(imageButton||im);root.append(stage);
+ let current=index;
+ const dots=node('div','ux-slide-dots rp-photo-dots');
+ const position=i=>(i+1)+' / '+paths.length;
+ const buttons=paths.length>1?paths.map((_,i)=>{
+  const dot=btn('',()=>show(i));dot.className='ux-slide-dot';
+  dot.setAttribute('aria-label',title+' '+position(i));dots.append(dot);return dot;
+ }):[];
+ if(buttons.length){
+  dots.setAttribute('role','group');dots.setAttribute('aria-label',title);
+  root.append(dots);stage.classList.add('rp-swipeable');
+  window.MUSUBU_SWIPE.bind(stage,delta=>show(current+delta));
+  root.addEventListener('keydown',event=>{
+   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+   event.preventDefault();show(current+(event.key==='ArrowRight'?1:-1));
+  });
  }
- paths.forEach((path,i)=>{const b=btn('',()=>view(i)),im=node('img');im.loading='lazy';im.alt=tr('view')+' '+(i+1);b.append(im);wrap.append(b);url(path).then(s=>im.src=s).catch(()=>{});});
+ function show(i){
+  current=(i+paths.length)%paths.length;
+  const path=paths[current];
+  buttons.forEach((dot,n)=>dot.setAttribute('aria-current',String(n===current)));
+  im.alt=title+' '+position(current);
+  imageButton?.setAttribute('aria-label',enlarge+' '+position(current));
+  url(path).then(src=>{if(paths[current]===path)im.src=src;}).catch(()=>{
+   if(paths[current]===path)im.removeAttribute('src');
+  });
+ }
+ show(index);
+}
+function gallery(row){
+ const paths=row.photo_paths||[],wrap=node('div','review-attachments');
+ if(!paths.length)return wrap;
+ function view(index){
+  const [,enlarge,closeLabel]=photoLabels[I.lang]||photoLabels.en;
+  const d=node('dialog','rp-viewer'),origin=document.activeElement;
+  const head=node('div','rp-viewer-head'),close=btn('',()=>d.close());
+  close.className='rp-viewer-close';close.setAttribute('aria-label',closeLabel);
+  close.append(window.MUSUBU_PHASE_ONE.icon('close'));
+  head.append(close);d.setAttribute('aria-label',enlarge);d.append(head);
+  photoSlides(d,paths,index);
+  document.body.append(d);
+  d.onclose=()=>{d.remove();if(origin?.isConnected)origin.focus({preventScroll:true});};
+  d.showModal();
+ }
+ photoSlides(wrap,paths,0,view);
  return wrap;
 }
 function install(f){

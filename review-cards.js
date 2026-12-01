@@ -69,22 +69,32 @@ function card(row,kind){
  mine().then(ids=>{if(ids.has(kind+'/'+row.id))actions.prepend(button(I.t('editReview'),()=>edit(row,kind)));});
  foot.append(source,actions);c.append(content,foot);return c;
 }
-const pageSize=3, listState=new WeakMap();
+const pageSize=2, listState=new WeakMap();
+const filters=['all','photo','text'];
+const listLabels={
+ ko:['후기 유형','전체','사진 후기','일반 후기','선택한 유형의 후기가 없습니다.','후기 더보기'],
+ ja:['クチコミの種類','すべて','写真付き','写真なし','この種類のクチコミはありません。','クチコミをもっと見る'],
+ en:['Review type','All','With photos','Text only','No reviews of this type.','Show more reviews'],
+ 'zh-CN':['评论类型','全部','带照片','仅文字','暂无此类评论。','查看更多评论'],
+ 'zh-TW':['評論類型','全部','附照片','純文字','沒有這類評論。','查看更多評論']
+};
 function list(host,rows,kind,scope){
  const previous=listState.get(host);
  host.replaceChildren();
- if(!rows.length){
-  listState.delete(host);
-  host.append(make('p','review-empty',I.t('emptyReviews')));
-  return;
- }
- const sorted=[...rows].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
- const state={scope,kind,limit:previous&&previous.scope===scope&&previous.kind===kind?previous.limit:pageSize};
+ const same=previous?.scope===scope&&previous?.kind===kind;
+ const state={scope,kind,filter:same?previous.filter:'all',limit:same?previous.limit:pageSize};
  listState.set(host,state);
+ if(!rows.length){host.append(make('p','review-empty',I.t('emptyReviews')));return;}
+ const sorted=[...rows].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ const [groupLabel,...labels]=listLabels[I.lang]||listLabels.en;
+ const toolbar=make('div','visitor-review-filters');
+ toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',groupLabel);
  const track=make('div','visitor-review-track');
- const more=button(label('후기 더보기','クチコミをもっと見る','Show more reviews'),()=>{
+ const empty=make('p','review-empty',labels[3]);empty.setAttribute('role','status');
+ let matching=[];
+ const more=button(labels[4],()=>{
   const start=track.children.length;
-  if(listState.get(host)!==state||start>=sorted.length)return;
+  if(listState.get(host)!==state||start>=matching.length)return;
   state.limit+=pageSize;
   appendFrom(start);
   const next=track.children[start];
@@ -93,11 +103,20 @@ function list(host,rows,kind,scope){
  });
  more.className='visitor-review-more';
  function appendFrom(start){
-  track.append(...sorted.slice(start,state.limit).map(row=>card(row,kind)));
-  more.hidden=track.children.length>=sorted.length;
+  track.append(...matching.slice(start,state.limit).map(row=>card(row,kind)));
+  more.hidden=track.children.length>=matching.length;
  }
- appendFrom(0);
- host.append(track,more);
+ const choices=filters.map((filter,index)=>button(labels[index],()=>{
+  if(state.filter===filter)return;
+  state.filter=filter;state.limit=pageSize;render();
+ }));
+ function render(){
+  choices.forEach((choice,index)=>choice.setAttribute('aria-pressed',String(filters[index]===state.filter)));
+  matching=state.filter==='all'?sorted:sorted.filter(row=>Boolean(row.photo_paths?.length)===(state.filter==='photo'));
+  empty.hidden=matching.length>0;
+  track.replaceChildren();appendFrom(0);
+ }
+ toolbar.append(...choices);host.append(toolbar,track,empty,more);render();
 }
 window.MUSUBU_REVIEW_CARDS={changed,list};
 })();

@@ -4,9 +4,20 @@ const I=window.MUSUBU_I18N, t=(k,v)=>I.t(k,v), $=id=>document.getElementById(id)
 const text=(id,key,vars)=>I.message($(id),key,vars);
 let visitor, liked=new Set();
 try { visitor=localStorage.getItem('musubu.visitor'); if(!/^[0-9a-f-]{36}$/i.test(visitor||'')) {visitor=crypto.randomUUID();localStorage.setItem('musubu.visitor',visitor);} liked=new Set(JSON.parse(localStorage.getItem('musubu.likes')||'[]')); } catch {visitor=crypto.randomUUID();}
-const db=window.supabase?.createClient('https://fzynbjgkictmlmuxfldl.supabase.co','sb_publishable_x08dJFDQ_zuP0IKJ83jFYg_1so-HCCN',{
- auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'musubu-map'},global:{headers:{'x-musubu-visitor':visitor}}
+const projectUrl='https://fzynbjgkictmlmuxfldl.supabase.co';
+const publishableKey='sb_publishable_x08dJFDQ_zuP0IKJ83jFYg_1so-HCCN';
+const makeClient=auth=>window.supabase?.createClient(projectUrl,publishableKey,{
+ auth,global:{headers:{'x-musubu-visitor':visitor}}
 });
+const db=makeClient({persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'musubu-map'});
+function makeAccountClient(){
+ return makeClient({persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce',storageKey:'musubu-account-v1'});
+}
+async function readAuthSettings(){
+ const result=await fetch(projectUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
+ if(!result.ok)throw new Error('Authentication settings unavailable');
+ return result.json();
+}
 let categoryFilter=()=>true, browseRenderer=null, formStarted=false;
 let places=[], counts=new Map(),selected=null,map=null,markers=null,picking=false,point=null,formRegion=null,sending=false,liking=false,loadVersion=0,submissionId=null,draftMarker=null,pointAddress='',deleting=false,addressRequest=null,addressVersion=0,addressEdited=false,pointOriginal='',addressPartial=false;
 const region=()=>window.MUSUBU_REGION.current;
@@ -180,11 +191,12 @@ $('recommendForm').onsubmit=async e=>{
  if([...name].length<2||[...name].length>80||[...reason].length<10||[...reason].length>1200||[...tip].length>300){text('placeSubmitStatus','mapValidation');return;}
  sending=true;$('sendPlace').disabled=true;$('closeRecommend').disabled=true;text('placeSubmitStatus','mapSending');
  try{
+  const account=window.MUSUBU_ACCOUNT;await account.ensure();
   const image_url=await window.MUSUBU_REGISTRATION?.preparePhoto();
-  const {error}=await db.from('places').insert({... (image_url?{image_url}:{}),id:submissionId,region:formRegion,latitude:point.lat,longitude:point.lng,name,category:data.get('category'),reason,tip,language:I.lang,address:data.get('address').trim(),address_original:addressEdited?data.get('address').trim():pointOriginal,pin_color:data.get('pin_color')});
+  const {error}=await account.db.from('places').insert({... (image_url?{image_url}:{}),id:submissionId,region:formRegion,latitude:point.lat,longitude:point.lng,name,category:data.get('category'),reason,tip,language:I.lang,address:data.get('address').trim(),address_original:addressEdited?data.get('address').trim():pointOriginal,pin_color:data.get('pin_color')});
   // The UUID is retained on retry. An identical accepted request cannot create duplicates.
   if(error&&error.code!=='23505')throw error;text('placeSubmitStatus','mapSubmitted');$('recommendForm').reset();clearDraft();setPicking(false);await load();document.dispatchEvent(new Event('musubu:reward-earned'));
- }catch(error){text('placeSubmitStatus',error.message?.includes('musubu_registration_limit')?'r42Limit':error.message==='r42PhotoError'?'r42PhotoError':'mapSaveError');$('sendPlace').disabled=false;}
+ }catch(error){text('placeSubmitStatus',error.code==='musubu_auth_required'?'accountAuthError':error.message?.includes('musubu_registration_limit')?'r42Limit':error.message==='r42PhotoError'?'r42PhotoError':'mapSaveError');$('sendPlace').disabled=false;}
  finally{sending=false;$('closeRecommend').disabled=false;}
 };
 function resetRegion(){
@@ -208,5 +220,5 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('online',load);
 document.addEventListener('musubu:screenchange',e=>{if(e.detail.screen==='story'){requestAnimationFrame(()=>map?.invalidateSize());}else{$('mapPreview').hidden=true;document.querySelectorAll('audio').forEach(a=>a.pause());}});
 // Keep the nearby-shop promise honest until partner coordinates are available.
-const note=document.createElement('p');note.className='notice';note.dataset.i18n='mapShopNote';$('shops').append(note);I.apply();window.MUSUBU_EXPLORE={db,visitor,registration:{pick,get point(){return point?{...point}:null;},get sending(){return sending;},setAddress(p,address){if(point&&point.lat===p.lat&&point.lng===p.lng){pointAddress=address.slice(0,300);showAddress();}}},get picking(){return picking;},shownPlaces,setBrowseRenderer(fn){browseRenderer=fn;draw();},get map(){return map;},count:id=>counts.get(id)||0,setFilter(fn){categoryFilter=fn;draw();},load,loadCounts,view,choose,openDetail,get places(){return places;},get selected(){return selected;}};load();
+const note=document.createElement('p');note.className='notice';note.dataset.i18n='mapShopNote';$('shops').append(note);I.apply();window.MUSUBU_EXPLORE={db,visitor,makeAccountClient,readAuthSettings,registration:{pick,get point(){return point?{...point}:null;},get sending(){return sending;},setAddress(p,address){if(point&&point.lat===p.lat&&point.lng===p.lng){pointAddress=address.slice(0,300);showAddress();}}},get picking(){return picking;},shownPlaces,setBrowseRenderer(fn){browseRenderer=fn;draw();},get map(){return map;},count:id=>counts.get(id)||0,setFilter(fn){categoryFilter=fn;draw();},load,loadCounts,view,choose,openDetail,get places(){return places;},get selected(){return selected;}};load();
 })();

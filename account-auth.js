@@ -4,6 +4,7 @@ const X=window.MUSUBU_EXPLORE, db=X.makeAccountClient();
 const intentKey='musubu.account.oauth';
 let account=null, pending=null, settings=null;
 let allowWalletEntry=true;
+let currentPolicy={google:false,email:false,required:false,kind:'guest'};
 
 function authError(cause){
  return Object.assign(new Error('MUSUBU account sign-in failed',{cause}),{code:'musubu_auth_required'});
@@ -38,22 +39,58 @@ db.auth.onAuthStateChange((event,session)=>{
  const previous=account?.id;
  account=session?.user||null;
  if(event==='SIGNED_OUT')allowWalletEntry=false;
+ if(previous!==account?.id)currentPolicy={...currentPolicy,kind:'guest'};
  if(previous!==account?.id||event==='SIGNED_OUT'||event==='USER_UPDATED'){
   queueMicrotask(()=>document.dispatchEvent(new Event('musubu:account-change')));
  }
 });
-function providers(){
- if(!settings)settings=X.readAuthSettings().then(data=>({google:data.external?.google===true})).catch(()=>{
-  settings=null;return {google:false};
- });
- return settings;
+async function policy(){
+ if(!account)return currentPolicy;
+ const id=account.id;
+ if(!settings)settings=X.readAuthSettings().then(data=>data.external||{}).catch(()=>{settings=null;return {};});
+ const [{data,error},external]=await Promise.all([db.rpc('coupon_account_policy'),settings]);
+ if(error||id!==account?.id)return currentPolicy;
+ currentPolicy={
+  google:data?.google===true&&external.google===true,
+  email:data?.email===true&&external.email===true,
+  required:data?.required===true,kind:data?.kind||'guest'
+ };
+ return currentPolicy;
+}
+async function requestEmail(mode,email,expected){
+ if(!(await policy()).email)throw authError();
+ if(mode==='link'){
+  const guest=await ensure();
+  if(!guest.is_anonymous||(expected&&expected!==guest.id))throw authError();
+  const {error}=await db.auth.updateUser({email});
+  if(error)throw error;
+  return guest.id;
+ }
+ const {error}=await db.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+ if(error)throw error;
+ return null;
+}
+async function verifyEmail(mode,email,token,expected){
+ if(!(await policy()).email)throw authError();
+ if(mode==='link'&&(!expected||(await user())?.id!==expected))throw authError();
+ const {error}=await db.auth.verifyOtp({email,token,type:mode==='link'?'email_change':'email'});
+ if(error)throw error;
+ const verified=await user();
+ if(!verified||verified.is_anonymous||verified.email?.toLowerCase()!==email.toLowerCase()
+    ||(mode==='link'&&verified.id!==expected))throw authError();
+ account=verified;
+ allowWalletEntry=true;
+ const state=await policy();
+ if(!['email','google'].includes(state.kind))throw authError();
+ document.dispatchEvent(new Event('musubu:account-change'));
+ return verified;
 }
 const hasGoogle=identity=>identity?.identities?.some(candidate=>candidate.provider==='google')===true;
-async function google(mode){
- if(!(await providers()).google)throw authError();
- const identity=await ensure();
+async function google(mode,rewardId){
+ if(!(await policy()).google)throw authError();
+ const identity=mode==='link'?await ensure():await user();
  if(mode==='link'&&(!identity.is_anonymous||hasGoogle(identity)))throw authError();
- const state={mode,userId:identity.id,lang:window.MUSUBU_I18N.lang,region:window.MUSUBU_REGION.current};
+ const state={mode,userId:identity?.id,rewardId:mode==='link'?rewardId:null,lang:window.MUSUBU_I18N.lang,region:window.MUSUBU_REGION.current};
  sessionStorage.setItem(intentKey,JSON.stringify(state));
  const options={redirectTo:location.origin+'/index.html',scopes:'openid email',skipBrowserRedirect:true};
  try{
@@ -67,7 +104,8 @@ async function google(mode){
  }
 }
 async function signOut(){
- if(!hasGoogle(await user()))throw authError();
+ const active=await user();
+ if(!active||active.is_anonymous)throw authError();
  const result=await db.auth.signOut({scope:'local'});
  if(result.error)throw result.error;
 }
@@ -85,7 +123,7 @@ async function finishOAuth(){
  try{
   const result=await user();
   if(callbackError==='identity_already_exists')outcome='accountConflict';
-  else if(!callbackError&&hasGoogle(result)&&(intent.mode!=='link'||result.id===intent.userId)){
+  else if(!callbackError&&result&&!result.is_anonymous&&hasGoogle(result)&&(intent.mode!=='link'||result.id===intent.userId)){
    outcome=intent.mode==='link'?'accountLinked':'accountRestored';
   }
  }catch{}
@@ -95,11 +133,12 @@ async function finishOAuth(){
  window.MUSUBU_I18N.setLanguage(intent.lang);
  window.MUSUBU_REGION.setRegion(intent.region);
  window.MUSUBU_UI.go('coupon');
- document.dispatchEvent(new CustomEvent('musubu:account-oauth',{detail:outcome}));
+ document.dispatchEvent(new CustomEvent('musubu:account-oauth',{detail:{outcome,rewardId:outcome==='accountLinked'?intent.rewardId:null}}));
 }
 document.addEventListener('DOMContentLoaded',finishOAuth);
 window.MUSUBU_ACCOUNT={
- db,ensure,providers,google,signOut,hasGoogle,
+ db,ensure,policy,google,signOut,requestEmail,verifyEmail,
+ get currentPolicy(){return currentPolicy;},
  get account(){return account;},get walletEntryAllowed(){return allowWalletEntry;}
 };
 })();

@@ -43,13 +43,37 @@
 .review-attachments>button:has(img){display:block;width:100%;max-width:none;min-width:0;padding:0;border:0;background:none}
 .review-attachments>button:only-child>img{aspect-ratio:4/3;object-fit:cover}
 .review-attachments>button:not(:only-child)>img{aspect-ratio:1;object-fit:cover}
-.visitor-review-content .review-attachments>button:only-child>img{
- aspect-ratio:auto;height:auto;max-height:200px;object-fit:contain;background:#f1f6f0;
+/* Keep each review thumbnail and its button at the photo's rendered size. */
+.visitor-review-content.has-photos{
+ container-type:inline-size;
+ --review-gallery-width:min(100cqi,340px);
+ --review-photo-height:190px;
+}
+.visitor-review-content .review-attachments:not(:empty){
+ display:flex;flex-wrap:nowrap;align-items:flex-start;gap:6px;
+ justify-self:center;width:max-content;max-width:var(--review-gallery-width);
+ --review-photo-width:var(--review-gallery-width);
+}
+.visitor-review-content .review-attachments:has(>button:nth-child(2)){
+ --review-photo-width:calc((var(--review-gallery-width) - 6px) / 2);
+ --review-photo-height:132px;
+}
+.visitor-review-content .review-attachments:has(>button:nth-child(3)){
+ --review-photo-width:calc((var(--review-gallery-width) - 12px) / 3);
+}
+.visitor-review-content .review-attachments>button:has(img){
+ flex:none;width:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;
+}
+.visitor-review-content .review-attachments>button>img{
+ display:block;width:auto;height:auto;max-width:var(--review-photo-width);
+ max-height:var(--review-photo-height);aspect-ratio:auto;border-radius:11px;
 }
 @container visitor-reviews (min-width:520px){
- .visitor-review-content.has-photos{grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:14px}
- .visitor-review-card .visitor-review-body{font-size:16px}
- .visitor-review-content .review-attachments>button:only-child>img{max-height:170px}
+ .visitor-review-content.has-photos{
+  display:flex;gap:14px;--review-gallery-width:28cqi;--review-photo-height:170px;
+ }
+ .visitor-review-card .visitor-review-body{min-width:0;font-size:16px;text-align:start}
+ .visitor-review-content.has-photos .visitor-review-body{flex:1}
 }
 #reviewList,#placeReviewList{display:block;min-width:0;max-width:100%}
 .visitor-review-dialog{box-sizing:border-box;width:min(94vw,520px);max-height:90dvh;border:0;border-radius:16px;padding:20px}.visitor-review-dialog h3{display:inline-block;margin:0 1rem 1rem 0}.visitor-review-dialog form{display:grid;gap:.7rem}.visitor-review-dialog textarea{min-height:7rem;width:100%;box-sizing:border-box}

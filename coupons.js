@@ -247,7 +247,7 @@ async function redeem(row){
 
 const accountPanel=P.makePanel({
  balance:()=>rows?rows.filter(row=>!row.used).reduce((sum,row)=>sum+row.amount,0):null,
- resume:id=>{resumeId=id;refresh();}
+ hasHistory:()=>rows===null?null:rows.length>0
 });
 function openAccount(){accountPanel.open();}
 for(const host of hosts)for(const child of host.children)child.hidden=true;

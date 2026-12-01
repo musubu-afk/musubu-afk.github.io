@@ -15,14 +15,14 @@ function icon(name){
  if(paths[name])svg.querySelector('path').setAttribute('d',paths[name]);
  return svg;
 }
-function makePanel({balance,resume}){
+function makePanel({balance,hasHistory}){
  const dialog=el('dialog','place-dialog coupon-dialog coupon-account-dialog');
  dialog.setAttribute('aria-labelledby','couponAccountTitle');
  const body=el('div','coupon-account-body');
  const close=el('button','coupon-close coupon-account-close');
  close.type='button';close.append(icon('close'));close.onclick=()=>{if(!busy)dialog.close();};
  dialog.append(close,body);document.body.append(dialog);
- let view='profile',mode='link',email='',expected=null,rewardId=null,notice='',busy=false;
+ let view='profile',rewardId=null,notice='',busy=false;
  function button(key,action,style='coupon-button'){
   const node=el('button',style,t(key));node.type='button';node.disabled=busy;node.onclick=action;return node;
  }
@@ -32,7 +32,7 @@ function makePanel({balance,resume}){
    const crop=el('span','account-google-mark'), img=el('img');
    img.src='assets/google-account-icon.png';img.alt='';crop.append(img);b.prepend(crop);
   }else if(mark)b.prepend(icon(mark));
-  b.disabled=busy||(theme==='google'?!A.currentPolicy.google:theme==='email'&&!A.currentPolicy.email);
+  b.disabled=busy||!A.currentPolicy.google;
   return b;
  }
  function change(next){
@@ -43,63 +43,24 @@ function makePanel({balance,resume}){
   const title=el('h2','',t(key));title.id='couponAccountTitle';title.tabIndex=-1;
   body.append(avatar,title);
  }
- function emailForm(){
-  const isCode=view==='code';
-  heading(isCode?'accountCodeTitle':mode==='link'?'accountEmailLink':'accountEmailLogin','mail');
-  body.append(el('p','',isCode?email:t('accountEmailHelp')));
-  const form=el('form','account-form'),label=el('label','',t(isCode?'accountCodeLabel':'accountEmailLabel'));
-  const input=el('input');
-  input.type=isCode?'text':'email';input.required=true;input.disabled=busy;
-  input.autocomplete=isCode?'one-time-code':'email';
-  if(isCode){input.inputMode='numeric';input.pattern='[0-9]+';input.maxLength=12;}
-  else{input.value=email;input.maxLength=254;input.oninput=()=>{email=input.value;};}
-  label.append(input);
-  const submit=button(isCode?'accountVerify':'accountSendCode');
-  submit.type='submit';
-  form.append(label,submit);
-  form.onsubmit=e=>{
-   e.preventDefault();
-   if(isCode){
-    const code=input.value;
-    run(async()=>{
-     await A.verifyEmail(mode,email,code,expected);
-     const target=mode==='link'?rewardId:null;
-     if(target){dialog.close();resume(target);}
-     else{view='profile';notice=mode==='link'?'accountDone':'accountRestored';}
-    },'accountCodeInvalid');
-   }else send();
-  };
-  body.append(form);
-  const links=el('div','account-inline');
-  if(isCode)links.append(button('accountResend',send,'account-text-button'),
-   button('accountChangeEmail',()=>change('email'),'account-text-button'));
-  links.append(button('accountBack',()=>change(isCode?'email':mode==='link'?'profile':'login'),'account-text-button'));
-  body.append(links);
- }
- function send(){
-  run(async()=>{
-   email=email.trim();
-   expected=await A.requestEmail(mode,email,expected);
-   view='code';notice='accountSent';
-  },'accountEmailFailed');
- }
- function beginEmail(next){mode=next;email='';expected=null;change('email');}
  function google(next){run(()=>A.google(next,rewardId),'accountOAuthFailed');}
+ function login(){
+  if(A.account&&hasHistory()!==false){change('login');return;}
+  google('login');
+ }
  function render(){
   if(!dialog.open&&body.childElementCount) return;
   body.replaceChildren();
   close.setAttribute('aria-label',t('mapClose'));close.disabled=busy;
-  const {kind,google:hasGoogle,email:hasEmail}=A.currentPolicy;
-  if(view==='email'||view==='code')emailForm();
-  else if(view==='login'){
+  const {kind,google:hasGoogle}=A.currentPolicy;
+  if(view==='login'){
    heading('accountLoginShort');
    const amount=balance();
    if(amount!==null&&amount>0)body.append(el('p','',t('accountGuestBalance')+' '+new Intl.NumberFormat(I.locale,{style:'currency',currency:'KRW'}).format(amount)));
    body.append(el('p','',t('accountSwitchWarning')),
     action('accountLogin',()=>google('login'),'google','google'),
-    action('accountEmailLogin',()=>beginEmail('login'),'email','mail'),
     button('accountBack',()=>change('profile'),'account-text-button'));
-   if(!hasGoogle&&!hasEmail)body.append(el('p','account-provider-note',t('accountProvidersPending')));
+   if(!hasGoogle)body.append(el('p','account-provider-note',t('accountGooglePending')));
   }else if(kind==='email'||kind==='google'){
    heading(kind==='google'?'accountGoogleMember':'accountEmailMember');
    if(A.account?.email)body.append(el('p','coupon-identity',A.account.email));
@@ -108,11 +69,12 @@ function makePanel({balance,resume}){
   }else{
    heading(A.account?'accountGuest':'accountSignedOut');
    body.append(el('p','',t('accountConnectHelp')),
-    action('accountLink',()=>google('link'),'google','google'),
-    action('accountEmailLink',()=>beginEmail('link'),'email','mail'));
-   if(!hasGoogle||!hasEmail)body.append(el('p','account-provider-note',t(!hasGoogle&&!hasEmail?'accountProvidersPending':!hasGoogle?'accountGooglePending':'accountEmailPending')));
-   const login=el('p','account-login-line',t('accountExisting')+' ');
-   login.append(button('accountLoginShort',()=>change('login'),'account-text-button'));body.append(login,el('hr'),
+    action('accountLink',()=>google('link'),'google','google'));
+   if(!hasGoogle)body.append(el('p','account-provider-note',t('accountGooglePending')));
+   const loginLine=el('p','account-login-line');
+   const loginButton=button('accountLogin',login,'account-text-button');
+   loginButton.disabled=busy||!hasGoogle;
+   loginLine.append(loginButton);body.append(loginLine,el('hr'),
     button('accountKeepGuest',()=>dialog.close(),'account-text-button'));
   }
   if(notice){
@@ -135,7 +97,7 @@ function makePanel({balance,resume}){
  }
  dialog.addEventListener('click',e=>{if(e.target===dialog&&!busy)dialog.close();});
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
- dialog.addEventListener('close',()=>{if(!dialog.open){email='';expected=null;rewardId=null;body.replaceChildren();}});
+ dialog.addEventListener('close',()=>{if(!dialog.open){rewardId=null;body.replaceChildren();}});
  return {render,open(options={}){
   view='profile';notice=options.notice||'';rewardId=options.rewardId||null;
   if(!dialog.open){body.replaceChildren();render();dialog.showModal();close.focus();}

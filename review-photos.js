@@ -69,7 +69,15 @@ function photoSlides(root,paths,index,open){
  const [title,enlarge]=photoLabels[I.lang]||photoLabels.en;
  const stage=node('div','rp-photo-stage'),im=node('img');
  const imageButton=open?btn('',()=>open(current)):null;
- if(imageButton){imageButton.className='rp-photo-open';imageButton.append(im);}
+ if(imageButton){
+  imageButton.className='rp-photo-open';imageButton.append(im);
+  im.addEventListener('load',()=>{
+   const portrait=im.naturalHeight>im.naturalWidth;
+   imageButton.toggleAttribute('data-portrait',portrait);
+   if(portrait)imageButton.style.setProperty('--review-photo-backdrop',`url(${JSON.stringify(im.currentSrc)})`);
+   else imageButton.style.removeProperty('--review-photo-backdrop');
+  });
+ }
  im.draggable=false;
  stage.append(imageButton||im);root.append(stage);
  let current=index;

@@ -50,13 +50,22 @@
 .rp-photo-stage{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;min-width:0}
 .rp-swipeable{touch-action:pan-y pinch-zoom;user-select:none}
 .rp-swipeable.ux-dragging,.rp-swipeable.ux-dragging .rp-photo-open{cursor:grabbing}
-.rp-photo-open{display:block;max-width:100%;min-width:0;padding:0;border:0;border-radius:11px;background:none;cursor:zoom-in}
-.rp-photo-open img{
- display:block;width:auto;height:auto;max-width:100%;max-height:min(300px,42dvh);border-radius:11px;
+.rp-photo-open{
+ display:block;position:relative;isolation:isolate;overflow:hidden;width:100%;min-width:0;
+ padding:0;border:0;border-radius:11px;background:none;cursor:zoom-in;
 }
+.rp-photo-open img{
+ display:block;position:relative;width:100%;height:auto;aspect-ratio:16/9;
+ max-height:min(480px,55dvh);object-fit:cover;object-position:center 45%;
+}
+.rp-photo-open[data-portrait]::before{
+ content:"";position:absolute;inset:-24px;background:var(--review-photo-backdrop) center/cover;
+ filter:blur(18px) brightness(.72);pointer-events:none;
+}
+.rp-photo-open[data-portrait] img{object-fit:contain;object-position:center}
 .review-attachments .rp-photo-dots,.rp-viewer .rp-photo-dots{justify-content:center;margin:2px 0 0}
 @media(max-width:600px){
- .rp-photo-open img{max-height:min(220px,36dvh)}
+ .rp-photo-open img{aspect-ratio:4/3;max-height:min(340px,48dvh)}
  .visitor-review-card header{column-gap:6px}
 }
 @container visitor-reviews (min-width:520px){

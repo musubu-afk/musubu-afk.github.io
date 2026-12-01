@@ -85,12 +85,13 @@ function selectReviews(id){if(id!==activePlace){$('placeReviewForm').reset();rev
 $('reviewPlace').onchange=e=>selectReviews(e.target.value||null);$('refreshPlaceReviews').onclick=loadReviews;
 
 $('placeReviewForm').onsubmit=async e=>{e.preventDefault();if(busy||!activePlace)return;const review_text=$('placeReviewText').value.trim();if(review_text.length<2)return;busy=true;$('savePlaceReview').disabled=true;status($('placeReviewStatus'),'saving');try{const id=reviewRequestId,place_id=activePlace,rating=Number($('placeRating').value),language=I.lang;
+ const account=window.MUSUBU_ACCOUNT;await account.ensure();
  const photo_paths=await window.MUSUBU_REVIEW_PHOTOS.form('placeReviewForm').paths();
- const {error}=await window.MUSUBU_REVIEW_CARDS.authorize(db.from('place_reviews').insert({id,place_id,rating,review_text,language,photo_paths}));
- if(error){if(error.code!=='23505')throw error;const existing=await db.from('place_reviews').select('id').eq('id',id).eq('place_id',place_id).single();if(existing.error)throw error;}
+ const {error}=await account.db.from('place_reviews').insert({id,place_id,rating,review_text,language,photo_paths});
+ if(error){if(error.code!=='23505')throw error;const existing=await account.db.from('place_reviews').select('id').eq('id',id).eq('place_id',place_id).single();if(existing.error)throw error;}
  document.dispatchEvent(new Event('musubu:coupon-change'));
  window.MUSUBU_REVIEW_CARDS.changed();
- if(activePlace!==place_id)return;reviewRequestId=crypto.randomUUID();e.target.reset();status($('placeReviewStatus'),'placeReviewSaved');await loadReviews();}catch{status($('placeReviewStatus'),'mapSaveError');}finally{busy=false;$('savePlaceReview').disabled=!activePlace;}};
+ if(activePlace!==place_id)return;reviewRequestId=crypto.randomUUID();e.target.reset();status($('placeReviewStatus'),'placeReviewSaved');await loadReviews();}catch(error){status($('placeReviewStatus'),error.code==='musubu_auth_required'?'accountAuthError':'mapSaveError');}finally{busy=false;$('savePlaceReview').disabled=!activePlace;}};
 function applyLocal(){[reviewSection,editor,historyDialog,deleteDialog].forEach(n=>I.apply(n));
  reviewSection.querySelector('[data-review-owner-notice]').textContent=I.lang==='ja'?'クチコミを編集できるのは投稿者だけです。削除依頼はどなたでも送信でき、運営が確認します。':'후기는 작성자만 수정할 수 있습니다. 삭제 요청은 누구나 보낼 수 있으며 운영팀이 검토합니다.';}
 function relabel(){applyLocal();detailActions.querySelectorAll('button:not(#detailDislike)').forEach((b,i)=>b.textContent=t(['editPlace','history','placeReviews'][i]));fillPlaces();renderVotes();renderReviews();}

@@ -10,7 +10,7 @@
   let selectedCategory = null, cachedRows = null, statsLoaded=false;
   const dialog = $('shopDialog');
   let client = null, activeShop = null, channel = null, stats = new Map();
-  let requestVersion = 0, pending = false, lastSubmission = null, voucherUsed = false;
+  let requestVersion = 0, pending = false, lastSubmission = null;
   const fallback = 'assets/shop-placeholder.svg';
   function imageError(event) {
     event.currentTarget.onerror = null;
@@ -134,7 +134,7 @@
   function openShop(shop, reviewFocus = false) {
     stopChannel(); activeShop = shop; ++requestVersion;
     cachedRows = null; document.dispatchEvent(new CustomEvent('musubu:shop-reviews',{detail:{shopId:shop.shop_id,rows:[]}})); renderShopInfo(shop);
-    $('reviewForm').reset(); I.clear($('submitStatus')); $('submitStatus').classList.remove('error'); $('goVoucher').hidden = true;
+    $('reviewForm').reset(); I.clear($('submitStatus')); $('submitStatus').classList.remove('error');
     msg('reviewList', 'reviewsLoading'); $('retryReviews').hidden = true;
     $('submitReview').disabled = pending || !client;
     $('reviewShop').value = shop.shop_id;
@@ -142,14 +142,6 @@
     dialog.querySelector('.sheet-scroll').scrollTop = 0;
     subscribeShop(shop.shop_id); refreshReviews();
     if (reviewFocus) requestAnimationFrame(() => $('reviewsHeading').focus());
-  }
-  function activateVoucher(review, shop) {
-    document.getElementById('nearbyContent').prepend($('voucherBox'));
-    $('voucherBox').classList.remove('locked');$('voucherBox').hidden=false;
-    $('voucherBox').dataset.reviewId = review.id;
-    I.message($('voucherBox').firstElementChild,'voucherSaved',{name:I.shopView(shop).name});
-    $('useVoucher').disabled = voucherUsed;
-    msg('reviewMsg','savedMessage',{name:I.shopView(shop).name});
   }
   document.querySelectorAll('.category').forEach(button => button.addEventListener('click', () => showCategory(button.dataset.category)));
   function fillShopOptions(){const chosen=$('reviewShop').value;while($('reviewShop').options.length>1)$('reviewShop').remove(1);currentShops().forEach(shop => {
@@ -173,11 +165,6 @@
   });
   $('showReviews').addEventListener('click', () => $('reviewsHeading').focus());
   $('retryReviews').addEventListener('click', refreshReviews);
-  $('goVoucher').addEventListener('click', () => { dialog.close(); window.MUSUBU_SCREENS?.go('shops'); });
-  $('useVoucher').addEventListener('click', () => {
-    if (!$('voucherBox').dataset.reviewId || voucherUsed) return;
-    voucherUsed = true; msg('useVoucher', 'voucherUsed'); $('useVoucher').disabled = true;
-  });
   $('reviewForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (pending || !client || !activeShop) return;
@@ -192,26 +179,27 @@
     pending = true; $('submitReview').disabled = true; msg('submitReview', 'saving');
     msg('submitStatus', 'savingMessage'); $('submitStatus').classList.remove('error');
     try {
+      const account=window.MUSUBU_ACCOUNT;await account.ensure();
       payload.photo_paths=await window.MUSUBU_REVIEW_PHOTOS.form('reviewForm').paths();
-      let { data, error } = await window.MUSUBU_REVIEW_CARDS.authorize(window.MUSUBU_EXPLORE.db.from('reviews').insert(payload).select('id,shop_id,rating,review_text,created_at').single());
+      let { data, error } = await account.db.from('reviews').insert(payload).select('id,shop_id,rating,review_text,created_at').single();
       if (error?.code === '23505') {
         const previous = await client.from('reviews').select('id,shop_id,rating,review_text,created_at').eq('request_id', payload.request_id).single();
         data = previous.data; error = previous.error;
       }
       if (error || !data?.id) throw error || new Error('저장 확인 실패');
       window.MUSUBU_REVIEW_CARDS.changed();
-      activateVoucher(data, shop); lastSubmission = null;
+      lastSubmission = null;
       if (activeShop?.shop_id === shop.shop_id) {
-        msg('submitStatus', 'saveSuccess');
-        $('goVoucher').hidden = false; $('reviewForm').reset(); await refreshReviews();
+        msg('submitStatus', 'accountReviewSaved');
+        $('reviewForm').reset(); await refreshReviews();
       }
-    } catch {
+    } catch(error) {
       if (activeShop?.shop_id === shop.shop_id) {
-        msg('submitStatus', 'saveError');
+        msg('submitStatus', error.code==='musubu_auth_required'?'accountAuthError':'saveError');
         $('submitStatus').classList.add('error');
       }
     } finally {
-      pending = false; $('submitReview').disabled = !client; msg('submitReview', 'submit');
+      pending = false; $('submitReview').disabled = !client; msg('submitReview', 'accountSubmitReview');
     }
   });
   if (window.supabase) {

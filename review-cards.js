@@ -5,27 +5,24 @@ const label=(ko,ja,en)=>I.lang==='ja'?ja:I.lang==='en'?en:ko;
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
 function button(text,action){const b=make('button','',text);b.type='button';b.onclick=action;return b;}
 const key='musubu.review.credential.v1';
-let memory='',issuing=null,owners=null;
-function stored(){try{return localStorage.getItem(key)||memory;}catch{return memory;}}
-async function issue(){
- if(stored())return stored();
- const {data,error}=await db().rpc('issue_review_credential');if(error)throw error;
- memory=data;try{localStorage.setItem(key,data);}catch{}return data;
-}
-async function authorize(query){
- if(!stored()&&!issuing)issuing=(navigator.locks?navigator.locks.request(key,issue):issue()).finally(()=>{issuing=null;});
- const credential=stored()||await issuing;
- return query.setHeader('x-review-credential',credential);
+let owners=null;
+function stored(){try{return localStorage.getItem(key)||'';}catch{return '';}}
+function withLegacyCredential(query){
+ const credential=stored();
+ return credential?query.setHeader('x-review-credential',credential):query;
 }
 function mine(){
- if(!stored())return Promise.resolve(new Set());
- if(!owners)owners=authorize(db().rpc('my_review_ids')).then(({data,error})=>{
+ const account=window.MUSUBU_ACCOUNT;
+ if(!stored()&&!account?.account)return Promise.resolve(new Set());
+ const client=account?.account?account.db:db();
+ if(!owners)owners=Promise.resolve(withLegacyCredential(client.rpc('my_review_ids'))).then(({data,error})=>{
   if(error)throw error;return new Set(data.map(r=>r.kind+'/'+r.review_id));
  }).catch(()=>{owners=null;return new Set();});
  return owners;
 }
 window.addEventListener('storage',e=>{if(e.key===key)owners=null;});
 function changed(){owners=null;document.dispatchEvent(new Event('musubu:review-changed'));}
+document.addEventListener('musubu:account-change',changed);
 function modal(title){
  const d=make('dialog','visitor-review-dialog'),heading=make('h3','',title);
  const close=button(I.t('mapClose'),()=>d.close());d.append(heading,close);document.body.append(d);d.addEventListener('close',()=>d.remove(),{once:true});return d;
@@ -49,9 +46,9 @@ function edit(row,kind){
  save.type='submit';msg.setAttribute('role','status');f.append(rating,body,save,msg);d.append(f);
  const pick=window.MUSUBU_REVIEW_PHOTOS.picker(save,row.photo_paths||[]);
  f.onsubmit=async e=>{e.preventDefault();if(f.inert)return;f.inert=true;d.querySelector('button').disabled=true;
-  try{const photos=await pick.paths();const {error}=await authorize(db().rpc('revise_visitor_review',{k:kind,rid:row.id,old_text:row.review_text,old_rating:row.rating,old_photos:row.photo_paths||[],body:body.value,stars:Number(rating.value),photos,lang:I.lang}));
+  try{const account=window.MUSUBU_ACCOUNT;await account.ensure();const photos=await pick.paths();const {error}=await withLegacyCredential(account.db.rpc('revise_visitor_review',{k:kind,rid:row.id,old_text:row.review_text,old_rating:row.rating,old_photos:row.photo_paths||[],body:body.value,stars:Number(rating.value),photos,lang:I.lang}));
    if(error)throw error;d.close();changed();
-  }catch(e){msg.textContent=I.t(e.message?.includes('version_conflict')?'editConflict':'mapSaveError');}finally{f.inert=false;d.querySelector('button').disabled=false;}
+  }catch(e){msg.textContent=I.t(e.code==='musubu_auth_required'?'accountAuthError':e.message?.includes('version_conflict')?'editConflict':'mapSaveError');}finally{f.inert=false;d.querySelector('button').disabled=false;}
  };
  d.oncancel=e=>{if(f.inert)e.preventDefault();};d.onclose=()=>pick.clear();d.showModal();
 }
@@ -102,5 +99,5 @@ function list(host,rows,kind,scope){
  appendFrom(0);
  host.append(track,more);
 }
-window.MUSUBU_REVIEW_CARDS={authorize,changed,list};
+window.MUSUBU_REVIEW_CARDS={changed,list};
 })();

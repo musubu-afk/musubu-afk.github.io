@@ -128,3 +128,24 @@ body[data-browse-view=coupon] #couponShops .discovery-cards{grid-template-column
  .coupon-card .coupon-fields dd{text-align:start}
  .coupon-shops{margin-top:17px}
 }
+
+.coupon-summary-tools{display:flex;align-items:center;gap:8px}
+.coupon-account-button{
+ display:grid;place-items:center;width:44px;height:44px;padding:0;
+ border:1px solid #ffffff66;border-radius:12px;background:transparent;color:#fff;cursor:pointer;
+}
+.coupon-account-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+.coupon-account-note{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;
+ margin-top:11px;padding-top:8px;border-top:1px solid #ffffff3b;font-size:12px;color:#deebe3;
+}
+.coupon-account-link{
+ min-height:36px;padding:0;border:0;background:none;color:#fff;text-decoration:underline;cursor:pointer;font:inherit;font-weight:700;
+}
+.coupon-account-body{display:grid;gap:10px;padding:16px}
+.coupon-account-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.coupon-account-head h2,.coupon-account-body p{margin:0}
+.coupon-account-body p{font-size:14px;line-height:1.5}
+.coupon-account-body .coupon-button{width:100%}
+.coupon-account-head .coupon-button{width:auto}
+.coupon-identity{overflow-wrap:anywhere}

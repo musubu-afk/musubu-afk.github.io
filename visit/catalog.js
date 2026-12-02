@@ -22,7 +22,15 @@ export const sites = {
     parking:words('북문2주차장 부적면 신풍리 824 · 남문주차장 가야곡면 종연리 148-4',
       '北門第2駐車場（부적면 신풍리 824）、南門駐車場（가야곡면 종연리 148-4）。',
       'North Gate lot 2: 824 Sinpung-ri, Bujeok-myeon. South Gate lot: 148-4 Jongyeon-ri, Gayagok-myeon.'),
-    transit:words('419번 탑정호 정류장, 307번 신풍리 정류장. 출발 전 노선과 배차를 길찾기에서 확인해 주세요.',
+    transitStops:[
+      {line:words('419번','419番','Bus 419'),name:words('탑정호 정류장','タプチョンホ停留所','Tapjeongho stop')},
+      {line:words('307번','307番','Bus 307'),name:words('신풍리 정류장','シンプンリ停留所','Sinpung-ri stop')}
+    ],
+    parkingLots:[
+      {name:words('북문2주차장','北門第2駐車場','North Gate lot 2'),address:'부적면 신풍리 824'},
+      {name:words('남문주차장','南門駐車場','South Gate lot'),address:'가야곡면 종연리 148-4'}
+    ],
+    transit:words('419번 탑정호 정류장, 307번 신풍리 정류장. 출발 전 노선과 배차시간을 확인해 주세요.',
       '419番はタプチョンホ、307番はシンプンリで下車。運行時刻は出発前にご確認ください。',
       'Bus 419 stops at Tapjeongho, and bus 307 at Sinpung-ri. Check current departures before travelling.'),
     note:words('비나 강풍으로 통행이 제한될 수 있어요.', '雨や強風で通行が制限される場合があります。', 'Access may be restricted in rain or strong winds.'),

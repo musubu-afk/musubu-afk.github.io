@@ -2,7 +2,8 @@ import {visitProfile} from './catalog.js';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js';
-import {mountRoutes} from '../routes/interface.js';
+import {mapLinks} from './access.js';
+// Internal route planner retained in routes/ for future use; intentionally not mounted.
 
 const dialog=document.getElementById('placeDialog');
 const mobile=matchMedia('(max-width:600px)');
@@ -19,6 +20,10 @@ function link(label,url) {
   return a;
 }
 const paths={
+  pin:'M12 22s8-7 8-13a8 8 0 1 0-16 0c0 6 8 13 8 13zm0-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+  parking:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 14V7h4a3 3 0 0 1 0 6h-4',
+  external:'M13 5h6v6m0-6-9 9m8 0v5H5V6h5',
+  copy:'M8 8h12v12H8zM16 4H4v12',
   hours:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5v5l4 2',
   tip:'M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3Z',
   access:'M5 16V6q0-3 7-3t7 3v10H5zm0-6h14M8 16l-2 4m10-4 2 4M8 13h1m6 0h1',
@@ -49,6 +54,50 @@ function row(list, label, value) {
   const line=el('div',null,'visit-row');
   line.append(el('dt',label),el('dd',value));list.append(line);
 }
+function accessPanel(place,p,t,lang){
+  const view=window.MUSUBU_EXPLORE.view(place),access=disclosure(t('access'),'access');
+  access.box.classList.add('visit-access');access.box.open=true;
+  const body=el('div',null,'visit-access-body'),list=el('dl',null,'visit-access-list');
+  const address=p.address||view.address;
+  function entry(key,glyph,fill){
+    const row=el('div',null,'visit-access-row'),symbol=el('div',null,'visit-access-icon'),text=el('div',null,'visit-access-text'),value=el('dd');
+    symbol.append(icon(glyph));symbol.setAttribute('aria-hidden','true');text.append(el('dt',t(key)),value);
+    fill(value);row.append(symbol,text);list.append(row);
+  }
+  if(address)entry('address','pin',value=>{
+    value.append(el('span',address,'visit-access-address'));
+    if(navigator.clipboard?.writeText){const copy=el('button',null,'visit-copy-address');copy.type='button';copy.setAttribute('aria-label',t('copyAddress'));copy.title=t('copyAddress');copy.append(icon('copy'));copy.onclick=async()=>{try{await navigator.clipboard.writeText(address);copy.title=t('copied');copy.setAttribute('aria-label',t('copied'));copy.classList.add('is-copied');}catch{copy.title=t('copyAddress');}};value.append(copy);}
+  });
+  if(p.transit?.[lang])entry('transit','access',value=>{
+    if(p.transitStops?.length){const stops=el('div',null,'visit-stop-list');for(const stop of p.transitStops){const item=el('div',null,'visit-stop');item.append(el('span',stop.line[lang],'visit-bus-number'),el('span',stop.name[lang]));stops.append(item);}value.append(stops,el('p',t('transitCheck'),'visit-access-note'));}
+    else value.append(el('p',p.transit[lang]));
+  });
+  if(p.parking?.[lang])entry('parking','parking',value=>{
+    if(p.parkingLots?.length){const lots=el('div',null,'visit-lots');for(const lot of p.parkingLots){const card=el('div',null,'visit-lot');card.append(el('strong',lot.name[lang]),el('small',lot.address));lots.append(card);}value.append(lots);}
+    else value.append(el('p',p.parking[lang]));
+  });
+  if(p.duration)entry('duration','hours',value=>{value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));if(p.duration.scope)value.append(el('p',p.duration.scope[lang],'visit-access-note'));});
+  if(list.childElementCount)body.append(list);
+  const maps=mapLinks({region:place.region,name:p.name||view.name||place.name,address,lat:place.latitude,lng:place.longitude});
+  if(maps.length){
+    const directions=el('section',null,'visit-external'),buttons=el('div',null,'visit-external-buttons');
+    directions.append(el('h4',t('directions')),el('p',t('externalNote'),'visit-access-note'));
+    for(const item of maps){
+      const a=link(t(item.kind),item.url);a.className='visit-map-link visit-map-'+item.kind;
+      if(item.kind==='naverApp')a.removeAttribute('target');
+      a.append(icon('external'));buttons.append(a);
+    }
+    directions.append(buttons);if(place.region==='nonsan')directions.append(el('p',t('naverNote'),'visit-access-note visit-naver-note'));
+    body.append(directions);
+  }
+  if(p.sources?.length){
+    const refs=disclosure(t('evidence'));refs.box.classList.add('visit-access-sources');
+    for(const ref of p.sources)refs.box.append(link(new URL(ref.url).hostname+' · '+ref.checked,ref.url));
+    body.append(refs.box);
+  }
+  access.box.append(body);return access.box;
+}
+
 function skyLabel(t,h) {
   const key=sky(h.code,h.day);
   return {key,label:t(key==='unknown'?'skyUnknown':key)};
@@ -139,7 +188,7 @@ async function refresh(s) {
   }
 }
 
-function unmount() {clearInterval(timer);active?.disposeRoutes?.();active?.root.remove();active=null;}
+function unmount() {clearInterval(timer);active?.root.remove();active=null;}
 function show(place) {
   if(!dialog.open || !place)return;
   const selectedLang=window.MUSUBU_I18N.lang;
@@ -147,10 +196,11 @@ function show(place) {
   unmount();
   if(place.is_example || place.is_demo)return;
   if(window.MUSUBU_PHASE_THREE_MODEL.business(place)){
-    const root=el('section',null,'visit-info'),access=disclosure(translator(lang)('access'),'access');
-    const addr=window.MUSUBU_EXPLORE.view(place).address;if(addr)access.box.append(el('p',addr));
-    const disposeRoutes=mountRoutes(access.box,place,lang);if(!disposeRoutes)return;
-    root.append(access.box);dialog.querySelector('.detail-audio').after(root);active={root,disposeRoutes};return;
+    const model=window.MUSUBU_PHASE_THREE_MODEL;
+    if(!model.publicPlace(place)||model.testPlace(place))return;
+    const root=el('section',null,'visit-info');
+    root.append(accessPanel(place,{name:window.MUSUBU_EXPLORE.view(place).name},translator(lang),lang));
+    dialog.querySelector('.detail-audio').after(root);active={root};return;
   }
   const p=visitProfile(place);
   if(!p.timezone)return;
@@ -161,27 +211,16 @@ function show(place) {
   header.append(title,heading);hours.append(header);
   if(p.scope)hours.append(el('small',p.scope[lang],'visit-scope'));
   const info=el('div'), tip=el('div',null,'visit-tip');hours.append(info,tip);
-  const access=disclosure(t('access'),'access'), details=el('dl');
-  row(details,t('address'),p.address || window.MUSUBU_EXPLORE.view(place).address);
-  row(details,t('transit'),p.transit?.[lang]);row(details,t('parking'),p.parking?.[lang]);
-  if(p.duration)row(details,t('duration'),p.duration.minutes+t('minutes')+(p.duration.scope?' · '+p.duration.scope[lang]:''));
-  access.box.append(details,el('p',t('maps'),'visit-note'));
-  if(p.sources?.length) {
-    const refs=disclosure(t('evidence'));
-    for(const ref of p.sources)refs.box.append(link(new URL(ref.url).hostname+' · '+ref.checked,ref.url));
-    access.box.append(refs.box);
-  }
-  const disposeRoutes=mountRoutes(access.box,place,lang);
+  const access=accessPanel(place,p,t,lang);
   const weather=disclosure(t('weather')), badge=el('span',t('loading'),'visit-weather-now');
   weather.summary.append(badge);
   const caption=el('p',null,'visit-note'),track=el('div',null,'visit-track'),dots=el('div',null,'visit-dots');
   const credit=el('small',null,'visit-credit');
   credit.append(link('Open-Meteo','https://open-meteo.com/'),document.createTextNode(' · '),link('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
   weather.box.append(caption,track,dots,credit);
-  root.append(hours,access.box,weather.box);
+  root.append(hours,access,weather.box);
   dialog.querySelector('.detail-audio').after(root);
   const s={root,p,t,lang,info,heading,tip,badge,caption,track,dots,data:null,page:0,upcoming:[]};
-  s.disposeRoutes=disposeRoutes;
   active=s;
   window.MUSUBU_SWIPE.bind(track,delta=>{s.page+=delta;drawPage(s);},{enabled:()=>s.dots.childElementCount>1});
   refresh(s);

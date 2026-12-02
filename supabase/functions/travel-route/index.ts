@@ -8,7 +8,7 @@ const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVI
 const respond=(data:unknown,status=200)=>Response.json(data,{status,headers});
 const unavailable=(reason:string,provider:string|null=null)=>respond({ok:false,reason,provider});
 type Point={lat:number,lng:number,id?:string,kind?:string};
-type RequestBody={operation?:string,origin:Point,destination:Point,via?:Point[],region:string,country:string,mode:string,lang:string,departureTime:string,arrivalId?:string};
+type RequestBody={allowLoggedOrigin?:boolean,operation?:string,origin:Point,destination:Point,via?:Point[],region:string,country:string,mode:string,lang:string,departureTime:string,arrivalId?:string};
 function inRegion(p:Point,region:string) {
   if(!p || !Number.isFinite(p.lat)||!Number.isFinite(p.lng))return false;
   return region==='nonsan'?p.lat>=35.4&&p.lat<=37&&p.lng>=126.4&&p.lng<=128:
@@ -57,12 +57,12 @@ Deno.serve(async req=>{
     const provider=mapping?'tago':q.mode==='transit'?(q.country==='KR'?'odsay':'navitime'):ors?'ors':'fossgis';
     const key=provider==='tago'?Deno.env.get('TAGO_API_KEY'):provider==='odsay'?Deno.env.get('ODSAY_API_KEY'):provider==='navitime'?Deno.env.get('NAVITIME_API_KEY'):ors;
     if(provider!=='fossgis'&&!key)return unavailable('not_configured',provider);
-    // The community server logs routing URLs. Keep GPS searches off that server.
-    if(provider==='fossgis'&&q.origin.kind==='gps')return unavailable('private_origin',provider);
+    // The community server logs routing URLs. Require explicit per-search consent before forwarding a GPS origin.
+    if(provider==='fossgis'&&q.origin.kind==='gps'&&q.allowLoggedOrigin!==true)return unavailable('private_origin',provider);
     const {data:place,error:readError}=await db.from('places').select('latitude,longitude,kind,is_example,category')
       .eq('id',q.destination.id).eq('region',q.region).eq('status','approved').maybeSingle();
     if(readError)return unavailable('unavailable');
-    if(!place||place.is_example||place.latitude!==q.destination.lat||place.longitude!==q.destination.lng||
+    if(!place||place.is_example||(!(q.destination.kind==='pin'&&provider!=='navitime')&&(place.latitude!==q.destination.lat||place.longitude!==q.destination.lng))||
       !['official','resident'].includes(place.kind))return unavailable('destination');
     const reservation=await db.rpc('reserve_travel_route',{p_provider:provider,p_actor:user.id});
     if(reservation.error)return unavailable('unavailable',provider);

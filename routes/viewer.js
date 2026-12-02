@@ -62,7 +62,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
       };
     }
   }
-  function reset(){if(!dlg.open)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng]],{padding:[22,22],maxZoom:17,animate:false});}
+  function reset(){if(!dlg.open)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[22,22],maxZoom:17,animate:false});}
   const observer=new ResizeObserver(()=>{if(dlg.open)map.invalidateSize({pan:false});});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(reset);
   back.onclick=close.onclick=()=>dlg.close();
   dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();map.stop();map.remove();dlg.remove();onClose?.();},{once:true});

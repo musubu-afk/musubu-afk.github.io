@@ -15,6 +15,20 @@
   const response=await fetch(url,{signal,credentials:'omit'});if(!response.ok)throw Error('search');
   return ((await response.json()).results||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({lat:p.lat,lng:p.lon,name:p.name||p.address_line1||p.formatted,address:p.formatted||p.address_line1||''}));
  };
+ // Return only displayed fields and keep precise device locations out of the address cache.
+ window.MUSUBU_JOURNEY_LOOKUP=async (operation,point,region,lang,signal)=>{
+   const account=window.MUSUBU_ACCOUNT;await account.ensure();
+   const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
+   if(!data?.ok)throw Error(data?.reason||'unavailable');
+   const parking=operation==='parking';
+   const url=new URL(parking?'https://api.geoapify.com/v2/places':'https://api.geoapify.com/v1/geocode/reverse');
+   const params=parking?{categories:'parking',filter:'circle:'+point.lng+','+point.lat+',1000',bias:'proximity:'+point.lng+','+point.lat,limit:12}:{lat:point.lat,lon:point.lng,format:'json',limit:1};
+   url.search=new URLSearchParams({...params,lang,apiKey:key});
+   const res=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'origin'});if(!res.ok)throw Error('lookup');
+   const body=await res.json();
+   if(!parking)return body.results?.[0]?.formatted||null;
+   return (body.features||[]).map(f=>f.properties).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({lat:p.lat,lng:p.lon,name:p.name||null,address:p.formatted,distance:p.distance}));
+ };
  const join=p=>[...new Set([p.state,p.county,p.city,p.district,p.suburb,p.quarter,p.street,p.housenumber].filter(Boolean))].join(' ')||p.formatted;
  window.MUSUBU_GEOCODE=async(point,lang,signal)=>{
   const p=await query(point,lang,signal),raw=join(p);if(!raw)throw Error('address_not_found');

@@ -145,7 +145,13 @@ function show(place) {
   const selectedLang=window.MUSUBU_I18N.lang;
   const lang=['ko','ja'].includes(selectedLang)?selectedLang:'en';
   unmount();
-  if(place.is_example || place.is_demo || window.MUSUBU_PHASE_THREE_MODEL.business(place))return;
+  if(place.is_example || place.is_demo)return;
+  if(window.MUSUBU_PHASE_THREE_MODEL.business(place)){
+    const root=el('section',null,'visit-info'),access=disclosure(translator(lang)('access'),'access');
+    const addr=window.MUSUBU_EXPLORE.view(place).address;if(addr)access.box.append(el('p',addr));
+    const disposeRoutes=mountRoutes(access.box,place,lang);if(!disposeRoutes)return;
+    root.append(access.box);dialog.querySelector('.detail-audio').after(root);active={root,disposeRoutes};return;
+  }
   const p=visitProfile(place);
   if(!p.timezone)return;
   const t=translator(lang), root=el('section',null,'visit-info');
@@ -185,5 +191,5 @@ document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>show(e.det
 document.addEventListener('musubu:languagechange',()=>queueMicrotask(()=>show(window.MUSUBU_EXPLORE.selected)));
 dialog.addEventListener('close',()=>{if(!dialog.open)unmount();});
 mobile.addEventListener('change',()=>{if(active?.data)drawPage(active);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden && active && dialog.open)refresh(active);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && active?.p && dialog.open)refresh(active);});
 if(dialog.open)show(window.MUSUBU_EXPLORE.selected);

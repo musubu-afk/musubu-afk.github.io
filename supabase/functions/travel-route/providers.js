@@ -32,12 +32,18 @@ export async function road(q, provider, key) {
   }
   const profile=q.mode==='walk'?'foot':'car';
   const url=new URL('https://routing.openstreetmap.de/routed-'+profile+'/route/v1/driving/'+points.map(p=>p.join(',')).join(';'));
-  url.search=new URLSearchParams({overview:'full',geometries:'geojson',steps:'true',radiuses:points.map(()=>250).join(';')});
+  url.search=new URLSearchParams({alternatives:points.length===2?'true':'false',overview:'full',geometries:'geojson',steps:'true',radiuses:points.map(()=>250).join(';')});
   const data=await json(url,{headers:{'User-Agent':'MUSUBU university travel pilot (https://musubu-afk.github.io/)'}});
-  const route=data.routes?.[0], geometry=geo(route?.geometry);
-  if (data.code!=='Ok' || !geometry) throw Error('no_route');
+  if(data.code!=='Ok'||!data.routes?.length)throw Error('no_route');
+  const options=data.routes.filter(route=>geo(route.geometry)).map(route=>osmOption(route,q.mode));
+  if(!options.length)throw Error('no_route');
+  return {...options[0],alternatives:options.slice(1)};
+}
+function osmOption(route,mode){
+  const geometry=geo(route.geometry);
+
   const legs=route.legs.flatMap(l=>l.steps.filter(s=>s.distance>0).map(s=>({
-    mode:q.mode,label:s.name||null,distanceM:numeric(s.distance),durationS:numeric(s.duration),geometry:geo(s.geometry)
+    mode,label:s.name||null,distanceM:numeric(s.distance),durationS:numeric(s.duration),geometry:geo(s.geometry)
   })));
   return requireRoute({distanceM:route.distance,durationS:route.duration,geometry,legs});
 }
@@ -51,11 +57,17 @@ export async function koreanTransit(q,key) {
   if(!options.length)throw Error('no_route');
   return {...options[0],alternatives:options.slice(1)};
 }
+function stopPoint(x,y){
+  if(x==null||y==null||x===''||y==='')return null;
+  const lng=Number(x),lat=Number(y);
+  return lng>=124&&lng<=146&&lat>=24&&lat<=46?[lng,lat]:null;
+}
 function koreanOption(path){
   const info=path.info;
   if (!info || !path.subPath?.length) throw Error('no_route');
   const legs=path.subPath.map(s=>({mode:({1:'rail',2:'bus',3:'walk'})[s.trafficType]||'transit',
     label:s.lane?.map(l=>l.busNo||l.name).filter(Boolean).join(' / ')||null,
+    boardPoint:stopPoint(s.startX,s.startY),alightPoint:stopPoint(s.endX,s.endY),
     board:s.startName||null,alight:s.endName||null,boardId:s.startID??null,lineId:s.lane?.[0]?.busID??null,
     stops:numeric(s.stationCount),distanceM:numeric(s.distance),durationS:seconds(s.sectionTime)}));
   const fare=numeric(info.payment);
@@ -65,12 +77,17 @@ function koreanOption(path){
 export async function japaneseTransit(q,key) {
   const host='navitime-route-totalnavi.p.rapidapi.com',url=new URL('https://'+host+'/route_transit');
   url.search=new URLSearchParams({start:[q.origin.lat,q.origin.lng].join(','),goal:[q.destination.lat,q.destination.lng].join(','),
-    datum:'wgs84',coord_unit:'degree',train_data:'average',bus_data:'none',limit:'1',start_time:new Date(Date.parse(q.departureTime)+9*3600000).toISOString().slice(0,19)});
+    datum:'wgs84',coord_unit:'degree',train_data:'average',bus_data:'none',limit:'3',start_time:new Date(Date.parse(q.departureTime)+9*3600000).toISOString().slice(0,19)});
   const data=await json(url,{headers:{'X-RapidAPI-Key':key,'X-RapidAPI-Host':host}});
-  const route=data.items?.[0],summary=route?.summary?.move;
-  if (!summary) throw Error('no_route');
+  const routes=(data.items||[]).filter(route=>route.summary?.move).map(japaneseOption);
+  if(!routes.length)throw Error('no_route');
+  return {...routes[0],alternatives:routes.slice(1)};
+}
+function japaneseOption(route){
+  const summary=route.summary.move;
   const sections=route.sections||[];
   const legs=sections.flatMap((s,i)=>s.type!=='move'?[]:[{mode:s.move==='walk'?'walk':/bus/.test(s.move)?'bus':/train|rail/.test(s.move)?'rail':'transit',
+    boardPoint:stopPoint(sections[i-1]?.coord?.lon,sections[i-1]?.coord?.lat),alightPoint:stopPoint(sections[i+1]?.coord?.lon,sections[i+1]?.coord?.lat),
     label:s.line_name||s.transport?.links?.[0]?.name||null,board:sections[i-1]?.name||null,alight:sections[i+1]?.name||null,
     distanceM:numeric(s.distance),durationS:seconds(s.time)}]);
   const fare=numeric(summary.fare?.unit_0);

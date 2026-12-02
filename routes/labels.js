@@ -1,4 +1,7 @@
 const copy={
+ allowGPS:['도로 경로를 계산하려면 현재 좌표를 FOSSGIS에 전송해야 합니다. 이 기관은 요청을 로그에 기록합니다. 이번 검색에 동의하시겠어요?','現在地をFOSSGISに送信します。同サービスはリクエストを記録します。今回の検索を許可しますか？','Send your current coordinates to FOSSGIS for this search? The provider logs requests.'],
+ gpsLookup:['현재 위치 주소를 확인하기 위해 좌표를 Geoapify에 보냅니다. 계속할까요?','現在地の住所を調べるため座標をGeoapifyに送信します。続けますか？','Send coordinates to Geoapify to identify your current address?'],
+ options:['경로 선택','ルートを選択','Choose route'],nearParking:['주변 주차장 찾기','近くの駐車場を検索','Find nearby parking'],lot:['주차장','駐車場','Parking'],emptyLots:['검색된 주차장이 없습니다.','駐車場が見つかりません。','No parking found.'],confirmPin:['선택한 지점으로 다시 검색','選んだ地点で再検索','Confirm point and recalculate'],pickHint:['지도에서 지점을 선택하세요.','地図上の地点を選んでください。','Select a point on the map.'],fast:['최단 시간','最短時間','Fastest'],short:['최단 거리','最短距離','Shortest'],few:['최소 환승','最少乗換','Fewest transfers'],
  full:['지도 및 경로 상세보기','地図・ルート詳細','View map and route'],back:['관광지로 돌아가기','スポットに戻る','Back to place'],close:['닫기','閉じる','Close'],fit:['전체 경로 보기','ルート全体','Fit route'],parking:['교통·주차 상세정보','交通・駐車場の詳細','Transport & parking'],station:['역','駅','Station'],place:['등록 장소','登録スポット','Registered place'],addressType:['주소','住所','Address'],hour:['시간','時間',' h'],expected:['예상 경로','ルートの目安','Estimated route'],preview:['지도 미리보기','地図プレビュー','Preview map'],
  addressSearch:['주소 검색','住所を検索','Find address'],noAddresses:['일치하는 주소가 없습니다. 지도에서 선택하거나 외부 길찾기를 이용하세요.','住所が見つかりません。地図で選ぶか外部サービスをご利用ください。','No match. Pick a point on the map or use external directions.'],
  arrival:['예상 도착','到着目安','Estimated arrival'],
@@ -18,7 +21,7 @@ const copy={
  unavailable:['현재 경로를 조회할 수 없습니다. 외부 길찾기를 이용해 주세요.','現在ルートを取得できません。外部サービスをご利用ください。','Route unavailable. Try external directions.'],
  no_route:['연결 가능한 경로를 찾지 못했습니다.','利用できるルートが見つかりません。','No connected route found.'],
  private_origin:['현재 위치에서 출발하려면 외부 지도를 선택하세요.','現在地からは外部地図を選んでください。','Choose an external map to route from your current location.'],
- privacy:['주소 검색은 Geoapify를 사용합니다. 경로 찾기를 누르면 선택한 지점을 경로 제공기관에 보냅니다. 요청을 기록하는 공개 도로망 서버에는 현재 위치를 보내지 않습니다.','住所検索にはGeoapifyを使用します。ルート検索時に選択した地点を提供元に送信します。リクエストを記録する公開道路網サーバーには現在地を送りません。','Address search uses Geoapify. Route search sends the selected points to the provider. The public road server logs requests and does not receive your GPS origin.'],
+ privacy:['주소 검색은 Geoapify를 사용합니다. 경로 찾기를 누르면 선택한 지점을 경로 제공기관에 보냅니다. 현재 좌표의 도로망 전송 여부는 직접 선택합니다.','住所検索にはGeoapifyを使用します。ルート検索時に選択した地点を提供元に送信します。現在地の送信は選択できます。','Address search uses Geoapify. Route search sends the selected points to the provider. Sharing your GPS origin with the road server is optional.'],
  eta:['예상 이동시간','移動時間の目安','Estimated travel time'],distance:['이동거리','移動距離','Distance'],fare:['예상 교통비','運賃の目安','Estimated fare'],
  transfers:['환승','乗換','Transfers'],minute:['분','分',' min'],carNote:['실시간 정체 미반영','渋滞情報は含みません','Without live traffic'],
  average:['평균 소요시간 기준 · 실시간·시간표 미반영','平均所要時間の目安・リアルタイム情報と時刻表は未反映','Average travel estimate, without live arrivals or timetables'],

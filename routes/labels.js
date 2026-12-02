@@ -1,4 +1,6 @@
 const copy={
+ foundRoutes:['검색된 경로','検索結果','Routes found'],total:['총','全','Total'],routeCount:['개','件',' routes'],viewerTitle:['길찾기','ルート検索','Directions'],times:['회','回',''],taxiEstimate:['예상 택시비','タクシー代の目安','Estimated taxi'],fuelEstimate:['예상 연료비','燃料費の目安','Estimated fuel'],toll:['통행료','通行料','Toll'],directionNote:['방향 화살표는 경로 형태 기준 참고용','矢印は経路形状に基づく目安です','Arrows are approximate, based on route geometry'],
+ primaryRoute:['추천 경로','おすすめルート','Suggested route'],routeTab:['경로','ルート','Route'],visitTab:['방문정보','訪問情報','Visit info'],noVisit:['등록된 방문정보가 없습니다.','訪問情報はありません。','No registered visit information.'],continueRoad:['도로 구간','道路区間','Road segment'],second:['초','秒',' s'],
  parkingMap:['지도에서 주변 주차장 찾기','地図で周辺の駐車場を探す','Find nearby parking on the map'],
  allowGPS:['도로 경로를 계산하려면 현재 좌표를 FOSSGIS에 전송해야 합니다. 이 기관은 요청을 로그에 기록합니다. 이번 검색에 동의하시겠어요?','現在地をFOSSGISに送信します。同サービスはリクエストを記録します。今回の検索を許可しますか？','Send your current coordinates to FOSSGIS for this search? The provider logs requests.'],
  gpsLookup:['현재 위치 주소를 확인하기 위해 좌표를 Geoapify에 보냅니다. 계속할까요?','現在地の住所を調べるため座標をGeoapifyに送信します。続けますか？','Send coordinates to Geoapify to identify your current address?'],

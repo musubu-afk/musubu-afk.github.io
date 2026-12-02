@@ -7,11 +7,12 @@ export function makeMap(node,point) {
 }
 export function routeMap(node,q,result,t,options=[],active=0,onOption) {
   const L=window.L,map=makeMap(node,q.destination);
+  L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
   const points=(result.geometry||[]).map(([lng,lat])=>[lat,lng]), bounds=L.latLngBounds(points);
   options.forEach((opt,n)=>{if(n===active||!opt.geometry?.length)return;const other=L.polyline(opt.geometry.map(([x,y])=>[y,x]),{color:'#8b98a1',weight:6,opacity:.75}).addTo(map);if(onOption)other.on('click',()=>onOption(n));});
   for(const [p,title] of [[q.origin,t('from')],[q.destination,t('to')]]){
     const label=document.createElement('span');label.textContent=title+' · '+p.name;
-    L.circleMarker([p.lat,p.lng],{radius:7,color:p===q.origin?'#28649a':'#234c35',fillColor:p===q.origin?'#fff':'#335743',fillOpacity:1,weight:3}).addTo(map).bindTooltip(label,{permanent:true,direction:'top',offset:[0,-8],className:'journey-map-label'}).bringToFront();
+    L.circleMarker([p.lat,p.lng],{radius:7,color:p===q.origin?'#28649a':'#234c35',fillColor:p===q.origin?'#fff':'#335743',fillOpacity:1,weight:3}).addTo(map).bindTooltip(label,{permanent:true,direction:'top',offset:[0,-8],className:'journey-map-label '+(p===q.origin?'journey-start-label':'journey-end-label')}).bringToFront();
     bounds.extend([p.lat,p.lng]);
   }
   const stops=new Set();

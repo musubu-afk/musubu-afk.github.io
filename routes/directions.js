@@ -6,11 +6,11 @@ function bearing(a,b){
 }
 export function turnShape(previous,leg){
   const p=previous?.geometry||[],n=leg?.geometry||[];
-  if(p.length<2||n.length<2)return 'M12 20V4m-6 6 6-6 6 6';
+  if(p.length<2||n.length<2)return 'M12 19V5m-4 4 4-4 4 4';
   let incoming=null,outgoing=null;
   for(let j=p.length-2;j>=0&&incoming===null;j--)incoming=bearing(p[j],p[p.length-1]);
   for(let j=1;j<n.length&&outgoing===null;j++)outgoing=bearing(n[0],n[j]);
-  if(incoming===null||outgoing===null)return 'M12 20V4m-6 6 6-6 6 6';
+  if(incoming===null||outgoing===null)return 'M5 12h14';
   const delta=(outgoing-incoming+540)%360-180;
   if(Math.abs(delta)>150)return 'M7 20V9a5 5 0 0 1 10 0v5m-4-4 4 4 4-4';
   if(delta>30)return 'M5 20v-8a4 4 0 0 1 4-4h10m-5-5 5 5-5 5';

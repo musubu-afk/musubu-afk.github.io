@@ -108,3 +108,40 @@ dialog.travel-viewer.journey-three[open]{grid-template-columns:clamp(240px,24vw,
  .journey-three .travel-fit{position:absolute;top:auto;bottom:auto;right:12px;grid-row:3;align-self:end;margin-bottom:25px}
  .journey-three .travel-metrics{font-size:21px}
 }
+
+/* Approved compact popup card and matching full-screen route options. */
+.route-result .journey-detail-source[hidden]{display:none!important}
+.journey-result-header{display:flex;justify-content:space-between;align-items:center;margin:12px 0 4px;font-size:15px}
+.journey-result-header small{font-size:12px;color:#66736b}
+.route-planner .journey-summary-card{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;text-align:left;padding:14px 16px;width:100%;border:1px solid #e0e6e1;background:white;border-radius:12px;color:#253b2d}
+.route-planner .journey-summary-card[aria-pressed=true]{background:#f0f6f1;border-color:#86a892}
+.journey-summary-top{display:flex;align-items:center;gap:7px;font-size:13px;color:#395745;font-weight:600}
+.journey-number{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#677d6e;color:white;font-size:12px}
+[aria-pressed=true] .journey-number{background:#395745}
+.journey-summary-line{display:flex;align-items:baseline;gap:10px;min-width:0}
+.journey-summary-line strong{font-size:clamp(21px,2.3vw,29px);letter-spacing:-.035em;color:#263b2e}
+.journey-summary-line>span{font-size:15px;color:#526159}
+.journey-summary-line .journey-chevron{margin-left:auto;font-size:24px;color:#395745}
+.journey-summary-cost,.journey-summary-roads{font-size:13px;color:#5c6b62;overflow-wrap:anywhere;line-height:1.5}
+.journey-summary-roads{padding-top:8px;border-top:1px solid #e0e7e1}
+.route-planner .journey-open-all{width:100%;min-height:43px;border:1px solid #d4ded7;color:#395745;background:#fff}
+.journey-three .journey-mode-tabs svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle;margin-right:5px}
+.journey-three .journey-endpoint[data-field=origin] small{color:#28649a}.journey-three .journey-endpoint[data-field=destination] small{color:#216745}
+.journey-three .journey-search-again{width:100%;background:#395745;color:white;border-color:#395745;margin:6px 0 0}
+.journey-sort-tabs{display:flex;gap:2px;border-bottom:1px solid #e2e8e3;flex-wrap:wrap}
+.journey-three .journey-sort-tabs button{flex:1;padding:9px 3px;font-size:12px;border:0;border-radius:0;background:white;border-bottom:2px solid transparent}
+.journey-three .journey-sort-tabs button[aria-pressed=true]{border-bottom-color:#395745;color:#395745;font-weight:700}
+.journey-view-options{display:grid;gap:8px}
+.journey-three .journey-route-option{width:100%}
+.journey-three .journey-route-option .journey-option-extra{grid-column:1/-1;font-size:11px;font-weight:400;color:#5d6c62;overflow-wrap:anywhere}
+.journey-three .journey-detail-cost{padding:8px 0;border-top:1px solid #e0e6e1;border-bottom:1px solid #e0e6e1}
+.journey-three .travel-card>small{order:10}
+.journey-three .travel-card li>svg{box-sizing:content-box;padding:4px;background:#f0f3f1;border-radius:7px}
+.journey-three .travel-card li{grid-template-columns:32px minmax(0,1fr)}
+.journey-three .travel-card li>.travel-step-control{min-height:32px}
+.journey-three .travel-card li>button:not(.travel-step-control){grid-column:2;justify-self:start;font-size:12px}
+.journey-three .journey-mode-tabs button[aria-pressed=true],.journey-three .journey-detail-tabs button[aria-pressed=true]{background:#395745}
+.journey-start-label{background:#28649a;color:white;border-color:#28649a}.journey-end-label{background:#395745;color:white;border-color:#395745}
+.journey-three .leaflet-control-attribution{max-width:100%;white-space:normal;font-size:10px}
+@media(max-width:850px){.journey-view-options{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:5px}.journey-sort-tabs{grid-column:1/-1}.journey-view-options{grid-column:1/-1}.journey-three .journey-search-again{min-height:32px;padding:5px}.journey-three .journey-route-option .journey-option-extra{display:none}.journey-three .journey-route-option{min-width:0}.journey-three .journey-route-list{display:block}.journey-three .journey-sort-tabs{margin-bottom:5px}}
+@media(max-width:420px){.route-planner .journey-summary-card{padding:12px}.journey-summary-line>span{font-size:13px}.journey-summary-cost,.journey-summary-roads{font-size:12px}}

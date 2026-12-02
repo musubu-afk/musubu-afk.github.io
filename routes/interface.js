@@ -2,6 +2,7 @@ import {calculateRoute,stations} from './service.js';
 import {openViewer} from './viewer.js';
 import {makeMap} from './map.js';
 import {labels} from './labels.js';
+import {stepArrow} from './directions.js';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -120,23 +121,24 @@ export function mountRoutes(box,place,lang){
           const key=JSON.stringify(option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
         });
         routes.forEach((option,index)=>renderCard({...r,...option},index));
+        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.travel-card');for(const child of first?.querySelectorAll(':scope > small')||[])credit.append(child.cloneNode(true));output.append(credit);
         if(reopen&&openers[0])openers[0]();
         function renderCard(r,index){
         const card=node('article',null,'travel-card');output.append(card);
         const badges=routes.length>1?['durationS','distanceM','transfers'].flatMap((k,i)=>Number.isFinite(r[k])&&r[k]===Math.min(...routes.map(opt=>opt[k]??Infinity))?[t(['fast','short','few'][i])]:[]):[];
-        const heading=node('strong',[t('expected')+(routes.length>1?' '+(index+1):''),t(q.mode),...badges].join(' · '));card.append(heading);
+        const heading=node('strong',[index===0?t('primaryRoute'):t('expected')+' '+(index+1),...badges].join(' · '));card.append(heading);
         const metrics=node('b',null,'travel-metrics');card.append(metrics,node('p',start.name+' → '+end.name));metrics.textContent=showResult(card,r,q,t);
         if(q.mode==='transit')card.append(node('p',r.legs.map(l=>l.label||t(l.mode)).join(' → ')));
         const detail=node('details'),steps=node('ol');detail.append(node('summary',t('steps')),steps);
         steps.append(node('li',t('from')+' · '+start.name));
-        for(const leg of r.legs){
-          const item=node('li'),title=[t(leg.mode),leg.label].filter(Boolean).join(' · ');
+        for(const [legIndex,leg] of r.legs.entries()){
+          const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk'),title=road?(leg.label||t('continueRoad')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');
           if(leg.geometry?.length){const step=button(title);step.className='travel-step-control';step.onclick=()=>viewer?.highlight(leg.geometry);item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
-          const icon=mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
+          const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
           if(icon)item.prepend(icon);
           const parts=[leg.board&&t('board')+' '+leg.board,leg.alight&&t('alight')+' '+leg.alight,
-            leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&Math.round(leg.distanceM)+' m',
-            leg.durationS!=null&&Math.ceil(leg.durationS/60)+t('minute')].filter(Boolean);
+            leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'),
+            leg.durationS!=null&&(leg.durationS<60?Math.round(leg.durationS)+t('second'):formatDuration(leg.durationS,t))].filter(Boolean);
           if(parts.length)item.append(node('small',parts.join(' · ')));
           if(leg.arrivalId){
             const refresh=button(t('arrivalSearch')),live=node('small');
@@ -155,10 +157,10 @@ export function mountRoutes(box,place,lang){
           const credit=node('small');credit.append(link(r.provider==='fossgis'?'OSRM · FOSSGIS':'openrouteservice · HeiGIT',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/'),
             document.createTextNode(' · © '),link('OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),' · ',link(t('data'),'https://www.openstreetmap.org/fixthemap'));card.append(credit);
         }
-        const full=button(t('full'));function expand(){const body=node('div',null,'travel-card');for(const child of card.children){if(child!==detail&&child.tagName!=='BUTTON')body.append(child.cloneNode(true));}
+        const full=button(t('full'));full.className='travel-open-route';function expand(){const body=node('div',null,'travel-card');for(const child of card.children){if(child!==detail&&child.tagName!=='BUTTON')body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);detail.open=!matchMedia('(max-width:660px)').matches;
           let next;
-          viewer=openViewer({q,r,t,lang,content:body,parking:editedDestination?null:parking,options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{card.insertBefore(detail,full);detail.open=wasOpen;viewer=null;full.focus({preventScroll:true});if(ticket===version)next?.();}});}
+          viewer=openViewer({q,r,t,lang,content:body,parking:editedDestination?null:parking,routeOptions:routes,options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{card.insertBefore(detail,full);detail.open=wasOpen;viewer=null;full.focus({preventScroll:true});if(ticket===version)next?.();}});}
         openers.push(expand);full.onclick=expand;card.append(full);
         }
       }else {

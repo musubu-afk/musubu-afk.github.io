@@ -30,3 +30,7 @@ test('TAGO only reports measured arrivals with both exact identifiers',async t=>
   fixture(t,{response:{header:{resultCode:'00'},body:{items:{item:[{nodeid:'A',routeid:'B',arrtime:290,routeno:'fixture'},{nodeid:'A',routeid:'C',arrtime:14}]}}}});
   const r=await arrivals({nodeId:'A',routeId:'B',cityCode:'fixture'},'test');assert.equal(r.arrivals.length,1);assert.equal(r.arrivals[0].seconds,290);
 });
+test('OSRM reports a destination outside the road network as no route',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>Response.json({code:'NoSegment'},{status:400}));
+  await assert.rejects(road(q,'fossgis'),/no_route/);
+});

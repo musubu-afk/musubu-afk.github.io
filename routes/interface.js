@@ -38,6 +38,11 @@ export function mountRoutes(box,place,lang){
   root.append(endpoints,panel,mode,go,status,output,parking,external);box.append(root);
   let editedDestination=null,reopen=false,origin=null,controller=null,version=0,geoVersion=0,pickMap=null,viewer=null;
   function clear(){version++;controller?.abort();controller=null;viewer?.close();output.replaceChildren();external.replaceChildren();status.textContent='';go.disabled=!input.value.trim();addressSearch.disabled=input.value.trim().length<2;}
+  function recalculate(field,value){
+    if(field==='origin')choose(value);else if(field==='destination'){editedDestination={...value,id:place.id,kind:'pin'};to.querySelector('strong').textContent=value.name;}
+    else mode.querySelector('[data-mode='+value+']').click();
+    parking.hidden=!!editedDestination;reopen=true;go.click();
+  }
   function closePicker(){pickMap?.remove();pickMap=null;picker.replaceChildren();pick.setAttribute('aria-expanded','false');}
   function hidePanel(){panel.hidden=true;closePicker();}
   function choose(p){geoVersion++;origin=p;input.value=p.name;clear();hidePanel();}
@@ -153,10 +158,22 @@ export function mountRoutes(box,place,lang){
         const full=button(t('full'));function expand(){const body=node('div',null,'travel-card');for(const child of card.children){if(child!==detail&&child.tagName!=='BUTTON')body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);detail.open=!matchMedia('(max-width:660px)').matches;
           let next;
-          viewer=openViewer({q,r,t,lang,content:body,parking:editedDestination?null:parking,options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>{if(field==='origin')choose(value);else if(field==='destination'){editedDestination={...value,id:place.id,kind:'pin'};to.querySelector('strong').textContent=value.name;}else mode.querySelector('[data-mode='+value+']').click();parking.hidden=!!editedDestination;reopen=true;go.click();};viewer.close();},onClose:()=>{card.insertBefore(detail,full);detail.open=wasOpen;viewer=null;full.focus({preventScroll:true});if(ticket===version)next?.();}});}
+          viewer=openViewer({q,r,t,lang,content:body,parking:editedDestination?null:parking,options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{card.insertBefore(detail,full);detail.open=wasOpen;viewer=null;full.focus({preventScroll:true});if(ticket===version)next?.();}});}
         openers.push(expand);full.onclick=expand;card.append(full);
         }
-      }else status.textContent=t(['not_configured','quota','address','private_origin','no_route'].includes(r.reason)?r.reason:'unavailable');
+      }else {
+        status.textContent=t(['not_configured','quota','address','private_origin','no_route'].includes(r.reason)?r.reason:'unavailable');
+        if(q.mode==='car'&&Number.isFinite(start.lat)){
+          const nearby=button(t('parkingMap'));output.append(nearby);
+          nearby.onclick=()=>{
+            let next;
+            viewer=openViewer({q,r:{geometry:null,legs:[]},t,lang,options:[],index:0,content:node('p',status.textContent),
+              onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},
+              onClose:()=>{viewer=null;nearby.focus({preventScroll:true});if(ticket===version)next?.();}});
+          };
+          if(reopen)nearby.click();
+        }
+      }
       const links=node('div',null,'route-links');links.append(node('strong',t('external')));
       for(const l of r.externalLinks)links.append(link(l.label,l.url));
       external.replaceChildren(...links.childNodes);

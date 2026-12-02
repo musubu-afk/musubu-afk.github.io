@@ -7,7 +7,13 @@ const geo = line => line?.type === 'LineString' && line.coordinates?.length >= 2
 
 async function json(url, options = {}) {
   const response = await fetch(url,{...options,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
-  if (!response.ok) throw Error(response.status===429?'quota':'upstream');
+  if (!response.ok) {
+    if(response.status===400 && url instanceof URL && url.hostname==='routing.openstreetmap.de'){
+      const detail=await response.json().catch(()=>null);
+      if(['NoSegment','NoRoute'].includes(detail?.code))throw Error('no_route');
+    }
+    throw Error(response.status===429?'quota':'upstream');
+  }
   return response.json();
 }
 function requireRoute(r) {

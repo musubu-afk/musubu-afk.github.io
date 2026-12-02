@@ -1,4 +1,5 @@
 const copy={
+ parkingMap:['지도에서 주변 주차장 찾기','地図で周辺の駐車場を探す','Find nearby parking on the map'],
  allowGPS:['도로 경로를 계산하려면 현재 좌표를 FOSSGIS에 전송해야 합니다. 이 기관은 요청을 로그에 기록합니다. 이번 검색에 동의하시겠어요?','現在地をFOSSGISに送信します。同サービスはリクエストを記録します。今回の検索を許可しますか？','Send your current coordinates to FOSSGIS for this search? The provider logs requests.'],
  gpsLookup:['현재 위치 주소를 확인하기 위해 좌표를 Geoapify에 보냅니다. 계속할까요?','現在地の住所を調べるため座標をGeoapifyに送信します。続けますか？','Send coordinates to Geoapify to identify your current address?'],
  options:['경로 선택','ルートを選択','Choose route'],nearParking:['주변 주차장 찾기','近くの駐車場を検索','Find nearby parking'],lot:['주차장','駐車場','Parking'],emptyLots:['검색된 주차장이 없습니다.','駐車場が見つかりません。','No parking found.'],confirmPin:['선택한 지점으로 다시 검색','選んだ地点で再検索','Confirm point and recalculate'],pickHint:['지도에서 지점을 선택하세요.','地図上の地点を選んでください。','Select a point on the map.'],fast:['최단 시간','最短時間','Fastest'],short:['최단 거리','最短距離','Shortest'],few:['최소 환승','最少乗換','Fewest transfers'],

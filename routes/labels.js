@@ -1,4 +1,5 @@
 const copy={
+ full:['지도 및 경로 상세보기','地図・ルート詳細','View map and route'],back:['관광지로 돌아가기','スポットに戻る','Back to place'],close:['닫기','閉じる','Close'],fit:['전체 경로 보기','ルート全体','Fit route'],parking:['교통·주차 상세정보','交通・駐車場の詳細','Transport & parking'],station:['역','駅','Station'],place:['등록 장소','登録スポット','Registered place'],addressType:['주소','住所','Address'],hour:['시간','時間',' h'],expected:['예상 경로','ルートの目安','Estimated route'],preview:['지도 미리보기','地図プレビュー','Preview map'],
  addressSearch:['주소 검색','住所を検索','Find address'],noAddresses:['일치하는 주소가 없습니다. 지도에서 선택하거나 외부 길찾기를 이용하세요.','住所が見つかりません。地図で選ぶか外部サービスをご利用ください。','No match. Pick a point on the map or use external directions.'],
  arrival:['예상 도착','到着目安','Estimated arrival'],
  arrivalSearch:['버스 도착 조회','バス到着情報を取得','Check live arrivals'],after:['분 후','分後',' min away'],

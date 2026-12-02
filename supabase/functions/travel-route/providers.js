@@ -47,7 +47,12 @@ export async function koreanTransit(q,key) {
   const result=(await json(url)).result;
   // The intercity format has different legs and fares. Never substitute a partial itinerary.
   if (result?.searchType!==0) throw Error('no_route');
-  const path=result.path?.[0], info=path?.info;
+  const options=(result.path||[]).filter(p=>p.info&&p.subPath?.length).map(koreanOption);
+  if(!options.length)throw Error('no_route');
+  return {...options[0],alternatives:options.slice(1)};
+}
+function koreanOption(path){
+  const info=path.info;
   if (!info || !path.subPath?.length) throw Error('no_route');
   const legs=path.subPath.map(s=>({mode:({1:'rail',2:'bus',3:'walk'})[s.trafficType]||'transit',
     label:s.lane?.map(l=>l.busNo||l.name).filter(Boolean).join(' / ')||null,

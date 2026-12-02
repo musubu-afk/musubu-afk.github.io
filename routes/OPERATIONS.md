@@ -1,0 +1,41 @@
+# MUSUBU 경로 안내 운영 메모 · 2026-12-02
+
+## 공개 서비스
+
+관광지 상세 → 가는 방법 → 출발지 → 교통수단 → 경로 찾기. 등록 장소와 역은 기기 안에서 검색한다. ‘주소 검색’은 등록 목록을 먼저 확인하고, 일치하는 곳이 없을 때만 기존 지역 제한 Geoapify 검색을 한 번 실행한다. 결과를 선택한 뒤 경로를 조회한다. 텍스트를 그대로 제출하면 외부 지도로 전달한다. 현재 위치를 누르면 브라우저가 위치 사용 동의를 받는다. GPS 출발점은 요청 URL을 기록하는 FOSSGIS 서버로 전송하지 않는다. 외부 지도 링크는 누를 때 열린다.
+
+공통 모듈 `routes/service.js`의 `calculateRoute({origin,destination,mode,region,country,departureTime,lang,via}, {account,signal})`을 코스 화면에서도 호출할 수 있다. 점은 `{id,lat,lng,name,kind}`, GPS는 `kind:'gps'`, 목적지는 승인된 places의 ID와 등록 좌표를 사용한다. 해당 좌표 인근의 이동 가능한 도로까지 안내한다. 도보·자동차는 중간 지점 최대 3곳, 대중교통은 두 지점 간 검색을 지원한다. 시간은 초, 거리는 m, 지도 좌표는 GeoJSON [경도,위도], 출발 시각은 시간대 포함 ISO 형식이다. 요금·통화·도착시각·환승이 불명확하면 null이다. `legs`에는 제공된 구간·승하차명·시간·거리만 담는다. 이동시간과 기존 `visitProfile(place).duration.minutes`는 독립 값이다. Matrix·방문 순서 최적화 및 자동 다구간 호출은 다음 단계다.
+
+## 공급자 설정
+
+비밀 값은 [MUSUBU Edge Function Secrets](https://supabase.com/dashboard/project/fzynbjgkictmlmuxfldl/functions/secrets)에만 입력한다. 로그인·약관 동의는 해당 서비스 소유자 계정으로 진행한다. 프로젝트 주소가 필요한 신청에는 https://musubu-afk.github.io/ 를 사용한다. 공개 사이트와 채팅에 키를 붙여넣지 않는다.
+
+| 용도 | 발급·조건 | 활성화 및 확인 |
+| --- | --- | --- |
+| 도보·자동차 우선 제공 | [HeiGIT](https://api.heigit.org/) Signup → 무료 Standard → Dashboard의 API key. Directions 공개 기준 2,000/일·40/분, Matrix 500/일·40/분. 개인 대시보드 잔여량 우선. 2026년 기존 호스트 감축·종료, 새 주소에서 Authorization 헤더 사용. | `ORS_API_KEY`. 유료 계약 불필요. 키가 있으면 다음 요청부터 우선 사용. Directions만 호출. 주소 등록이나 카드 입력 요구가 나타나면 중단. [이전 공지](https://heigit.org/changes-in-the-openrouteservice-universe/) · [공식 예제](https://playground.heigit.org/) · [플랜](https://account.heigit.org/info/plans) |
+| 키 없는 도보·자동차 | [FOSSGIS OSRM](https://routing.openstreetmap.de/about.html), 대학 비영리 소량 대화형 검색. 인증·결제수단 없음. 운영기관 최대 1회/초. 지도 기여자, 경로 제공처, 지도 수정 링크 표시. 기관이 요청 URL을 기록한다. | ORS 키가 없을 때만 선택. 키가 있는 공급자의 실패를 다른 서버에 자동 재시도하지 않는다. 기관 서버 상태나 지역 보행로 누락 시 외부 지도 사용. |
+| 한국 대중교통 | [ODsay Basic](https://lab.odsay.com/contact/contact) 회원가입 → 내 애플리케이션 → Server 플랫폼 → 실제 서버 공인 IP 등록 → Server key. 기간 제한 없이 일 30회. Flex는 종량제. 기본 한국어 결과를 원문 표시. [한도 변경](https://lab.odsay.com/community/noticeView?seq=370) · [서버 등록 안내](https://lab.odsay.com/community/faq) | `ODSAY_API_KEY`. 고정 송신 IP가 없는 Edge 환경은 등록 가능한 무료 방식이 확인될 때까지 외부 지도 사용. 임의 IP나 브라우저 키 사용 금지. Basic 카드 요구 여부는 실제 신청 단계 미검증. 앱의 호출 현황 확인. 시내 경로만 지원, 도시간 복합 형식은 보류. |
+| 한국 실시간 도착 | [공공데이터포털 TAGO](https://www.data.go.kr/data/15098530/openapi.do) 로그인 → 버스도착정보 활용신청 → 개발계정(무료) → 디코딩 일반인증키. 개발 트래픽 10,000, 승인 상세 조건 확인. | `TAGO_API_KEY`. 도시코드 조회 → 실제 정류장·노선·진행방향 검증 → `arrivals.js`의 ODsay 정류장ID+노선ID에 대응하는 TAGO 도시·정류장·노선 ID 등록. 값이 모두 검증된 경우에만 사용자 요청으로 도착 예정 목록·조회시각 표시. 논산 매핑은 현재 0개. |
+| 일본 대중교통 | [NAVITIME](https://api-sdk.navitime.co.jp/api/market/) → RapidAPI → Route(totalnavi) → **Basic $0, 월 500회 hard limit**. SBI의 Basic은 유료. 구매일부터 한 달. RapidAPI 구독 화면의 한도 확인. 공식 결제방식은 신용카드이며 현재 계정에서 무료 가입에 카드가 필수인지는 미확인. 카드 요구 시 진행 중단. | 승인된 무료 구독의 `X-RapidAPI-Key`를 `NAVITIME_API_KEY`로 등록. 평균 열차 검색·도보, 일본어 고유명과 요약만 표시. 버스 시간표·열차 시간표 옵션 미신청. 버스·실시간·운행보장 없음. Leaflet에 NAVITIME 선형 미표시. 응답 저장·번역·캐싱 없음. [사양](https://api-sdk.navitime.co.jp/api/specs/api_guide/route_transit.html) · [약관 제4·5조](https://api-sdk.navitime.co.jp/api/specs/description/rapid_tou.html) |
+| 주소 검색 | 기존 Geoapify 웹사이트 출처 제한 공개 키와 기존 지역 범위 검색 함수를 재사용. 신규 자격증명 없음. [무료 3,000 credits/일, 최대 5회/초](https://www.geoapify.com/pricing/). 기존 지도 기능과 계정 한도 공유. | 서버에서 신규 경로 화면의 조회권을 예약한 뒤 사용자가 누른 검색에만 호출. 다른 화면의 사용량은 Geoapify 대시보드에서 확인. |
+
+## 한도와 데이터
+
+서버는 기존 게스트·연결 계정 토큰을 Supabase Auth에서 확인한다. 좌표 범위·입력 크기(4KB)·교통수단·승인된 목적지를 검증한다. 사용자 URL을 공급자 주소로 사용하지 않는다. 예약 함수는 service_role만 실행하며 공급자별 직렬화로 무료 한도를 넘는 동시 예약을 막는다. SQL 실패도 차단한다. 실패한 외부 요청에도 이미 예약한 슬롯을 반환하지 않는다.
+
+| 공급자 | 최근 1분 | 최근 24시간 | 최근 31일 |
+| --- | ---: | ---: | ---: |
+| ORS Directions | 12 | 160 | 2,000 |
+| OSRM | 8 | 80 | 800 |
+| ODsay | 5 | 24 | 450 |
+| TAGO | 8 | 100 | 900 |
+| NAVITIME | 8 | 32 | 400 |
+| 주소 검색 | 5 | 60 | 600 |
+
+사용자·공급자별 4초 간격, 분당 3회·24시간 16회. OSRM은 서비스 전체에서 최소 3초 간격. 31일 이동 한도로 공급자의 결제일·날짜 경계까지 포함한다. 전용 키의 다른 소비자가 있으면 해당 공급자 잔여량이 먼저 소진될 수 있다. 제공기관 오류 시 외부 길찾기를 제공한다. 예약 기록에는 공급자·시각·사용자 ID만 포함한다. 다음 예약 때 24시간 경과 ID를 비우고 31일 경과 기록을 삭제한다. 좌표·검색어·이동경로·응답은 MUSUBU DB나 브라우저 저장소에 저장하지 않는다. 공급자의 운영 로그는 해당 기관 정책을 따른다.
+
+## 작업 범위와 복구
+
+기준 main `0495e8bcf668b21d85791658cff88b3c31570332`. 프런트엔드 롤백은 이 기능 PR의 병합 커밋을 revert한다. 서버 중지는 travel-route 함수만 비활성화/삭제한다. 해당 기능 폐기 시에만 예약 함수 `public.reserve_travel_route(text,uuid)`, 테이블 `musubu_routing.reservations`, 빈 스키마 `musubu_routing` 순으로 제거한다. 기존 장소·날씨·계정·쿠폰 테이블은 복구 대상에 포함되지 않는다.
+
+출발역 확인 자료는 [논산역](https://www.wikidata.org/wiki/Q623739), [하카타역](https://www.wikidata.org/wiki/Q137752767), [유후인역](https://www.openstreetmap.org/node/11889150036), [후쿠오카공항역](https://www.openstreetmap.org/node/7712171234)이다. 오호리공원·유후인·탑정호는 등록된 관광 대표 지점으로 계산한다. 개별 출입구나 주차장까지의 경로로 해석하지 않는다. 규슈산업대학교는 승인된 목적지 목록에 없어 운영 경로 테스트 대상에서 제외했다.

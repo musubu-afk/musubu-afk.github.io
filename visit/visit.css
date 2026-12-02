@@ -1,3 +1,4 @@
+@import url('../routes/routes.css');
 .visit-info {
   color:#202922;
   display:grid;
@@ -19,7 +20,7 @@
 .visit-head,.visit-info summary,.visit-head h3,.visit-weather-now,.visit-tip {display:flex;align-items:center;gap:8px}
 .visit-head {justify-content:space-between;flex-wrap:wrap}
 .visit-head h3 {font:inherit;font-weight:700;margin:0}
-.visit-info svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#335743}
+.visit-info :is(.visit-head,.visit-tip,summary,.visit-condition) svg {width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:#335743}
 .visit-state {font-size:13px;font-weight:650;border-radius:99px;background:#f0f3ef;padding:3px 10px}
 .visit-state[data-open=true] {background:#e7f1e4;color:#205432}
 .visit-scope,.visit-note,.visit-credit {display:block;color:#52645a;font-size:13px;margin:6px 0}

@@ -1,0 +1,16 @@
+.route-planner {display:grid;gap:8px;margin:12px 0;padding-top:12px;border-top:1px solid #d5e2d7;min-width:0}
+.route-planner h4,.route-planner p {margin:0}
+.route-planner label {display:grid;gap:4px;font-weight:650}
+.route-planner :is(input,select) {width:100%;min-width:0;padding:8px 10px;border:1px solid #c3d2c6;border-radius:9px;color:inherit;background:white;font:inherit;box-sizing:border-box}
+.route-planner button {padding:7px 12px;min-height:38px;border:1px solid #c3d2c6;border-radius:10px;color:#315742;background:#fff;font:inherit;cursor:pointer}
+.route-planner button:disabled {opacity:.55}
+.route-planner .route-search {justify-self:start;color:white;background:#335743}
+.route-actions,.route-links {display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.route-result,.route-result li {display:grid;gap:6px}
+.route-result li {display:list-item;margin:5px 0}
+.route-result li small,.route-planner small {display:block;color:#506256}
+.route-map {height:clamp(190px,30vh,320px);min-width:0;border-radius:10px;isolation:isolate}
+.route-status:empty,.route-result:empty,.route-planner>div:empty {display:none}
+.route-status {font-weight:650}
+.route-planner .route-links a {display:inline-block;font-size:inherit}
+.route-result ol {padding-inline-start:22px;max-height:280px;overflow:auto}

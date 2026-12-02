@@ -19,7 +19,7 @@ const labels = {
   access:['가는 방법','アクセス','Getting there'], address:['주소','所在地','Address'],
   parking:['주차','駐車場','Parking'], transit:['대중교통','公共交通機関','Public transport'],
   maps:['아래 지도·길찾기에서 위치를 확인해 주세요.','下の地図・経路案内で場所をご確認ください。','Use the map and directions below to check the location.'],
-  duration:['예상 소요시간','所要時間の目安','Estimated visit'], minutes:['분','分',' min'],
+  duration:['예상 체류시간','滞在時間の目安','Estimated visit duration'], minutes:['분','分',' min'],
   evidence:['방문정보 출처','利用情報の出典','Visitor information sources'],
   weather:['오늘의 날씨','今日の天気','Today’s weather'], loading:['예보 조회 중','予報を取得中','Loading forecast'],
   failed:['날씨 조회 불가','天気を取得できません','Weather unavailable'], noCoords:['등록된 좌표가 없어요.','位置情報が登録されていません。','No location coordinates available.'],

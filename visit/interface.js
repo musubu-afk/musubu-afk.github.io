@@ -2,6 +2,7 @@ import {visitProfile} from './catalog.js';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js';
+import {mountRoutes} from '../routes/interface.js';
 
 const dialog=document.getElementById('placeDialog');
 const mobile=matchMedia('(max-width:600px)');
@@ -138,7 +139,7 @@ async function refresh(s) {
   }
 }
 
-function unmount() {clearInterval(timer);active?.root.remove();active=null;}
+function unmount() {clearInterval(timer);active?.disposeRoutes?.();active?.root.remove();active=null;}
 function show(place) {
   if(!dialog.open || !place)return;
   const selectedLang=window.MUSUBU_I18N.lang;
@@ -164,6 +165,7 @@ function show(place) {
     for(const ref of p.sources)refs.box.append(link(new URL(ref.url).hostname+' · '+ref.checked,ref.url));
     access.box.append(refs.box);
   }
+  const disposeRoutes=mountRoutes(access.box,place,lang);
   const weather=disclosure(t('weather')), badge=el('span',t('loading'),'visit-weather-now');
   weather.summary.append(badge);
   const caption=el('p',null,'visit-note'),track=el('div',null,'visit-track'),dots=el('div',null,'visit-dots');
@@ -173,6 +175,7 @@ function show(place) {
   root.append(hours,access.box,weather.box);
   dialog.querySelector('.detail-audio').after(root);
   const s={root,p,t,lang,info,heading,tip,badge,caption,track,dots,data:null,page:0,upcoming:[]};
+  s.disposeRoutes=disposeRoutes;
   active=s;
   window.MUSUBU_SWIPE.bind(track,delta=>{s.page+=delta;drawPage(s);},{enabled:()=>s.dots.childElementCount>1});
   refresh(s);

@@ -2,7 +2,7 @@ import {calculateRoute,stations} from './service.js';
 import {openViewer} from './viewer.js';
 import {makeMap} from './map.js';
 import {labels} from './labels.js';
-import {stepArrow} from './directions.js';
+import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges} from './summary.js';
 
 function node(tag,text,cls){
@@ -138,20 +138,20 @@ export function mountRoutes(box,place,lang){
         summary.onclick=()=>selectRoute(index);cards.push(summary);output.append(summary);
         const card=node('article',null,'travel-card journey-detail-source');card.hidden=true;output.append(card);
         const heading=node('strong',badges.join(' · ')||t('expected')+' '+(index+1));card.append(heading);
-        const metrics=node('b',null,'travel-metrics');card.append(metrics,node('p',start.name+' → '+end.name));showResult(card,r,q,t);metrics.textContent=info.time+'  ·  '+info.distance;
+        const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'),node('span',info.distance,'journey-metric-distance'));card.append(metrics,node('p',start.name+' → '+end.name,'journey-trip-title'));showResult(card,r,q,t);
         if(info.cost)card.append(node('p',info.cost,'journey-detail-cost'));
         if(q.mode==='transit'&&info.routeText)card.append(node('p',info.routeText));
         const detail=node('details'),steps=node('ol');detail.append(node('summary',t('steps')),steps);
         steps.append(node('li',t('from')+' · '+start.name));
         for(const [legIndex,leg] of r.legs.entries()){
-          const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk'),title=road?(leg.label||t('continueRoad')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');
+          const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');const kind=road?turnKind(r.legs[legIndex-1],leg):null;const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;const title=road?(r.provider==='ors'&&leg.label?leg.label:[leg.label||t('continueRoad'),direction].filter(Boolean).join(' · ')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');if(road)item.classList.add('journey-road-step');
           if(leg.geometry?.length){const step=button(title);step.className='travel-step-control';step.onclick=()=>viewer?.highlight(leg.geometry);item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
           const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
           if(icon)item.prepend(icon);
           const parts=[leg.board&&t('board')+' '+leg.board,leg.alight&&t('alight')+' '+leg.alight,
             leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'),
             leg.durationS!=null&&(leg.durationS<60?Math.round(leg.durationS)+t('second'):formatDuration(leg.durationS,t))].filter(Boolean);
-          if(parts.length)item.append(node('small',parts.join(' · ')));
+          if(parts.length)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
           if(leg.arrivalId){
             const refresh=button(t('arrivalSearch')),live=node('small');
             refresh.onclick=async()=>{

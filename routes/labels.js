@@ -1,4 +1,5 @@
 const copy={
+ shape_right:['오른쪽 방향','右方向','Bear right'],shape_left:['왼쪽 방향','左方向','Bear left'],shape_straight:['직진 방향','直進方向','Continue straight'],shape_reverse:['방향 전환','方向転換','Reverse direction'],
  foundRoutes:['검색된 경로','検索結果','Routes found'],total:['총','全','Total'],routeCount:['개','件',' routes'],viewerTitle:['길찾기','ルート検索','Directions'],times:['회','回',''],taxiEstimate:['예상 택시비','タクシー代の目安','Estimated taxi'],fuelEstimate:['예상 연료비','燃料費の目安','Estimated fuel'],toll:['통행료','通行料','Toll'],directionNote:['방향 화살표는 경로 형태 기준 참고용','矢印は経路形状に基づく目安です','Arrows are approximate, based on route geometry'],
  primaryRoute:['추천 경로','おすすめルート','Suggested route'],routeTab:['경로','ルート','Route'],visitTab:['방문정보','訪問情報','Visit info'],noVisit:['등록된 방문정보가 없습니다.','訪問情報はありません。','No registered visit information.'],continueRoad:['도로 구간','道路区間','Road segment'],second:['초','秒',' s'],
  parkingMap:['지도에서 주변 주차장 찾기','地図で周辺の駐車場を探す','Find nearby parking on the map'],

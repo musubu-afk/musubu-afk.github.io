@@ -27,3 +27,5 @@ dialog.travel-viewer[open]{position:fixed;inset:0;margin:0;padding:0;border:0;bo
 .travel-card .travel-step-control,.travel-viewer .travel-step-text,.travel-viewer header small{display:none}
 .travel-viewer .travel-step-control{display:inline-block}.travel-viewer a{color:#305b42}
 @media(max-width:660px){.travel-viewer header{flex-wrap:wrap}.travel-viewer header small{display:block;width:100%;color:#43594a}.travel-viewer .travel-fit{top:90px}.travel-viewer aside>h3{display:none}}
+.travel-endpoints label:before,.travel-to:before{content:'';height:18px;width:18px;background:currentColor;color:#335743;mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m3 10 18-7-7 18-3-8z'/%3E%3C/svg%3E")}
+.travel-to:before{mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a8 8 0 0 0-8 8c0 5 8 14 8 14s8-9 8-14a8 8 0 0 0-8-8zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'/%3E%3C/svg%3E")}

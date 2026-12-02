@@ -1,6 +1,6 @@
 export function makeMap(node,point) {
   const L=window.L,config=window.MUSUBU_MAP_CONFIG;
-  const map=L.map(node,{scrollWheelZoom:false}).setView([point.lat,point.lng],14);
+  const map=L.map(node,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false}).setView([point.lat,point.lng],14);
   L.tileLayer(config.tileUrl,{maxZoom:config.maxZoom,attribution:config.attribution}).addTo(map);
   return map;
 }

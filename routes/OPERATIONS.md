@@ -16,7 +16,7 @@
 | 키 없는 도보·자동차 | [FOSSGIS OSRM](https://routing.openstreetmap.de/about.html), 대학 비영리 소량 대화형 검색. 인증·결제수단 없음. 운영기관 최대 1회/초. 지도 기여자, 경로 제공처, 지도 수정 링크 표시. 기관이 요청 URL을 기록한다. | ORS 키가 없을 때만 선택. 키가 있는 공급자의 실패를 다른 서버에 자동 재시도하지 않는다. 기관 서버 상태나 지역 보행로 누락 시 외부 지도 사용. |
 | 한국 대중교통 | [ODsay Basic](https://lab.odsay.com/contact/contact) 회원가입 → 내 애플리케이션 → Server 플랫폼 → 실제 서버 공인 IP 등록 → Server key. 기간 제한 없이 일 30회. Flex는 종량제. 기본 한국어 결과를 원문 표시. [한도 변경](https://lab.odsay.com/community/noticeView?seq=370) · [서버 등록 안내](https://lab.odsay.com/community/faq) | `ODSAY_API_KEY`. 고정 송신 IP가 없는 Edge 환경은 등록 가능한 무료 방식이 확인될 때까지 외부 지도 사용. 임의 IP나 브라우저 키 사용 금지. Basic 카드 요구 여부는 실제 신청 단계 미검증. 앱의 호출 현황 확인. 시내 경로만 지원, 도시간 복합 형식은 보류. |
 | 한국 실시간 도착 | [공공데이터포털 TAGO](https://www.data.go.kr/data/15098530/openapi.do) 로그인 → 버스도착정보 활용신청 → 개발계정(무료) → 디코딩 일반인증키. 개발 트래픽 10,000, 승인 상세 조건 확인. | `TAGO_API_KEY`. 도시코드 조회 → 실제 정류장·노선·진행방향 검증 → `arrivals.js`의 ODsay 정류장ID+노선ID에 대응하는 TAGO 도시·정류장·노선 ID 등록. 값이 모두 검증된 경우에만 사용자 요청으로 도착 예정 목록·조회시각 표시. 논산 매핑은 현재 0개. |
-| 일본 대중교통 | [NAVITIME](https://api-sdk.navitime.co.jp/api/market/) → RapidAPI → Route(totalnavi) → **Basic $0, 월 500회 hard limit**. SBI의 Basic은 유료. 구매일부터 한 달. RapidAPI 구독 화면의 한도 확인. 공식 결제방식은 신용카드이며 현재 계정에서 무료 가입에 카드가 필수인지는 미확인. 카드 요구 시 진행 중단. | 승인된 무료 구독의 `X-RapidAPI-Key`를 `NAVITIME_API_KEY`로 등록. 평균 열차 검색·도보, 일본어 고유명과 요약만 표시. 버스 시간표·열차 시간표 옵션 미신청. 버스·실시간·운행보장 없음. Leaflet에 NAVITIME 선형 미표시. 응답 저장·번역·캐싱 없음. [사양](https://api-sdk.navitime.co.jp/api/specs/api_guide/route_transit.html) · [약관 제4·5조](https://api-sdk.navitime.co.jp/api/specs/description/rapid_tou.html) |
+| 일본 대중교통 | [NAVITIME](https://api-sdk.navitime.co.jp/api/market/) → RapidAPI → Route(totalnavi) → **Basic $0, 월 500회 hard limit**. SBI의 Basic은 유료. 구매일부터 한 달. RapidAPI 구독 화면의 한도 확인. [RapidAPI 요금 안내](https://docs.rapidapi.com/v1.0/docs/plans-pricing)에 따르면 유료 등급이 있는 Freemium 상품은 무료 등급도 카드 등록이 필요하다. 사용자 승인 전 구독 중단. | 승인된 무료 구독의 `X-RapidAPI-Key`를 `NAVITIME_API_KEY`로 등록. 평균 열차 검색·도보, 일본어 고유명과 요약만 표시. 버스 시간표·열차 시간표 옵션 미신청. 버스·실시간·운행보장 없음. Leaflet에 NAVITIME 선형 미표시. 응답 저장·번역·캐싱 없음. [사양](https://api-sdk.navitime.co.jp/api/specs/api_guide/route_transit.html) · [약관 제4·5조](https://api-sdk.navitime.co.jp/api/specs/description/rapid_tou.html) |
 | 주소 검색 | 기존 Geoapify 웹사이트 출처 제한 공개 키와 기존 지역 범위 검색 함수를 재사용. 신규 자격증명 없음. [무료 3,000 credits/일, 최대 5회/초](https://www.geoapify.com/pricing/). 기존 지도 기능과 계정 한도 공유. | 서버에서 신규 경로 화면의 조회권을 예약한 뒤 사용자가 누른 검색에만 호출. 다른 화면의 사용량은 Geoapify 대시보드에서 확인. |
 
 ## 한도와 데이터
@@ -35,6 +35,20 @@
 사용자·공급자별 4초 간격, 분당 3회·24시간 16회. OSRM은 서비스 전체에서 최소 3초 간격. 31일 이동 한도로 공급자의 결제일·날짜 경계까지 포함한다. 전용 키의 다른 소비자가 있으면 해당 공급자 잔여량이 먼저 소진될 수 있다. 제공기관 오류 시 외부 길찾기를 제공한다. 예약 기록에는 공급자·시각·사용자 ID만 포함한다. 다음 예약 때 24시간 경과 ID를 비우고 31일 경과 기록을 삭제한다. 좌표·검색어·이동경로·응답은 MUSUBU DB나 브라우저 저장소에 저장하지 않는다. 공급자의 운영 로그는 해당 기관 정책을 따른다.
 
 ## 작업 범위와 복구
+
+### 공개 사이트 검수
+
+기능 배포 [PR #22](https://github.com/musubu-afk/musubu-afk.github.io/pull/22), [Pages 실행](https://github.com/musubu-afk/musubu-afk.github.io/actions/runs/46784509732). 비어 있는 후기나 장소를 생성하지 않고 실제 승인 지점을 조회했다.
+
+| 출발 → 도착 (MUSUBU 등록 지점) | 수단 | 도로망 거리 | 예상 이동시간 |
+| --- | --- | ---: | ---: |
+| 논산역 → 탑정호 | 자동차 | 9.03 km | 15분 |
+| 논산역 → 돈암서원 | 자동차 | 8.67 km | 12분 |
+| 관촉사 → 돈암서원 | 도보 | 7.95 km | 107분 |
+| 하카타역 → 오호리공원 | 도보 | 5.23 km | 70분 |
+| 유후인역 → 유후인 등록 지점 | 도보 | 0.46 km | 7분 |
+
+실제 제공자는 FOSSGIS OSRM이었다. 도보와 자동차 예상시간은 화면에서 분 단위로 올림한다. 한국어·일본어를 360·390·430·768·1280·1920px 뷰포트에 나눠 검수했다. 단계별 지도 확대, 경로선 그리기, 접힌 패널의 경로 호출 0회, 주소 검색 결과 선택지 2개, 위치 거부 대안, 지역·관광지 전환 시 초기화, 잘못된 요청 거절(400), 미설정 한국·일본 대중교통의 외부 연결을 확인했다. 사전 검수에서 사용자 한도 도달 후 외부 연결도 확인했다. 공급자별 변환 자동 테스트 5건은 예제 응답으로 실행했으며 대중교통 실측은 미완료다.
 
 기준 main `0495e8bcf668b21d85791658cff88b3c31570332`. 프런트엔드 롤백은 이 기능 PR의 병합 커밋을 revert한다. 서버 중지는 travel-route 함수만 비활성화/삭제한다. 해당 기능 폐기 시에만 예약 함수 `public.reserve_travel_route(text,uuid)`, 테이블 `musubu_routing.reservations`, 빈 스키마 `musubu_routing` 순으로 제거한다. 기존 장소·날씨·계정·쿠폰 테이블은 복구 대상에 포함되지 않는다.
 

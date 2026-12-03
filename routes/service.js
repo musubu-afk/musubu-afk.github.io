@@ -31,7 +31,7 @@ export async function calculateRoute(q,{account=window.MUSUBU_ACCOUNT,signal}={}
     const point=({id,lat,lng,kind})=>({id,lat,lng,kind});
     const {data,error}=await account.db.functions.invoke('travel-route',{signal,body:{
       origin:point(q.origin),destination:point(q.destination),region:q.region,country:q.country,mode:q.mode,
-      allowLoggedOrigin:q.allowLoggedOrigin===true,lang:q.lang,departureTime:q.departureTime,via:q.via?.map(point),arrivalId:q.arrivalId
+      avoidTolls:q.avoidTolls===true,allowLoggedOrigin:q.allowLoggedOrigin===true,lang:q.lang,departureTime:q.departureTime,via:q.via?.map(point),arrivalId:q.arrivalId
     }});
     if(error||!data)return {...fallback,reason:'unavailable'};
     return {...fallback,...data};

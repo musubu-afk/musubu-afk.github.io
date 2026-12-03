@@ -12,7 +12,13 @@ async function json(url, options = {}) {
       const detail=await response.json().catch(()=>null);
       if(['NoSegment','NoRoute'].includes(detail?.code))throw Error('no_route');
     }
-    throw Error(response.status===429?'quota':'upstream');
+    if(typeof url==='string'&&url.startsWith('https://api.heigit.org/')){
+      const info=await response.clone().json().catch(()=>null);
+      console.info('ORS response',response.status,Number(info?.error?.code)||0);
+      if([2009,2010].includes(info?.error?.code))throw Error('no_route');
+    }
+    if(response.status===404)throw Error('no_route');
+    throw Error(response.status===429?'quota':[401,403].includes(response.status)?'provider_auth':'upstream');
   }
   return response.json();
 }
@@ -26,15 +32,19 @@ export async function road(q, provider, key) {
     const profile=q.mode==='walk'?'foot-walking':'driving-car';
     const data=await json('https://api.heigit.org/openrouteservice/v2/directions/'+profile+'/geojson',{
       method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},
-      body:JSON.stringify({coordinates:points,language:q.lang,radiuses:points.map(()=>250),instructions:true})
+      body:JSON.stringify({coordinates:points,...(q.mode==='car'?{extra_info:['tollways'],...(q.avoidTolls?{options:{avoid_features:['tollways']}}:{})}:{}),language:'en',radiuses:points.map(()=>250),instructions:true,...(points.length===2&&Math.hypot((points[0][0]-points[1][0])*90,(points[0][1]-points[1][1])*111)<65?{alternative_routes:{target_count:2}}:{})})
     });
-    const f=data.features?.[0], summary=f?.properties?.summary, geometry=geo(f?.geometry);
+    const options=(data.features||[]).map(f=>{
+    const summary=f?.properties?.summary, geometry=geo(f?.geometry);
     if (!summary || !geometry) throw Error('no_route');
     const legs=(f.properties.segments||[]).flatMap(seg=>(seg.steps||[]).map(s=>({
-      mode:q.mode,label:s.instruction,distanceM:numeric(s.distance),durationS:numeric(s.duration),
+      mode:q.mode,label:q.lang==='en'?s.instruction:s.name,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
       geometry:Array.isArray(s.way_points)?geometry.slice(s.way_points[0],s.way_points[1]+1):null
     })));
     return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs});
+    });
+    if(!options.length)throw Error('no_route');
+    return {...options[0],alternatives:options.slice(1)};
   }
   const profile=q.mode==='walk'?'foot':'car';
   const url=new URL('https://routing.openstreetmap.de/routed-'+profile+'/route/v1/driving/'+points.map(p=>p.join(',')).join(';'));

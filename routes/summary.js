@@ -1,7 +1,9 @@
+import {estimates} from './estimates.js';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 export function timeText(seconds,t){if(!number(seconds))return '—';const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 export function distanceText(m,lang){return number(m)?new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(m/1000)+' km':'—';}
 export function routeInfo(r,q,t){
+  r={...r,...estimates(q,r)};
   const legs=r.legs||[],cost=[],roads=[],names=new Set();
   function money(label,amount,currency){if(!number(amount)||!currency)return;try{cost.push(t(label)+' '+new Intl.NumberFormat(q.lang,{style:'currency',currency}).format(amount));}catch{}}
   const currency=r.currency||(q.country==='JP'?'JPY':'KRW');

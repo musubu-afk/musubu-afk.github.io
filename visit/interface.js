@@ -3,7 +3,8 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js';
 import {mapLinks} from './access.js';
-// Internal route planner retained in routes/ for future use; intentionally not mounted.
+import {mountRoutes} from '../routes/interface.js';
+const cleanupRoutes=new WeakMap();
 
 const dialog=document.getElementById('placeDialog');
 const mobile=matchMedia('(max-width:600px)');
@@ -73,13 +74,15 @@ function accessPanel(place,p,t,lang){
     else value.append(el('p',p.transit[lang]));
   });
   if(p.parking?.[lang])entry('parking','parking',value=>{
-    if(p.parkingLots?.length){const lots=el('div',null,'visit-lots');for(const lot of p.parkingLots){const card=el('div',null,'visit-lot');card.append(el('strong',lot.name[lang]),el('small',lot.address));lots.append(card);}value.append(lots);}
+    if(p.parkingLots?.length){const lots=el('div',null,'visit-lots');for(const lot of p.parkingLots){const card=el('div',null,'visit-lot');const location=link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));card.append(el('strong',lot.name[lang]),el('small',lot.address),location);lots.append(card);}value.append(lots);}
     else value.append(el('p',p.parking[lang]));
   });
   if(p.duration)entry('duration','hours',value=>{value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));if(p.duration.scope)value.append(el('p',p.duration.scope[lang],'visit-access-note'));});
   if(list.childElementCount)body.append(list);
   const maps=mapLinks({region:place.region,name:p.name||view.name||place.name,address,lat:place.latitude,lng:place.longitude});
-  if(maps.length){
+  const planner=disclosure(t('planner'),'access');planner.box.classList.add('visit-route-launch');
+  const dispose=mountRoutes(planner.box,place,lang,list);
+  if(dispose){body.append(planner.box);cleanupRoutes.set(access.box,dispose);}else if(maps.length){
     const directions=el('section',null,'visit-external'),buttons=el('div',null,'visit-external-buttons');
     directions.append(el('h4',t('directions')),el('p',t('externalNote'),'visit-access-note'));
     for(const item of maps){
@@ -188,7 +191,7 @@ async function refresh(s) {
   }
 }
 
-function unmount() {clearInterval(timer);active?.root.remove();active=null;}
+function unmount() {clearInterval(timer);const access=active?.root.querySelector('.visit-access');if(access)cleanupRoutes.get(access)?.();active?.root.remove();active=null;}
 function show(place) {
   if(!dialog.open || !place)return;
   const selectedLang=window.MUSUBU_I18N.lang;

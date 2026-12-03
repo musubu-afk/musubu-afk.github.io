@@ -1,5 +1,7 @@
+import {localBus,coverage} from './tago.js';
+import {googleTransit} from './google.js';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.8';
-import {road,koreanTransit,japaneseTransit} from './providers.js';
+import {road} from './providers.js';
 import {verifiedStops,arrivals} from './arrivals.js';
 const site='https://musubu-afk.github.io';
 const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -34,6 +36,22 @@ Deno.serve(async req=>{
     try{q=await body(req);}catch{return respond({ok:false,reason:'invalid'},400);}
     // The existing origin-restricted address-search client sends the text directly to Geoapify.
     // This service reserves its call without receiving the user's search text.
+    if(q?.operation==='bus-arrivals'||q?.operation==='bus-coverage'){
+      const {data:{user}}=await db.auth.getUser(token);
+      if(!user)return respond({ok:false,reason:'auth'},401);
+      const key=Deno.env.get('TAGO_API_KEY');
+      if(!key)return unavailable('not_configured','tago');
+      const reserve=async()=>{const slot=await db.rpc('reserve_travel_route',{p_provider:'tago',p_actor:user.id});return slot.data===true;};
+      if(q.operation==='bus-coverage')return respond(await coverage(key,reserve));
+      const bus=(q as any).bus;
+      if(q.region!=='nonsan'||!bus||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
+      try{return respond(await localBus(bus,key,reserve));}catch(e){return unavailable(e instanceof Error?e.message:'upstream','tago');}
+    }
+    if(q?.operation==='map-config'){
+      const {data:{user}}=await db.auth.getUser(token);
+      if(!user)return respond({ok:false,reason:'auth'},401);
+      return respond({browserKey:Deno.env.get('GOOGLE_MAPS_BROWSER_KEY')||null});
+    }
     if(q?.operation==='address-permit'){
       if(!['nonsan','fukuoka'].includes(q.region))return respond({ok:false,reason:'invalid'},400);
       const {data:{user},error}=await db.auth.getUser(token);
@@ -54,26 +72,23 @@ Deno.serve(async req=>{
     const ors=Deno.env.get('ORS_API_KEY');
     const mapping=q.arrivalId && q.mode==='transit' && q.country==='KR'?verifiedStops.get(q.arrivalId):null;
     if(q.arrivalId!==undefined&&!mapping)return unavailable('unsupported','tago');
-    const provider=mapping?'tago':q.mode==='transit'?(q.country==='KR'?'odsay':'navitime'):ors?'ors':'fossgis';
-    const key=provider==='tago'?Deno.env.get('TAGO_API_KEY'):provider==='odsay'?Deno.env.get('ODSAY_API_KEY'):provider==='navitime'?Deno.env.get('NAVITIME_API_KEY'):ors;
+    const provider=mapping?'tago':q.mode==='transit'?'google':ors?'ors':'fossgis';
+    const key=provider==='tago'?Deno.env.get('TAGO_API_KEY'):provider==='google'?Deno.env.get('GOOGLE_ROUTES_API_KEY'):ors;
     if(provider!=='fossgis'&&!key)return unavailable('not_configured',provider);
     // The community server logs routing URLs. Require explicit per-search consent before forwarding a GPS origin.
     if(provider==='fossgis'&&q.origin.kind==='gps'&&q.allowLoggedOrigin!==true)return unavailable('private_origin',provider);
     const {data:place,error:readError}=await db.from('places').select('latitude,longitude,kind,is_example,category')
       .eq('id',q.destination.id).eq('region',q.region).eq('status','approved').maybeSingle();
     if(readError)return unavailable('unavailable');
-    if(!place||place.is_example||(!(q.destination.kind==='pin'&&provider!=='navitime')&&(place.latitude!==q.destination.lat||place.longitude!==q.destination.lng))||
+    if(!place||place.is_example||(!(q.destination.kind==='pin')&&(place.latitude!==q.destination.lat||place.longitude!==q.destination.lng))||
       !['official','resident'].includes(place.kind))return unavailable('destination');
     const reservation=await db.rpc('reserve_travel_route',{p_provider:provider,p_actor:user.id});
     if(reservation.error)return unavailable('unavailable',provider);
     if(reservation.data!==true)return unavailable('quota',provider);
     try{
       if(mapping)return respond(await arrivals(mapping,key));
-      const result=provider==='odsay'?await koreanTransit(q,key):provider==='navitime'?await japaneseTransit(q,key):await road(q,provider,key);
-      if(provider==='odsay'&&Deno.env.get('TAGO_API_KEY')){
-        for(const leg of result.legs){const id=leg.boardId+'-'+leg.lineId;if(verifiedStops.has(id))leg.arrivalId=id;}
-      }
+      const result=provider==='google'?await googleTransit(q,key):await road(q,provider,key);
       return respond({...result,provider,ok:true,queriedAt:new Date().toISOString()});
-    }catch(e){return unavailable(e instanceof Error&&['quota','no_route'].includes(e.message)?e.message:'upstream',provider);}
+    }catch(e){return unavailable(e instanceof Error&&['quota','no_route','provider_auth'].includes(e.message)?e.message:'upstream',provider);}
   }catch{return unavailable('unavailable');}
 });

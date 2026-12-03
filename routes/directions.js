@@ -5,6 +5,7 @@ function bearing(a,b){
   return Math.hypot(dx,dy)>0.00001?Math.atan2(dx,dy)*180/Math.PI:null;
 }
 export function turnKind(previous,leg){
+  if(Number.isInteger(leg?.turn))return ({0:'left',1:'right',2:'left',3:'right',4:'left',5:'right',6:'straight',9:'reverse'})[leg.turn]||'unknown';
   const p=previous?.geometry||[],n=leg?.geometry||[];
   if(p.length<2||n.length<2)return 'unknown';
   let incoming=null,outgoing=null;

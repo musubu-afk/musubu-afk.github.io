@@ -34,3 +34,18 @@ test('OSRM reports a destination outside the road network as no route',async t=>
   t.mock.method(globalThis,'fetch',async()=>Response.json({code:'NoSegment'},{status:400}));
   await assert.rejects(road(q,'fossgis'),/no_route/);
 });
+import {googleTransit} from '../supabase/functions/travel-route/google.js';
+import {estimates} from './estimates.js';
+test('Google transit distinguishes walking, scheduled boarding, unknown fare and alternatives',async t=>{
+  const step={travelMode:'TRANSIT',staticDuration:'90s',transitDetails:{headsign:'B',stopDetails:{departureStop:{name:'A'},arrivalStop:{name:'B'}},transitLine:{nameShort:'7',vehicle:{type:'BUS'}}}};
+  const route={duration:'180s',distanceMeters:500,legs:[{steps:[{travelMode:'WALK',staticDuration:'40s'},step]}]};
+  fixture(t,{routes:[route,{...route,duration:'240s'}]});
+  const r=await googleTransit(q,'test');
+  assert.equal(r.legs[1].board,'A');assert.equal(r.legs[1].mode,'bus');assert.equal(r.fare,null);assert.equal(r.transfers,0);assert.equal(r.alternatives[0].durationS,240);
+});
+test('cost assumptions apply only to driving and the local taxi rate area',()=>{
+  const opt={distanceM:20200,geometry:[[127.09,36.20],[127.18,36.21]]};
+  assert.equal(estimates(q,opt).fuelCost,undefined);assert.equal(estimates({...q,mode:'car'},opt).fuelCost,1855);
+  assert.ok(estimates({...q,mode:'car'},opt).taxiFare>4000);
+  assert.equal(estimates({...q,mode:'car'},{...opt,geometry:[[127,37]]}).taxiFare,undefined);
+});

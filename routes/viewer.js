@@ -1,7 +1,9 @@
 import {googleMap} from './google-map.js';
+import {naverMap} from './naver-map.js';
+import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button','×');
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
@@ -13,12 +15,28 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const searchPanel=el('section');searchPanel.className='journey-search';if(!point){dlg.classList.add('journey-three');dlg.append(header,searchPanel,panel,canvas,fit);}else dlg.append(header,panel,canvas,fit);canvas.className='travel-canvas';fit.className='travel-fit';
   document.body.append(dlg);dlg.showModal();
   const locate=el('button');locate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
-  const usesGoogle=!point&&r.provider==='google';
-  const g=usesGoogle?googleMap(canvas,q,r,t,routeOptions,index,onOption,p=>{if(edit)selectPin(p,edit);},locate,fit):null;
-  const map=g?null:point?makeMap(canvas,point):routeMap(canvas,q,r,t,routeOptions,index,onOption);
-  if(point)window.L.circleMarker([point.lat,point.lng],{color:'#335743'}).addTo(map);
-  map?.scrollWheelZoom.enable();
-  const layers=map?window.L.layerGroup().addTo(map):null,controller=new AbortController();let userDot=null,userAccuracy=null;
+  const config=window.MUSUBU_MAP_CONFIG||{},routeProvider=r?.provider,regionId=q?.region||region||parkingSearch?.region;
+  const provider=chooseJourneyMap(regionId,routeProvider,config);
+  const mq=q||{origin:point,destination:point,region:regionId,lang},mr=r||{geometry:null,legs:[]};
+  const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
+  function initLeaflet(){
+    if(!dlg.open)return;
+    canvas.replaceChildren();
+    map=point?makeMap(canvas,point,lang):routeMap(canvas,q,r,t,routeOptions,index,onOption);
+    if(point)window.L.circleMarker([point.lat,point.lng],{color:'#335743'}).addTo(map);
+    map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
+    const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);
+    const b=window.L.control({position:'bottomright'});b.onAdd=()=>{window.L.DomEvent.disableClickPropagation(fit);return fit;};b.addTo(map);
+    map.on('click',e=>{if(edit)selectPin(e.latlng,edit);});
+  }
+  const onPick=p=>{if(edit)selectPin(p,edit);};
+  let ready;
+  if(provider==='leaflet'){initLeaflet();ready=Promise.resolve();}
+  else{
+    canvas.textContent=t('loadingMap');
+    g=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);
+    ready=g.ready.catch(()=>{if(!dlg.open)return;g?.close();g=null;if(canFallback(routeProvider)){initLeaflet();reset();}else{failed=true;canvas.textContent=t('mapLoadFailed');}});
+  }
   let edit=null,pin=null,selection=0,parkingGroup=null;
   let selectPin,restoreForm,submitted=false;
   if(!point){
@@ -30,15 +48,15 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const message=el('p'),confirm=el('button',t('confirmPin'));message.setAttribute('role','status');confirm.hidden=true;
     selectPin=async(latlng,field,name)=>{
       const ticket=++selection,p={lat:latlng.lat,lng:latlng.lng,kind:'pin',name:name||latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5)};
-      layers?.clearLayers();if(g)g.place(latlng,p=>selectPin(p,field));else{const marker=window.L.marker(latlng,{draggable:true}).addTo(layers);marker.on('dragend',()=>selectPin(marker.getLatLng(),field));}confirm.hidden=true;pin=null;message.textContent=p.name;
+      await ready;if(!dlg.open||ticket!==selection||failed)return;layers?.clearLayers();if(g)g.place(latlng,p=>selectPin(p,field));else{const marker=window.L.marker(latlng,{draggable:true}).addTo(layers);marker.on('dragend',()=>selectPin(marker.getLatLng(),field));}confirm.hidden=true;pin=null;message.textContent=p.name;
       if(!name){try{p.name=await window.MUSUBU_JOURNEY_LOOKUP('reverse',p,q.region,lang,controller.signal)||p.name;}catch{}}
       if(ticket!==selection||!dlg.open)return;
       pin={field,p};message.textContent=p.name;confirm.hidden=false;
     }
     const endpoints=el('div');endpoints.className='journey-endpoint-list';for(const [field,label] of [['origin','from'],['destination','to']]){const b=el('button');b.className='journey-endpoint';b.dataset.field=field;b.append(el('small',t(label)),el('strong',q[field].name),el('span',t('map')));b.onclick=()=>{
-      selection++;edit=edit===field?null:field;pin=null;layers?.clearLayers();confirm.hidden=true;message.textContent=edit?t('pickHint'):'';
+      selection++;edit=edit===field?null:field;pin=null;layers?.clearLayers();g?.clearSelection?.();confirm.hidden=true;message.textContent=edit?t('pickHint'):'';
     };endpoints.append(b);}searchPanel.append(endpoints);
-    map?.on('click',e=>{if(edit)selectPin(e.latlng,edit);});
+
     confirm.onclick=()=>{if(pin)onChange(pin.field,pin.p);};
     controls.append(message,confirm);searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
     if(bindForm){restoreForm=bindForm(searchPanel);modes.remove();endpoints.remove();find.remove();}
@@ -53,27 +71,36 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(q.mode==='car'){
       const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
       if(parkingInfo?.summary){const summary=el('p',parkingInfo.summary);summary.className='journey-parking-summary';parkingPane.append(summary);}
-      if(parkingInfo?.lots?.length){const registered=el('div');registered.className='journey-parking-results';for(const lot of parkingInfo.lots){const b=el('button');b.append(el('strong',lot.name),el('small',lot.address));b.onclick=async()=>{b.disabled=true;try{const matches=await locateRegistered(lot,q.region,lang);if(!dlg.open)return;if(!matches.length){list.textContent=t('parkingAddressUnknown');return;}if(!map){list.textContent=t('parkingAddressUnknown');return;}parkingGroup?.remove();parkingGroup=window.L.layerGroup().addTo(map);const p=matches[0],popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',lot.name),el('p',lot.address),el('small',t('parkingInfoUnknown')));const m=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:lot.name}).addTo(parkingGroup).bindPopup(popup);map.setView(m.getLatLng(),16);m.openPopup();}catch{if(dlg.open)list.textContent=t('unavailable');}finally{b.disabled=false;}};registered.append(b);}parkingPane.append(registered);}
+      if(parkingInfo?.lots?.length){const registered=el('div');registered.className='journey-parking-results';for(const lot of parkingInfo.lots){const b=el('button');b.append(el('strong',lot.name),el('small',lot.address));b.onclick=async()=>{b.disabled=true;try{const matches=await locateRegistered(lot,q.region,lang);if(!dlg.open)return;if(!matches.length){list.textContent=t('parkingAddressUnknown');return;}await ready;if(!dlg.open||failed)return;clearParking();const p=matches[0],popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',lot.name),el('p',lot.address),el('small',t('parkingInfoUnknown')));parkingMarker(p,popup)?.show();}catch{if(dlg.open)list.textContent=t('unavailable');}finally{b.disabled=false;}};registered.append(b);}parkingPane.append(registered);}
       parkingPane.append(lots);
       search.onclick=async()=>{
         search.disabled=true;list.textContent=t('loading');
         try{
           const results=await window.MUSUBU_JOURNEY_LOOKUP('parking',q.destination,q.region,lang,controller.signal);
           if(!dlg.open)return;
-          list.replaceChildren();if(!map){list.textContent=t('unavailable');return;}parkingGroup?.remove();parkingGroup=window.L.layerGroup().addTo(map);
+          await ready;if(!dlg.open||failed)return;list.replaceChildren();clearParking();
           if(!results.length)list.textContent=t('emptyLots');
           for(const place of results){
             const name=place.name||t('lot'),btn=el('button');btn.append(el('strong',name));if(place.address)btn.append(el('small',place.address));if(place.distance!=null)btn.append(el('small',Math.round(place.distance)+' m'));
             const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',name),el('p',place.address||''),el('small',t('parkingInfoUnknown')));const route=el('button',t('to')+' · '+t('search'));popup.append(route);
             route.onclick=()=>onChange('destination',{...place,name:place.name||place.address||name});
-            const marker=window.L.marker([place.lat,place.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:name}).addTo(parkingGroup).bindPopup(popup);
-            btn.onclick=()=>{map.setView(marker.getLatLng(),16);marker.openPopup();};list.append(btn);
+            const marker=parkingMarker({...place,name},popup);
+            btn.onclick=()=>marker?.show();list.append(btn);
           }
           const credit=el('a','Geoapify · OpenStreetMap');credit.href='https://www.geoapify.com/';credit.target='_blank';credit.rel='noopener';list.append(credit);
         }catch{if(dlg.open)list.textContent=t('unavailable');}finally{search.disabled=false;}
       };
     }
   }
+  function clearParking(){g?.clearParking?.();parkingGroup?.remove();parkingGroup=null;}
+  function parkingMarker(p,popup){
+    if(g)return g.parking(p,popup);
+    if(!map)return null;
+    if(!parkingGroup)parkingGroup=window.L.layerGroup().addTo(map);
+    const m=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:p.name||t('lot')}).addTo(parkingGroup).bindPopup(popup);
+    return {show(){map.setView(m.getLatLng(),16);m.openPopup();}};
+  }
+  function fitParking(ps){if(g)g.fitParking(ps);else if(map&&ps.length)map.fitBounds(window.L.latLngBounds(ps.map(p=>[p.lat,p.lng])),{maxZoom:17,padding:[35,35]});}
   async function locateRegistered(lot,region,language){
     const account=window.MUSUBU_ACCOUNT;await account.ensure();const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal:controller.signal});if(!data?.ok)throw Error('permit');
     const matches=await window.MUSUBU_GEOCODE_SEARCH(lot.address,region,language,controller.signal);const norm=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'');const target=norm(lot.address);const match=matches.find(p=>target&&norm(p.address).includes(target));return match?[{...match,...lot}]:[];
@@ -86,24 +113,23 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const list=el('div');list.className='journey-parking-results';panel.append(list);
     const search=el('button',registeredLot?t('preview'):t('nearParking'));panel.append(search);
     const region=parkingSearch.region, language=parkingSearch.lang;
-    function displayLot(p){const marker=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:p.name||t('lot')}).addTo(layers);
-      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));popup.append(el('small',p.description||t('parkingInfoUnknown')));const external=el('a','Google Maps ↗');external.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.lat+','+p.lng)+'&travelmode=driving';external.target='_blank';external.rel='noopener noreferrer';popup.append(external);marker.bindPopup(popup);
-      const b=el('button');b.append(el('strong',p.name||t('lot')));if(p.address)b.append(el('small',p.address));b.onclick=()=>{map.setView(marker.getLatLng(),16);marker.openPopup();};list.append(b);return marker;}
+    function displayLot(p){
+      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));popup.append(el('small',p.description||t('parkingInfoUnknown')));const external=el('a','Google Maps ↗');external.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.lat+','+p.lng)+'&travelmode=driving';external.target='_blank';external.rel='noopener noreferrer';popup.append(external);const marker=parkingMarker(p,popup);
+      const b=el('button');b.append(el('strong',p.name||t('lot')));if(p.address)b.append(el('small',p.address));b.onclick=()=>marker?.show();list.append(b);return marker;}
     search.onclick=async()=>{search.disabled=true;list.textContent=t('loading');try{
       let results;if(registeredLot)results=await locateRegistered(registeredLot,region,language);
       else results=await window.MUSUBU_JOURNEY_LOOKUP('parking',point,region,language,controller.signal);
-      if(!dlg.open)return;layers.clearLayers();list.replaceChildren();if(!results.length){list.textContent=t(registeredLot?'parkingAddressUnknown':'emptyLots');return;}const marks=results.map(displayLot);map.fitBounds(window.L.latLngBounds(marks.map(m=>m.getLatLng())),{maxZoom:17,padding:[35,35]});if(registeredLot)marks[0].openPopup();
+      await ready;if(!dlg.open||failed)return;clearParking();list.replaceChildren();if(!results.length){list.textContent=t(registeredLot?'parkingAddressUnknown':'emptyLots');return;}const marks=results.map(displayLot);fitParking(results);if(registeredLot)marks[0]?.show();
     }catch{if(dlg.open)list.textContent=t('unavailable');}finally{search.disabled=false;}};
     search.click();
   }
-  function reset(){if(!dlg.open)return;if(g){g.reset();return;}map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});}
+  function reset(){if(!dlg.open)return;if(g){g.reset();return;}if(!map)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});}
   locate.className='journey-locate';locate.setAttribute('aria-label',t('location'));locate.title=t('location');
-  locate.onclick=()=>navigator.geolocation?.getCurrentPosition(pos=>{if(!dlg.open)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.setView(p,16);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
-  if(map){const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);const bounds=window.L.control({position:'bottomright'});bounds.onAdd=()=>{window.L.DomEvent.disableClickPropagation(fit);return fit;};bounds.addTo(map);}
+  locate.onclick=()=>navigator.geolocation?.getCurrentPosition(async pos=>{await ready;if(!dlg.open||failed)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.setView(p,16);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
   const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(reset);
   back.onclick=close.onclick=()=>dlg.close();
   dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();if(submitted)runAgain?.();},{once:true});
   let selected;
-  function highlight(geometry){if(g){g.highlight(geometry);return;}selected?.remove();selected=window.L.polyline(geometry.map(([x,y])=>[y,x]),{color:'#1b4837',weight:6}).addTo(map);map.fitBounds(selected.getBounds(),{maxZoom:17,padding:[18,18]});}
+  async function highlight(geometry){await ready;if(!dlg.open||failed)return;if(g){g.highlight(geometry);return;}if(!map)return;selected?.remove();selected=window.L.polyline(geometry.map(([x,y])=>[y,x]),{color:'#1b4837',weight:6}).addTo(map);map.fitBounds(selected.getBounds(),{maxZoom:17,padding:[18,18]});}
   return {close:()=>dlg.close(),highlight,...(bindForm?{invalidate:()=>dlg.classList.add('journey-editing'),submit:()=>{submitted=true;dlg.close();}}:{})};
 }

@@ -1,5 +1,8 @@
 // Replace the tile provider here when traffic grows; keep required attribution.
 window.MUSUBU_MAP_CONFIG = {
+ // Public, domain-restricted Web Dynamic Map Client ID only; never a Client Secret.
+ naverClientId: '',
+ regionalJourneyMaps: true,
  tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
  maxZoom: 19,

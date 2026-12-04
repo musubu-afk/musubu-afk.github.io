@@ -308,3 +308,6 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-source-info{font-size:inherit;margin-top:3px}.journey-source-info>summary{cursor:pointer;color:#53675b}
 .journey-parking-summary{font-size:13px;line-height:1.5;color:#53675b}
 .journey-parking-popup a{display:block;margin-top:7px;font-size:12px}
+
+/* Native basemaps only inside the existing journey viewer. */
+.travel-canvas{position:relative}.journey-native-host{width:100%;height:100%;min-height:0}.journey-native-controls{position:absolute;right:10px;top:90px;z-index:5}.journey-native-fit{position:absolute;right:12px;bottom:35px;z-index:5}.journey-native-marker{box-sizing:border-box;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#256342;color:white;border:2px solid white;font:bold 13px sans-serif;box-shadow:0 1px 5px #0003}.journey-native-marker.start{background:#256342}.journey-native-marker.parking{background:#426eaa}.journey-native-marker.gps{background:#2878e9;width:20px;height:20px;border-width:3px}.journey-native-controls .journey-locate{margin:0}

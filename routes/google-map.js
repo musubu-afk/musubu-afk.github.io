@@ -18,9 +18,9 @@ function library(){
   return loader;
 }
 const latLng=([lng,lat])=>({lat,lng});
-export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton){
-  let active=true,gm,highlighted,pin,userDot,userAccuracy;
-  const overlays=[],handlers=[];
+export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point){
+  let active=true,gm,highlighted,pin,userDot,userAccuracy,info;
+  const overlays=[],handlers=[],lots=[];
   function line(coords,color,walk=false,weight=5){
     if(!coords?.length)return;
     const path=new gm.Polyline({map,path:coords.map(latLng),strokeColor:color,strokeWeight:weight,strokeOpacity:walk?0:0.9,
@@ -31,29 +31,34 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     if(!gm||!active)return;
     const b=new gm.LatLngBounds();for(const p of coords)b.extend(p);map.fitBounds(b,44);
   }
-  const reset=()=>fit([q.origin,q.destination,...(r.geometry||[]).map(latLng)]);
+  const reset=()=>{if(!gm||!active)return;if(point){map.setCenter(point);map.setZoom(15);}else fit([q.origin,q.destination,...(r.geometry||[]).map(latLng),...(r.legs||[]).flatMap(l=>(l.geometry||[]).map(latLng))]);};
   function marker(point,label,color){
     const m=new gm.Marker({map,position:point,title:label,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:color,fillOpacity:1,strokeColor:'white',strokeWeight:2}});overlays.push(m);
   }
-  library().then(api=>{
-    if(!active)return;gm=api;
+  const ready=library().then(api=>{
+    if(!active)throw Error('closed');gm=api;
     if(!host){host=document.createElement('div');host.style.cssText='width:100%;height:100%';}
     canvas.replaceChildren(host);
-    if(!map)map=new gm.Map(host,{center:q.destination,zoom:14,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,gestureHandling:'greedy'});
+    if(!map)map=new gm.Map(host,{center:point||q.destination,zoom:14,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,gestureHandling:'greedy'});
     map.setOptions({zoomControl:true,zoomControlOptions:{position:gm.ControlPosition.RIGHT_TOP},cameraControl:false});
     map.controls[gm.ControlPosition.RIGHT_TOP].push(locate);map.controls[gm.ControlPosition.RIGHT_BOTTOM].push(fitButton);
     gm.event.trigger(map,'resize');
     options.forEach((o,i)=>{if(i!==index){const l=line(o.geometry,'#89958f',false,4);if(l)handlers.push(l.addListener('click',()=>onOption(i)));}});
-    for(const leg of r.legs){
-      line(leg.geometry,'#256342',leg.mode==='walk');
+    if(r.geometry?.length&&!(r.legs||[]).some(l=>l.geometry?.length))line(r.geometry,'#256342',q.mode==='walk');
+    for(const leg of r.legs||[]){
+      line(leg.geometry,leg.mode==='bus'||leg.mode==='rail'?'#4277d5':'#256342',leg.mode==='walk');
       for(const [p,label] of [[leg.boardPoint,leg.board],[leg.alightPoint,leg.alight]])if(p)marker(latLng(p),label,'#46885c');
     }
-    marker(q.origin,t('from')+' · '+q.origin.name,'#2165aa');marker(q.destination,t('to')+' · '+q.destination.name,'#235b36');
+    if(point)marker(point,point.name,'#235b36');else{marker(q.origin,t('from')+' · '+q.origin.name,'#2165aa');marker(q.destination,t('to')+' · '+q.destination.name,'#235b36');}
     handlers.push(map.addListener('click',e=>onPick(e.latLng.toJSON())));reset();
-  }).catch(()=>{if(active)canvas.textContent=t('unavailable');});
-  return {reset,resize(){if(gm&&active)gm.event.trigger(map,'resize');},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);map.setZoom(16);}},
+  });
+  return {ready,reset,resize(){if(gm&&active)gm.event.trigger(map,'resize');},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);map.setZoom(16);}},
     place(p,drag){pin?.setMap(null);if(!gm)return;pin=new gm.Marker({map,position:p,draggable:true});handlers.push(pin.addListener('dragend',e=>drag(e.latLng.toJSON())));},
     highlight(coords){if(gm){highlighted?.setMap(null);highlighted=line(coords,'#193d2c',false,8);fit(coords.map(latLng));}},
-    close(){active=false;for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
+    clearSelection(){pin?.setMap(null);pin=null;},
+    clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));},
+    parking(p,content){if(!gm)return null;const m=new gm.Marker({map,position:p,title:p.name,label:{text:'P',color:'white',fontWeight:'bold'},icon:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2}});lots.push(m);const show=()=>{info?.close();info=new gm.InfoWindow({content});map.setCenter(p);map.setZoom(16);info.open({map,anchor:m});};handlers.push(m.addListener('click',show));return {show};},
+    fitParking(ps){if(ps.length===1){map.setCenter(ps[0]);map.setZoom(16);}else fit(ps);},
+    close(){active=false;info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
   };
 }

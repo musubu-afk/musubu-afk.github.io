@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {chooseJourneyMap,canFallback} from './map-provider.js';
+const c={regionalJourneyMaps:true,naverClientId:'test-public-id'};
+test('regional native maps are selected only with suitable configuration',()=>{assert.equal(chooseJourneyMap('nonsan','ors',c),'naver');assert.equal(chooseJourneyMap('fukuoka','ors',c),'google');assert.equal(chooseJourneyMap('nonsan','ors',{...c,naverClientId:''}),'leaflet');assert.equal(chooseJourneyMap('nonsan','odsay',c),'leaflet');});
+test('Google route results never fall back onto non-Google maps',()=>{assert.equal(chooseJourneyMap('nonsan','google',c),'google');assert.equal(chooseJourneyMap('nonsan','google',{}),'google');assert.equal(canFallback('google'),false);assert.equal(canFallback('ors'),true);});

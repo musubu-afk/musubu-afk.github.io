@@ -332,3 +332,13 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-three .journey-endpoint[data-field] strong::before{content:'';display:inline-block;flex:0 0 16px;width:16px;height:16px;background:#385543}
 .journey-three .journey-endpoint[data-field=origin] strong::before{mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m3 10 18-7-7 18-3-8z'/%3E%3C/svg%3E")}
 .journey-three .journey-endpoint[data-field=destination] strong::before{mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M12 1a8 8 0 0 0-8 8c0 5 8 14 8 14s8-9 8-14a8 8 0 0 0-8-8zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z'/%3E%3C/svg%3E")}
+
+/* Bare inline actions: preserve hit area without an enclosing circular button. */
+.route-planner .travel-endpoints>label>button{background:transparent;border:0;box-shadow:none;border-radius:4px;color:#65786d;min-width:36px;width:36px;max-width:36px;min-height:40px!important;height:40px;max-height:40px;aspect-ratio:auto;justify-self:end}
+.route-planner .travel-endpoints>label>button[data-action=locate]{color:#385543}
+.route-planner .travel-endpoints>label>button svg{display:block;width:19px;height:19px;pointer-events:none;flex:none}
+.route-planner .travel-endpoints>label>button[data-action=clear] svg{width:17px;height:17px}
+@media(hover:hover){.route-planner .travel-endpoints>label>button:hover{color:#244d36;background:transparent}}
+.route-planner .travel-endpoints>label>button:active{color:#244d36;transform:scale(.94)}
+.route-planner .travel-endpoints>label{grid-template-columns:18px minmax(0,1fr) 36px}
+@media(max-width:850px){.route-planner .travel-endpoints>label{grid-template-columns:15px minmax(0,1fr) 36px}}

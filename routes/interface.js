@@ -29,7 +29,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   input.autocomplete='off';input.maxLength=180;input.placeholder=t('hint');from.append(node('small',t('from')),input);
   const to=node('label',null,'travel-to'),destInput=node('input');destInput.value=destination.name;destInput.placeholder=t('hint');destInput.autocomplete='off';to.append(node('small',t('to')),destInput);
   let field=input;
-  const originAction=button('◎'),destAction=button('×');
+  const originAction=button(''),destAction=button('');
+  function actionIcon(b,kind,label){if(b.dataset.action!==kind){b.dataset.action=kind;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.7');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',kind==='locate'?'M12 2v3m0 14v3M2 12h3m14 0h3M12 5a7 7 0 1 0 0 14 7 7 0 1 0 0-14M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4':kind==='clear'?'M6 6l12 12M18 6L6 18':'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14m5 12 5 5');svg.append(path);b.replaceChildren(svg);}b.setAttribute('aria-label',label);b.title=label;}
   from.append(originAction);to.append(destAction);
   const endpoints=node('div',null,'travel-endpoints');endpoints.append(from,to);
   const panel=node('div',null,'travel-search-panel'),actions=node('div',null,'route-actions'),gps=button(t('location')),pick=button(t('map')),addressSearch=button(t('addressSearch')),picker=node('div'),matchesBox=node('div',null,'travel-matches');
@@ -53,7 +54,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   }
   function closePicker(){pickMap?.remove();pickMap=null;picker.replaceChildren();pick.setAttribute('aria-expanded','false');}
   function hidePanel(){panel.hidden=true;closePicker();}
-  function syncActions(){originAction.textContent=input.value?'×':'◎';originAction.setAttribute('aria-label',input.value?t('clearFrom'):t('location'));destAction.textContent=destInput.value?'×':'⌕';destAction.setAttribute('aria-label',destInput.value?t('clearTo'):t('to'));}
+  function syncActions(){actionIcon(originAction,input.value?'clear':'locate',input.value?t('clearFrom'):t('location'));actionIcon(destAction,destInput.value?'clear':'search',destInput.value?t('clearTo'):t('to'));}
   function choose(p){geoVersion++;if(field===input)origin=p;else editedDestination={...p,id:place.id,kind:'pin'};field.value=p.name;clear();hidePanel();}
   function empty(target){target.value='';target.dispatchEvent(new Event('input'));target.focus();}
   originAction.onclick=e=>{e.preventDefault();field=input;if(input.value)empty(input);else gps.click();};

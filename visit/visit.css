@@ -1,4 +1,4 @@
-@import url('../routes/routes.css?v=20261204-4');
+@import url('../routes/routes.css?v=20261204-5');
 .visit-info {
   color:#202922;
   display:grid;
@@ -91,7 +91,7 @@
 .visit-access-sources>summary{font-size:13px;min-height:38px;color:#64746a}
 .visit-access-sources a{font-size:12px}
 @media(max-width:600px){.visit-info details.visit-access{padding:0 12px}.visit-access-row{grid-template-columns:34px minmax(0,1fr);gap:9px;padding:11px 0}.visit-access-icon{width:34px;height:34px}.visit-lots{grid-template-columns:1fr}.visit-access-address{font-size:14px}.visit-external-buttons{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.visit-info .visit-map-link{font-size:13px;padding:9px 6px}}
-.visit-info .visit-route-launch>summary,.visit-info .visit-route-launch>summary svg,.visit-info .visit-route-launch>summary strong{color:white}
+.visit-info .visit-route-launch>summary,.visit-info .visit-route-launch>summary svg,.visit-info .visit-route-launch>summary strong{color:#385543}
 .visit-info .journey-result-header{gap:8px;flex-wrap:wrap}
 .visit-info .journey-result-header>:is(strong,small){white-space:nowrap}
 .visit-info .journey-result-header select{width:auto;max-width:50%;min-width:72px}
@@ -105,3 +105,8 @@
 .visit-info .visit-parking-detail>summary{min-height:30px;font-size:13px;color:#385543;font-weight:600;cursor:pointer}
 .visit-info .visit-parking-detail button{font:inherit;font-size:13px;color:#385543;border:1px solid #dce5de;background:white;padding:6px 10px;border-radius:6px;cursor:pointer;text-align:left}
 .visit-info .visit-parking-detail .visit-lot{padding:8px 10px;gap:4px}
+
+/* Disclosure is secondary to the selected travel mode and search action. */
+.visit-info .visit-route-launch>summary{background:#f1f5f1;border:1px solid #dce6de;font-weight:600;transition:background-color .15s,border-color .15s}
+.visit-info .visit-route-launch[open]>summary{background:#eaf1eb;border-color:#d6e3d8}
+@media(hover:hover){.visit-info .visit-route-launch>summary:hover{background:#e7efe8;border-color:#c9d9cd}}

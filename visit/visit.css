@@ -95,3 +95,13 @@
 .visit-info .journey-result-header{gap:8px;flex-wrap:wrap}
 .visit-info .journey-result-header>:is(strong,small){white-space:nowrap}
 .visit-info .journey-result-header select{width:auto;max-width:50%;min-width:72px}
+
+/* Keep the existing place detail accordion, remove the redundant frame. */
+.visit-info .visit-access .visit-route-launch{border:0!important;padding:0!important;margin:10px 0 0!important;border-radius:8px;background:transparent}
+.visit-info .visit-route-launch>summary{margin:0!important;border-radius:8px;min-height:44px;padding:10px 12px;box-sizing:border-box}
+.visit-info .visit-route-launch>summary:focus-visible{outline:2px solid #487653;outline-offset:2px}
+.visit-info .visit-route-launch .route-planner{margin:8px 0 0;gap:8px}
+.visit-info .visit-access .visit-parking-detail{padding:0;border:0;border-radius:0;margin:4px 0 0}
+.visit-info .visit-parking-detail>summary{min-height:30px;font-size:13px;color:#385543;font-weight:600;cursor:pointer}
+.visit-info .visit-parking-detail button{font:inherit;font-size:13px;color:#385543;border:1px solid #dce5de;background:white;padding:6px 10px;border-radius:6px;cursor:pointer;text-align:left}
+.visit-info .visit-parking-detail .visit-lot{padding:8px 10px;gap:4px}

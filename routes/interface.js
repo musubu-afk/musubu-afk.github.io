@@ -68,7 +68,7 @@ export function mountRoutes(box,place,lang,visitList){
   }
   function runAgain(){reopen=true;go.click();}
   function preview(p,row){closePicker();row.after(picker);const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(c,expand);pickMap=makeMap(c,p);window.L.circleMarker([p.lat,p.lng],{color:'#335743'}).addTo(pickMap);expand.onclick=()=>{viewer=openViewer({point:p,t,onClose:()=>{viewer=null;}});};}
-  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',[t(p.names?'station':p.id?'place':'addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
+  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.names?t('station'):p.id?t('place'):[t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
   const localMatches=query=>choices.filter(p=>[p.name,p.address,...(p.names||[])].some(v=>v?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
   for(const control of [input,destInput]){
     control.onfocus=control.onclick=()=>{if(field!==control){geoVersion++;controller?.abort();}field=control;panel.hidden=false;gps.hidden=field!==input;showMatches(localMatches(field.value));addressSearch.disabled=field.value.trim().length<2;};
@@ -146,23 +146,23 @@ export function mountRoutes(box,place,lang,visitList){
         });
         if(q.mode==='transit')routes.sort((a,b)=>(a.durationS??Infinity)-(b.durationS??Infinity));
         let selected=0;const cards=[];
-        const resultHeader=node('div',null,'journey-result-header');resultHeader.append(node('strong',t('foundRoutes')),node('small',t('total')+' '+routes.length+t('routeCount')));if(routes.length>1){const sort=node('select');sort.setAttribute('aria-label',t('sort'));for(const [key,label] of [['',t('sort')],['durationS',t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const opt=node('option',label);opt.value=key;sort.append(opt);}sort.onchange=()=>{for(const i of (sort.value?sortedIndices(routes,sort.value):routes.map((_,i)=>i)))output.insertBefore(cards[i],shared);};resultHeader.append(sort);}output.append(resultHeader);
+        const resultHeader=node('div',null,'journey-result-header');const count=node('span',null,'journey-result-count');count.append(node('strong',t('foundRoutes')),node('small',routes.length+t('routeCount')));resultHeader.append(count);if(routes.length>1){const sort=node('select');sort.setAttribute('aria-label',t('sort'));for(const [key,label] of [['',t('sort')],['durationS',t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const opt=node('option',label);opt.value=key;sort.append(opt);}sort.onchange=()=>{for(const i of (sort.value?sortedIndices(routes,sort.value):routes.map((_,i)=>i)))output.insertBefore(cards[i],shared);};resultHeader.append(sort);}output.append(resultHeader);
         const shared=button(t('full')+' ↗');shared.className='journey-open-all';
         function selectRoute(n){selected=n;for(const [j,c] of cards.entries())c.setAttribute('aria-pressed',String(j===n));}
         routes.forEach((option,index)=>renderCard({...r,...option},index));
         selectRoute(0);shared.onclick=()=>openers[selected]?.();shared.hidden=true;output.append(shared);
-        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small')||[])credit.append(child.cloneNode(true));output.append(credit);
+        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small')||[]){if(!child.textContent.trim())continue;credit.append(child.cloneNode(true));}if(credit.childNodes.length)output.append(credit);
         if(reopen&&openers[0])openers[0]();
         function renderCard(r,index){
         const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
         summary.className='journey-summary-card';summary.setAttribute('aria-pressed','false');
-        const top=node('span',null,'journey-summary-top'),num=node('span',String(index+1),'journey-number');top.append(node('span',badges.join(' · ')||t('alternative')));summary.append(top);
-        const line=node('span',null,'journey-summary-line');line.append(node('strong',info.time),node('span',info.distance),node('span','›','journey-chevron'));summary.append(line);
-        if(q.mode==='transit'){const strip=node('span',null,'journey-gauge');for(const leg of r.legs){const seg=node('span',t(leg.mode));seg.dataset.mode=leg.mode;seg.style.flexGrow=String(leg.durationS||1);strip.append(seg);}summary.append(strip);}
+        const top=node('span',null,'journey-summary-top');top.append(node('span',index===0?t('optimal'):t('alternative')));summary.append(top);
+        const line=node('span',null,'journey-summary-line');line.append(node('strong',info.time),node('span',info.distance),node('span',t('details')+' ›','journey-chevron'));summary.append(line);
+        if(q.mode==='transit'){const strip=node('span',null,'journey-gauge');for(const leg of r.legs){const seg=node('span',Number.isFinite(leg.durationS)?formatDuration(leg.durationS,t):t(leg.mode));seg.title=t(leg.mode);seg.dataset.mode=leg.mode;seg.style.flexGrow=String(leg.durationS||1);strip.append(seg);}summary.append(strip);}
         if(info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText)summary.append(node('span',info.routeText,'journey-summary-roads'));
         summary.onclick=()=>openers[index]?.();cards.push(summary);output.append(summary);
         const card=node('article',null,'travel-card journey-detail-source');card.hidden=true;output.append(card);
-        const heading=node('strong',badges.join(' · ')||t('expected')+' '+(index+1));card.append(heading);
+        const heading=node('strong',index===0?t('optimal'):t('alternative'));card.append(heading);
         const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'),node('span',info.distance,'journey-metric-distance'));card.append(metrics,node('p',start.name+' → '+end.name,'journey-trip-title'));showResult(card,r,q,t);
         if(info.cost)card.append(node('p',info.cost,'journey-detail-cost'));
         if(q.mode==='car'){
@@ -170,9 +170,9 @@ export function mountRoutes(box,place,lang,visitList){
         }
         if(q.mode==='transit'&&info.routeText)card.append(node('p',info.routeText));
         const detail=node('details'),steps=node('ol');detail.append(node('summary',t('steps')),steps);
-        steps.append(node('li',t('from')+' · '+start.name));
+        steps.append(node('li',t('depart')+(start.kind==='gps'?'':' · '+start.name),'journey-terminal'));
         for(const [legIndex,leg] of r.legs.entries()){
-          const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');const kind=road?turnKind(r.legs[legIndex-1],leg):null;const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;const title=road?(r.provider==='ors'&&q.lang==='en'&&leg.label?leg.label:[leg.label||t('continueRoad'),direction].filter(Boolean).join(' · ')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');if(road)item.classList.add('journey-road-step');
+          const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');const cleanLabel=(typeof leg.label==='string'&&!/^\s*[-–—]*\s*$/.test(leg.label))?leg.label.trim():'';if(road&&leg.distanceM===0&&leg.durationS===0&&!cleanLabel)continue;if(q.mode==='transit')item.classList.add(leg.mode==='walk'?'journey-walk-segment':'journey-transit-segment');const kind=road?turnKind(r.legs[legIndex-1],leg):null;const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;const title=road?(r.provider==='ors'&&q.lang==='en'&&leg.label?leg.label:[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');if(road)item.classList.add('journey-road-step');
           if(leg.geometry?.length){const step=button(title);step.className='travel-step-control';step.onclick=()=>viewer?.highlight(leg.geometry);item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
           const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
           if(icon)item.prepend(icon);
@@ -192,7 +192,7 @@ export function mountRoutes(box,place,lang,visitList){
           }
           steps.append(item);
         }
-        steps.append(node('li',t('to')+' · '+end.name));card.append(detail);
+        steps.append(node('li',t('arrive')+' · '+end.name,'journey-terminal'));card.append(detail);
         if(r.provider==='google'){const credit=node('small','Google Maps');credit.append(' · ',link(t('terms'),'https://maps.google.com/help/terms_maps/'),' · ',link(t('privacyLink'),'https://policies.google.com/privacy'));for(const a of new Map(r.legs.flatMap(l=>(l.agencies||[]).map(a=>[a.name,a]))).values()){if(a.name&&/^https?:\/\//.test(a.uri||''))credit.append(' · ',link(a.name,a.uri));}card.append(credit);}
         if(r.provider==='fossgis'||r.provider==='ors'){
           const credit=node('small');credit.append(link(r.provider==='fossgis'?'OSRM · FOSSGIS':'openrouteservice · HeiGIT',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/'),

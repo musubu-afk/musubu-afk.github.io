@@ -19,7 +19,7 @@ function library(){
 }
 const latLng=([lng,lat])=>({lat,lng});
 export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton){
-  let active=true,gm,highlighted,pin;
+  let active=true,gm,highlighted,pin,userDot,userAccuracy;
   const overlays=[],handlers=[];
   function line(coords,color,walk=false,weight=5){
     if(!coords?.length)return;
@@ -51,9 +51,9 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     marker(q.origin,t('from')+' · '+q.origin.name,'#2165aa');marker(q.destination,t('to')+' · '+q.destination.name,'#235b36');
     handlers.push(map.addListener('click',e=>onPick(e.latLng.toJSON())));reset();
   }).catch(()=>{if(active)canvas.textContent=t('unavailable');});
-  return {reset,center(p){if(gm){map.setCenter(p);map.setZoom(16);}},
+  return {reset,resize(){if(gm&&active)gm.event.trigger(map,'resize');},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);map.setZoom(16);}},
     place(p,drag){pin?.setMap(null);if(!gm)return;pin=new gm.Marker({map,position:p,draggable:true});handlers.push(pin.addListener('dragend',e=>drag(e.latLng.toJSON())));},
     highlight(coords){if(gm){highlighted?.setMap(null);highlighted=line(coords,'#193d2c',false,8);fit(coords.map(latLng));}},
-    close(){active=false;for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);if(host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
+    close(){active=false;for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
   };
 }

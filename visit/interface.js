@@ -4,6 +4,8 @@ import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js';
 import {mapLinks} from './access.js';
 import {mountRoutes} from '../routes/interface.js';
+import {openViewer} from '../routes/viewer.js';
+import {labels as routeLabels} from '../routes/labels.js';
 const cleanupRoutes=new WeakMap();
 
 const dialog=document.getElementById('placeDialog');
@@ -74,8 +76,12 @@ function accessPanel(place,p,t,lang){
     else value.append(el('p',p.transit[lang]));
   });
   if(p.parking?.[lang])entry('parking','parking',value=>{
-    if(p.parkingLots?.length){const lots=el('div',null,'visit-lots');for(const lot of p.parkingLots){const card=el('div',null,'visit-lot');const location=link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));card.append(el('strong',lot.name[lang]),el('small',lot.address),location);lots.append(card);}value.append(lots);}
-    else value.append(el('p',p.parking[lang]));
+    const rt=routeLabels(lang),point={lat:place.latitude,lng:place.longitude,name:view.name||place.name};const available=Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&!!window.L;
+    const openParking=lot=>openViewer({point,t:rt,lang,parkingSearch:{region:place.region,lang},registeredLot:lot});
+    value.append(el('p',p.parking[lang]));const detail=el('details',null,'visit-parking-detail'),summary=el('summary',rt('parkingDetails'));detail.append(summary);
+    if(p.parkingLots?.length){const lots=el('div',null,'visit-lots');for(const lot of p.parkingLots){const card=el('div',null,'visit-lot'),location=available?el('button',t('viewLot')):link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));if(available){location.type='button';location.onclick=()=>openParking({name:lot.name[lang],address:lot.address});}card.append(el('strong',lot.name[lang]),el('small',lot.address),location);lots.append(card);}detail.append(lots);}
+    else if(available){const button=el('button',rt('nearParking'));button.type='button';button.onclick=()=>openParking(null);detail.append(button);}
+    if(detail.childElementCount>1)value.append(detail);
   });
   if(p.duration)entry('duration','hours',value=>{value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));if(p.duration.scope)value.append(el('p',p.duration.scope[lang],'visit-access-note'));});
   if(list.childElementCount)body.append(list);

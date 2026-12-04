@@ -17,7 +17,7 @@ function localizeRouteMap(map,base,config,lang){
 }
 export function makeMap(node,point,lang) {
   const L=window.L,config=window.MUSUBU_MAP_CONFIG;
-  const map=L.map(node,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false}).setView([point.lat,point.lng],14);
+  const map=L.map(node,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false}).setView([point.lat,point.lng],14);map.zoomControl?.setPosition('topright');
   const fallback=()=>L.tileLayer(config.tileUrl,{maxZoom:config.maxZoom,attribution:config.attribution}).addTo(map);
   if(config.routeTileUrl){const layer=L.tileLayer(L.Browser.retina?config.routeRetinaTileUrl:config.routeTileUrl,{maxZoom:config.maxZoom,attribution:config.routeAttribution}).addTo(map);let failed=false;layer.on('tileerror',()=>{if(failed)return;failed=true;map.removeLayer(layer);fallback();});if(lang)localizeRouteMap(map,layer,config,lang);}else fallback();
   return map;

@@ -13,11 +13,43 @@ function localizeRouteMap(map,base,config,lang){
   let disposed=false,layer=null,gl=null,failed=false;map.once('unload',()=>{disposed=true;});
   function restore(){if(disposed||failed)return;failed=true;if(layer&&map.hasLayer(layer))map.removeLayer(layer);if(!map.hasLayer(base))base.addTo(map);}
   function localize(){if(disposed||failed||!gl)return;for(const l of gl.getStyle()?.layers||[]){if(l.type!=='symbol'||!JSON.stringify(l.layout?.['text-field']||'').includes('name'))continue;try{gl.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:'+lang],['get','name_'+lang],['get','name'],['get','name:latin'],'']);}catch{}}}
-  loadVector().then(()=>{if(disposed)return;try{layer=window.L.maplibreGL({style:'https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey='+encodeURIComponent(key),interactive:false,attribution:config.routeAttribution});layer.addTo(map);gl=layer.getMaplibreMap();gl.on('style.load',localize);gl.on('load',()=>{if(!disposed&&!failed){localize();if(map.hasLayer(base))map.removeLayer(base);}});gl.on('error',restore);localize();}catch{restore();}}).catch(restore);
+  loadVector().then(()=>{if(disposed)return;try{layer=window.L.maplibreGL({style:'https://maps.geoapify.com/v1/styles/osm-bright/style.json?apiKey='+encodeURIComponent(key),interactive:false,attribution:config.routeAttribution,attributionControl:{customAttribution:config.routeAttribution}});layer.addTo(map);gl=layer.getMaplibreMap();gl.on('style.load',localize);gl.on('load',()=>{if(!disposed&&!failed){localize();if(map.hasLayer(base))map.removeLayer(base);}});gl.on('error',restore);localize();}catch{restore();}}).catch(restore);
 }
+
+// Retain all required provider credits; only the optional explanation is collapsible.
+export function collectMapCredits(layers){
+  return [...new Set(layers.map(layer=>layer.getAttribution?.()).filter(Boolean))];
+}
+function compactCredits(map,lang){
+  const L=window.L,words=lang==='ja'?['地図データの提供元','地図・著作権情報']:lang==='en'?['Map data sources','Map & copyright information']:['지도 데이터 출처','지도 및 저작권 정보'];
+  const control=L.control({position:'bottomright'});
+  let root,credits,button,detail,links,pinned=false;
+  const update=()=>{const layers=[];map.eachLayer(layer=>layers.push(layer));const items=collectMapCredits(layers);const html=items.join(' · ');credits.innerHTML=html;links.innerHTML=html;root.hidden=!items.length;};
+  const show=on=>{detail.hidden=!on;button.setAttribute('aria-expanded',String(on));};
+  const outside=e=>{if(pinned&&!root.contains(e.target)){pinned=false;show(false);}};
+  control.onAdd=()=>{
+    root=L.DomUtil.create('div','journey-map-credits');
+    credits=L.DomUtil.create('span','journey-map-credit-line',root);
+    button=L.DomUtil.create('button','journey-map-credit-toggle',root);button.type='button';button.textContent='ⓘ';button.setAttribute('aria-label',words[0]);button.setAttribute('aria-expanded','false');
+    detail=L.DomUtil.create('section','journey-map-credit-detail',root);detail.hidden=true;
+    const heading=L.DomUtil.create('strong','',detail);heading.textContent=words[1];links=L.DomUtil.create('div','journey-map-credit-links',detail);
+    L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
+    root.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(true);});
+    root.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!pinned&&!root.contains(document.activeElement))show(false);});
+    root.addEventListener('focusin',()=>show(true));
+    root.addEventListener('focusout',e=>{if(!pinned&&!root.contains(e.relatedTarget)&&!root.matches(':hover'))show(false);});
+    button.addEventListener('click',()=>{pinned=!pinned;show(pinned);});
+    root.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();pinned=false;show(false);}});
+    document.addEventListener('pointerdown',outside);
+    map.on('layeradd layerremove',update);update();return root;
+  };
+  control.onRemove=()=>{map.off('layeradd layerremove',update);document.removeEventListener('pointerdown',outside);};
+  control.addTo(map);
+}
+
 export function makeMap(node,point,lang) {
   const L=window.L,config=window.MUSUBU_MAP_CONFIG;
-  const map=L.map(node,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false}).setView([point.lat,point.lng],14);map.zoomControl?.setPosition('topright');
+  const map=L.map(node,{scrollWheelZoom:false,zoomAnimation:false,fadeAnimation:false,attributionControl:false}).setView([point.lat,point.lng],14);map.zoomControl?.setPosition('topright');compactCredits(map,lang);
   const fallback=()=>L.tileLayer(config.tileUrl,{maxZoom:config.maxZoom,attribution:config.attribution}).addTo(map);
   if(config.routeTileUrl){const layer=L.tileLayer(L.Browser.retina?config.routeRetinaTileUrl:config.routeTileUrl,{maxZoom:config.maxZoom,attribution:config.routeAttribution}).addTo(map);let failed=false;layer.on('tileerror',()=>{if(failed)return;failed=true;map.removeLayer(layer);fallback();});if(lang)localizeRouteMap(map,layer,config,lang);}else fallback();
   return map;

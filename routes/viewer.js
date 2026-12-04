@@ -1,7 +1,7 @@
-import {googleMap} from './google-map.js?v=20261204-2';
-import {naverMap} from './naver-map.js?v=20261204-2';
+import {googleMap} from './google-map.js?v=20261204-3';
+import {naverMap} from './naver-map.js?v=20261204-3';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
-import {makeMap,routeMap} from './map.js';
+import {makeMap,routeMap} from './map.js?v=20261204-3';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};

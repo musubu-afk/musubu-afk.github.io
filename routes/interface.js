@@ -1,6 +1,7 @@
+import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=20261204-4';
+import {openViewer} from './viewer.js?v=20261204-7';
 import {mountPointMap} from './point-map.js?v=20261204-4';
 import {labels} from './labels.js';
 import {stepArrow,turnKind} from './directions.js';
@@ -36,8 +37,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   const panel=node('div',null,'travel-search-panel'),actions=node('div',null,'route-actions'),gps=button(t('location')),pick=button(t('map')),addressSearch=button(t('addressSearch')),picker=node('div'),matchesBox=node('div',null,'travel-matches');
   actions.append(gps,pick,addressSearch);panel.append(actions,picker,matchesBox,node('small',t('privacy')));panel.hidden=true;
   const mode=node('div',null,'travel-modes');mode.value='transit';mode.setAttribute('role','group');mode.setAttribute('aria-label',t('mode'));
-  const shapes={transit:'M4 16V5q0-2 8-2t8 2v11H4zm0-6h16M7 17v3m10-3v3M7 13h1m8 0h1',car:'M3 16v-5l3-6h12l3 6v5H3zm1-5h16M6 16v3m12-3v3',walk:'M8 3c-4 0-4 9 0 9s4-9 0-9zm0 12v3m8-11c-4 0-4 9 0 9s4-9 0-9zm0 12v3'};
-  for(const value of Object.keys(shapes)){const b=button(t(value)),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',shapes[value]);svg.append(path);b.prepend(svg);b.dataset.mode=value;b.setAttribute('aria-pressed',String(value===mode.value));b.onclick=()=>{geoVersion++;mode.value=value;for(const other of mode.children)other.setAttribute('aria-pressed',String(other===b));tollOption.hidden=value!=='car';hidePanel();clear();};mode.append(b);}
+  for(const value of modeKinds){const b=button(t(value));b.prepend(modeIcon(value));b.dataset.mode=value;b.setAttribute('aria-pressed',String(value===mode.value));b.onclick=()=>{geoVersion++;mode.value=value;for(const other of mode.children)other.setAttribute('aria-pressed',String(other===b));tollOption.hidden=value!=='car';hidePanel();clear();};mode.append(b);}
   const go=button(t('search')),status=node('p',null,'route-status'),output=node('div',null,'route-result'),external=node('div',null,'route-links');
   const tollOption=node('label',null,'journey-toll-option'),avoid=node('input');avoid.type='checkbox';tollOption.append(avoid,t('avoidTolls'));tollOption.hidden=true;avoid.onchange=()=>clear();
   const parking=node('details');parking.append(node('summary',t('parking')),...Array.from(box.children).slice(1).filter(n=>!n.matches('.visit-note')));
@@ -175,7 +175,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');const cleanLabel=(typeof leg.label==='string'&&!/^\s*[-–—]*\s*$/.test(leg.label))?leg.label.trim():'';if(road&&leg.distanceM===0&&leg.durationS===0&&!cleanLabel)continue;if(q.mode==='transit')item.classList.add(leg.mode==='walk'?'journey-walk-segment':'journey-transit-segment');const kind=road?turnKind(r.legs[legIndex-1],leg):null;const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;const title=road?(r.provider==='ors'&&q.lang==='en'&&leg.label?leg.label:[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');if(road)item.classList.add('journey-road-step');
           if(leg.geometry?.length){const step=button(title);step.className='travel-step-control';step.onclick=()=>viewer?.highlight(leg.geometry);item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
-          const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
+          const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(modeKinds.includes(leg.mode)?leg.mode:'transit')+'"] svg')?.cloneNode(true);
           if(icon)item.prepend(icon);
           const transitSegment=q.mode==='transit'&&leg.mode!=='walk';if(transitSegment)item.classList.add('journey-transit-body');const parts=[!transitSegment&&leg.board&&t('board')+' '+leg.board,!transitSegment&&leg.alight&&t('alight')+' '+leg.alight,
             leg.headsign, ...[leg.departAt,leg.arriveAt].filter(Boolean).map(time=>new Intl.DateTimeFormat(lang,{hour:'2-digit',minute:'2-digit',timeZone:q.country==='KR'?'Asia/Seoul':'Asia/Tokyo'}).format(new Date(time))),!transitSegment&&leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'),

@@ -342,3 +342,9 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .route-planner .travel-endpoints>label>button:active{color:#244d36;transform:scale(.94)}
 .route-planner .travel-endpoints>label{grid-template-columns:18px minmax(0,1fr) 36px}
 @media(max-width:850px){.route-planner .travel-endpoints>label{grid-template-columns:15px minmax(0,1fr) 36px}}
+
+/* Consistent optical size and alignment across both route selectors. */
+.route-planner .travel-modes .travel-mode-icon,.journey-three .journey-mode-tabs .travel-mode-icon{width:20px;height:20px;flex:0 0 20px;vertical-align:middle}
+.journey-three .journey-mode-tabs button{display:flex;align-items:center;justify-content:center;gap:6px}
+.journey-three .journey-mode-tabs .travel-mode-icon{margin:0}
+@media(max-width:420px){.route-planner .travel-modes .travel-mode-icon,.journey-three .journey-mode-tabs .travel-mode-icon{width:18px;height:18px;flex-basis:18px}}

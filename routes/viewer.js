@@ -1,3 +1,4 @@
+import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {googleMap} from './google-map.js?v=20261204-4';
 import {naverMap} from './naver-map.js?v=20261204-4';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
@@ -47,7 +48,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     let folded=false;handle.onclick=()=>{folded=!folded;dlg.classList.toggle('journey-map-focus',folded);handle.textContent=folded?'›':'‹';handle.setAttribute('aria-expanded',String(!folded));handle.setAttribute('aria-label',t(folded?'expandPanel':'collapsePanel'));handle.title=t(folded?'expandPanel':'collapsePanel');requestAnimationFrame(()=>{map?.invalidateSize({pan:false});g?.resize?.();});};
     const controls=el('div');controls.className='journey-controls';
     const select=(label,items,active,fn)=>{const wrapper=el('label',label),select=el('select');items.forEach(([value,text])=>{const opt=el('option',text);opt.value=value;select.append(opt);});select.value=active;select.onchange=()=>fn(select.value);wrapper.append(select);controls.append(wrapper);};
-    const modes=el('div');modes.className='journey-mode-tabs';for(const m of ['transit','car','walk']){const b=el('button',t(m));const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',({transit:'M4 16V5q0-2 8-2t8 2v11H4zm0-6h16M7 17v3m10-3v3M7 13h1m8 0h1',car:'M3 16v-5l3-6h12l3 6v5H3zm1-5h16M6 16v3m12-3v3',walk:'M8 3c-4 0-4 9 0 9s4-9 0-9zm0 12v3m8-11c-4 0-4 9 0 9s4-9 0-9zm0 12v3'})[m]);svg.append(path);b.prepend(svg);b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
+    const modes=el('div');modes.className='journey-mode-tabs';for(const m of modeKinds){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
     const message=el('p'),confirm=el('button',t('confirmPin'));message.setAttribute('role','status');confirm.hidden=true;
     selectPin=async(latlng,field,name)=>{
       const ticket=++selection,p={lat:latlng.lat,lng:latlng.lng,kind:'pin',name:name||latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5)};

@@ -1,4 +1,4 @@
-import {parkingProfile} from './parking.js?v=20261204-9';
+import {parkingProfile} from './parking.js?v=20261204-10';
 const words = (ko, ja, en) => ({ko, ja, en});
 const source = (url, fields, checked='2026-12-01') => ({url, fields, checked});
 const province = 'https://tour.chungnam.go.kr/prog/trsrcn/kor/sub02_01_02/view.do?trsrcnNo=';

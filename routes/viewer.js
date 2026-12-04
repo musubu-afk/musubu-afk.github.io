@@ -80,7 +80,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(q.mode==='car'){
       const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
       if(parkingInfo?.summary){const summary=el('p',parkingInfo.summary);summary.className='journey-parking-summary';parkingPane.append(summary);}
-      if(parkingInfo?.lots?.length){const registered=el('div');registered.className='journey-parking-results';for(const lot of parkingInfo.lots){const b=el('button');b.append(el('strong',lot.name),el('small',lot.address));b.onclick=async()=>{b.disabled=true;try{const matches=await locateRegistered(lot,q.region,lang);if(!dlg.open)return;if(!matches.length){list.textContent=t('parkingAddressUnknown');return;}await ready;if(!dlg.open||failed)return;clearParking();const p=matches[0],popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',lot.name),el('p',lot.address),el('small',t('parkingInfoUnknown')));parkingMarker(p,popup)?.show();}catch{if(dlg.open)list.textContent=t('unavailable');}finally{b.disabled=false;}};registered.append(b);}parkingPane.append(registered);}
+      if(parkingInfo?.lots?.length){const registered=el('div');registered.className='journey-parking-results';for(const lot of parkingInfo.lots){const b=el('button');b.append(el('strong',lot.name),el('small',lot.address));if(lot.description)b.append(el('small',lot.description));b.onclick=async()=>{b.disabled=true;try{const matches=await locateRegistered(lot,q.region,lang);if(!dlg.open)return;if(!matches.length){list.textContent=t('parkingAddressUnknown');return;}await ready;if(!dlg.open||failed)return;clearParking();const p=matches[0],popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',lot.name),el('p',lot.address));if(lot.description)popup.append(el('small',lot.description));parkingMarker(p,popup)?.show();}catch{if(dlg.open)list.textContent=t('unavailable');}finally{b.disabled=false;}};registered.append(b);}parkingPane.append(registered);}
       parkingPane.append(lots);
       search.onclick=async()=>{
         search.disabled=true;list.textContent=t('loading');
@@ -91,7 +91,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
           if(!results.length)list.textContent=t('emptyLots');
           for(const place of results){
             const name=place.name||t('lot'),btn=el('button');btn.append(el('strong',name));if(place.address)btn.append(el('small',place.address));if(place.distance!=null)btn.append(el('small',Math.round(place.distance)+' m'));
-            const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',name),el('p',place.address||''),el('small',t('parkingInfoUnknown')));const route=el('button',t('to')+' · '+t('search'));popup.append(route);
+            const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',name),el('p',place.address||''));const route=el('button',t('to')+' · '+t('search'));popup.append(route);
             route.onclick=()=>onChange('destination',{...place,name:place.name||place.address||name});
             const marker=parkingMarker({...place,name},popup);
             btn.onclick=()=>marker?.show();list.append(btn);
@@ -123,7 +123,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const search=el('button',registeredLot?t('preview'):t('nearParking'));panel.append(search);
     const region=parkingSearch.region, language=parkingSearch.lang;
     function displayLot(p){
-      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));popup.append(el('small',p.description||t('parkingInfoUnknown')));const external=el('a','Google Maps ↗');external.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.lat+','+p.lng)+'&travelmode=driving';external.target='_blank';external.rel='noopener noreferrer';popup.append(external);const marker=parkingMarker(p,popup);
+      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));if(p.description)popup.append(el('small',p.description));const external=el('a','Google Maps ↗');external.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.lat+','+p.lng)+'&travelmode=driving';external.target='_blank';external.rel='noopener noreferrer';popup.append(external);const marker=parkingMarker(p,popup);
       const b=el('button');b.append(el('strong',p.name||t('lot')));if(p.address)b.append(el('small',p.address));b.onclick=()=>marker?.show();list.append(b);return marker;}
     search.onclick=async()=>{search.disabled=true;list.textContent=t('loading');try{
       let results;if(registeredLot)results=await locateRegistered(registeredLot,region,language);

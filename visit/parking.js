@@ -56,10 +56,9 @@ export function parkingSummary(info){
  if(info.availability==='no')keys.push('parkingNone');
  else if(info.fee==='free')keys.push('parkingFreeExists');
  else if(info.fee==='paid')keys.push(info.nearby?'parkingNearbyPaid':'parkingPaidExists');
- else keys.push('parkingAvailable','parkingFeeUnknown');
+ else keys.push('parkingAvailable');
  if(info.accessible==='yes')keys.push('parkingAccessible');
  else if(info.accessible==='mobility')keys.push('parkingMobility');
- else if(info.accessible==='conflict')keys.push('parkingAccessibleCheck');
  return keys;
 }
-export function lotFeeKey(lot){return lot.fee==='free'?'parkingFree':lot.fee==='paid'?'parkingPaid':'parkingFeeUnknown';}
+export function lotFeeKey(lot){return lot.fee==='free'?'parkingFree':lot.fee==='paid'?'parkingPaid':null;}

@@ -1,11 +1,11 @@
-import {visitProfile} from './catalog.js?v=20261204-9';
-import {parkingSummary,lotFeeKey} from './parking.js?v=20261204-9';
+import {visitProfile} from './catalog.js?v=20261204-10';
+import {parkingSummary,lotFeeKey} from './parking.js?v=20261204-10';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
-import {translator} from './labels.js?v=20261204-9';
+import {translator} from './labels.js?v=20261204-10';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=20261204-8';
-import {openViewer} from '../routes/viewer.js?v=20261204-8';
+import {mountRoutes} from '../routes/interface.js?v=20261204-10';
+import {openViewer} from '../routes/viewer.js?v=20261204-10';
 import {labels as routeLabels} from '../routes/labels.js';
 const cleanupRoutes=new WeakMap();
 
@@ -26,7 +26,7 @@ function link(label,url) {
 const paths={
   pin:'M12 22s8-7 8-13a8 8 0 1 0-16 0c0 6 8 13 8 13zm0-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
   check:'m5 12 4 4 10-10',
-  accessible:'M12 4a1.5 1.5 0 1 0 0 .01M5 10l7-2 7 2M12 8v6m0 0-4 7m4-7 4 7',
+  accessible:'M11 1a2 2 0 1 0 0 4 2 2 0 1 0 0-4zm0 6 1 8h7l3 5M12 10h6M8 8a7 7 0 1 0 10 9',
   parking:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm5 14V7h4a3 3 0 0 1 0 6h-4',
   external:'M13 5h6v6m0-6-9 9m8 0v5H5V6h5',
   copy:'M8 8h12v12H8zM16 4H4v12',
@@ -80,7 +80,7 @@ function accessPanel(place,p,t,lang){
   });
   const parking=p.parkingInfo;
   const lotText=lot=>lot.name?.[lang]||lot.name?.en||'';
-  const lotDescription=lot=>[t(lotFeeKey(lot)),lot.feeDetail?.[lang],lot.accessible==='yes'?t('parkingAccessible'):null,lot.location?.[lang]].filter(Boolean).join(' · ');
+  const lotDescription=lot=>{const key=lotFeeKey(lot);return [key?t(key):null,key?lot.feeDetail?.[lang]:null,lot.accessible==='yes'?t('parkingAccessible'):null,lot.location?.[lang]].filter(Boolean).join(' · ');};
   const mappedLots=(p.parkingLots||[]).filter(lot=>lot.address).map(lot=>({name:lotText(lot),address:lot.address,description:lotDescription(lot)}));
   if(parking||p.parking?.[lang])entry('parking','parking',value=>{
     const rt=routeLabels(lang),point={lat:place.latitude,lng:place.longitude,name:view.name||place.name};const available=Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&!!window.L;
@@ -94,19 +94,18 @@ function accessPanel(place,p,t,lang){
     if(p.parkingLots?.length){
       const lots=el('div',null,'visit-lots');
       for(const lot of p.parkingLots){
-        const card=el('div',null,'visit-lot'),title=el('strong',lotText(lot)),fee=el('span',t(lotFeeKey(lot)),'visit-lot-fee');fee.dataset.fee=lot.fee||'unknown';
+        const card=el('div',null,'visit-lot'),title=el('strong',lotText(lot)),feeKey=lotFeeKey(lot);
         card.append(title);
         const locationText=lot.address||lot.location?.[lang];if(locationText)card.append(el('small',locationText));
-        card.append(fee);
-        if(lot.feeDetail?.[lang])card.append(el('small',lot.feeDetail[lang]));
-        if(lot.accessible==='yes')card.append(el('small',t('parkingAccessible'),'visit-lot-accessible'));
+        if(feeKey){const fee=el('span',t(feeKey),'visit-lot-fee');fee.dataset.fee=lot.fee;card.append(fee);if(lot.feeDetail?.[lang])card.append(el('small',lot.feeDetail[lang]));}
+        if(lot.accessible==='yes'){const access=el('small',null,'visit-lot-accessible visit-parking-status');access.append(icon('accessible'),el('span',t('parkingAccessible')));card.append(access);}
         if(lot.address){const location=available?el('button',t('viewLot')):link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));
           if(available){location.type='button';location.onclick=()=>openParking({name:lotText(lot),address:lot.address,description:lotDescription(lot)});}card.append(location);}
-        else if(lot.location?.[lang])card.append(el('small',t('parkingLocationUnverified')));
         lots.append(card);
       }detail.append(lots);
     }
-    if(parking?.note?.[lang])detail.append(el('p',parking.note[lang],'visit-access-note'));
+    // Preserve source notes in the dataset; show only scope information for nearby private lots.
+    if(parking?.nearby&&parking.note?.[lang])detail.append(el('p',parking.note[lang],'visit-access-note'));
     if(!p.parkingLots?.length&&available){const button=el('button',rt('nearParking'));button.type='button';button.onclick=()=>openParking(null);detail.append(button);}
     if(detail.childElementCount>1)value.append(detail);
   });

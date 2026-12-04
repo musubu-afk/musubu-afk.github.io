@@ -1,11 +1,12 @@
-import {googleMap} from './google-map.js';
-import {naverMap} from './naver-map.js';
+import {googleMap} from './google-map.js?v=20261204-2';
+import {naverMap} from './naver-map.js?v=20261204-2';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button','×');
+  options=options||[];index=index??0;
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
   dlg.className='travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
   const home=el('button','MUSUBU');home.className='journey-home';home.title=t('home');home.setAttribute('aria-label',t('home'));home.onclick=()=>{const url=new URL(window.location.href);url.searchParams.set('view','home');url.hash='story';dlg.close();window.location.assign(url.href);};header.append(home,el('strong',t('viewerTitle')),close,el('small',title));
@@ -17,6 +18,8 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const locate=el('button');locate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
   const config=window.MUSUBU_MAP_CONFIG||{},routeProvider=r?.provider,regionId=q?.region||region||parkingSearch?.region;
   const provider=chooseJourneyMap(regionId,routeProvider,config);
+  canvas.dataset.mapProvider=provider;canvas.dataset.mapState='loading';
+  const report=(actual,state,reason='')=>{if(!dlg.open)return;canvas.dataset.mapProvider=actual;canvas.dataset.mapState=state;onMapStatus?.({expected:provider,actual,state,reason});};
   const mq=q||{origin:point,destination:point,region:regionId,lang},mr=r||{geometry:null,legs:[]};
   const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
   function initLeaflet(){
@@ -31,11 +34,11 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   const onPick=p=>{if(edit)selectPin(p,edit);};
   let ready;
-  if(provider==='leaflet'){initLeaflet();ready=Promise.resolve();}
+  if(provider==='leaflet'){initLeaflet();report('leaflet','fallback');ready=Promise.resolve();}
   else{
     canvas.textContent=t('loadingMap');
     g=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);
-    ready=g.ready.catch(()=>{if(!dlg.open)return;g?.close();g=null;if(canFallback(routeProvider)){initLeaflet();reset();}else{failed=true;canvas.textContent=t('mapLoadFailed');}});
+    ready=g.ready.then(()=>report(provider,'ready')).catch(error=>{if(!dlg.open)return;g?.close();g=null;if(canFallback(routeProvider)){initLeaflet();reset();report('leaflet','fallback',String(error?.message||'map unavailable'));}else{failed=true;canvas.textContent=t('mapLoadFailed');report(provider,'error',String(error?.message||'map unavailable'));}});
   }
   let edit=null,pin=null,selection=0,parkingGroup=null;
   let selectPin,restoreForm,submitted=false;
@@ -126,7 +129,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   function reset(){if(!dlg.open)return;if(g){g.reset();return;}if(!map)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});}
   locate.className='journey-locate';locate.setAttribute('aria-label',t('location'));locate.title=t('location');
   locate.onclick=()=>navigator.geolocation?.getCurrentPosition(async pos=>{await ready;if(!dlg.open||failed)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.setView(p,16);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
-  const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(reset);
+  const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(()=>{if(map)reset();});
   back.onclick=close.onclick=()=>dlg.close();
   dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();if(submitted)runAgain?.();},{once:true});
   let selected;

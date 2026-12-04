@@ -1,7 +1,7 @@
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js';
-import {makeMap} from './map.js';
+import {openViewer} from './viewer.js?v=20261204-2';
+import {mountPointMap} from './point-map.js?v=20261204-2';
 import {labels} from './labels.js';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -67,7 +67,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     return ()=>{root.prepend(...controls);wrapper.remove();};
   }
   function runAgain(){reopen=true;go.click();}
-  function preview(p,row){closePicker();row.after(picker);const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(c,expand);pickMap=makeMap(c,p);window.L.circleMarker([p.lat,p.lng],{color:'#335743'}).addTo(pickMap);expand.onclick=()=>{viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};}
+  function preview(p,row){closePicker();row.after(picker);const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(c,expand);pickMap=mountPointMap(c,{point:p,region,lang,t});expand.onclick=()=>{if(viewer)return;closePicker();viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};}
   function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.names?t('station'):p.id?t('place'):[t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
   const localMatches=query=>choices.filter(p=>[p.name,p.address,...(p.names||[])].some(v=>v?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
   for(const control of [input,destInput]){
@@ -117,9 +117,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     if(pickMap){closePicker();}panel.insertBefore(picker,matchesBox);
     if(!window.L){status.textContent=t('unavailable');return;}
     const canvas=node('div',null,'route-map'),center=button(t('center'));picker.append(node('small',t('mapHelp')),canvas,center);
-    pickMap=makeMap(canvas,destination);pick.setAttribute('aria-expanded','true');
+    pick.setAttribute('aria-expanded','true');
     const select=({lat,lng})=>choose({lat,lng,name:t('pin')+' ('+lat.toFixed(4)+', '+lng.toFixed(4)+')',kind:'pin'});
-    pickMap.on('click',e=>select(e.latlng));center.onclick=()=>select(pickMap.getCenter());
+    center.disabled=true;pickMap=mountPointMap(canvas,{point:destination,region,lang,t,onPick:select});const current=pickMap;current.ready.then(()=>{if(pickMap===current)center.disabled=false;});center.onclick=()=>{if(pickMap===current)select(current.getCenter());};
   };
   go.onclick=async()=>{
     if(go.disabled)return;

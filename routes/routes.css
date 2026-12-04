@@ -295,3 +295,16 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-parking-results button{display:grid;gap:4px;text-align:start;width:100%;font-size:13px}
 .journey-parking-results button small{font-size:12px;color:#526458}
 .journey-parking-popup p{margin:5px 0!important;font-size:12px}.journey-parking-popup small{font-size:11px;color:#526458}
+
+/* Route stop nodes share the same timeline axis; no nested track. */
+.journey-three .travel-card li.journey-stop-terminal,.journey-three .travel-card li.journey-stop-intermediate,.journey-three .travel-card li.journey-stop-disclosure{display:block;border-left:2px solid #4277d5;padding:7px 0 7px 13px}
+.journey-three .travel-card li.journey-stop-terminal{font-weight:650}
+.journey-three .travel-card li.journey-stop-intermediate{font-size:13px;font-weight:400}
+.journey-three .travel-card li.journey-stop-intermediate::before{width:5px;height:5px;left:-4.5px;top:13px;border:1.5px solid #4277d5;background:#fff}
+.journey-three .travel-card li.journey-transit-body::before{display:none}
+.journey-three .travel-card li.journey-stop-disclosure>button{padding:2px 0;min-height:0;background:transparent;border:0;color:#53675b}
+.journey-three .travel-card li.journey-stop-disclosure>small{display:block;font-size:11px}
+.journey-three .travel-card>details:not(:has(ol))>summary{display:list-item;font-size:12px;color:#53675b}
+.journey-source-info{font-size:inherit;margin-top:3px}.journey-source-info>summary{cursor:pointer;color:#53675b}
+.journey-parking-summary{font-size:13px;line-height:1.5;color:#53675b}
+.journey-parking-popup a{display:block;margin-top:7px;font-size:12px}

@@ -21,7 +21,7 @@ function places(region,lang){
     ...explorer.places.filter(p=>p.region===region&&model.publicPlace(p)&&!model.testPlace(p)&&coordinate(p)).map(p=>{
       const v=explorer.view(p);return {id:p.id,lat:p.latitude,lng:p.longitude,name:v.name,address:v.address};})];
 }
-export function mountRoutes(box,place,lang,visitList){
+export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   if(!coordinate(place)||!window.MUSUBU_PHASE_THREE_MODEL.publicPlace(place)||window.MUSUBU_PHASE_THREE_MODEL.testPlace(place))return;
   const t=labels(lang), region=place.region, destination={id:place.id,name:window.MUSUBU_EXPLORE.view(place).name,lat:place.latitude,lng:place.longitude};
   const choices=places(region,lang);
@@ -151,7 +151,7 @@ export function mountRoutes(box,place,lang,visitList){
         function selectRoute(n){selected=n;for(const [j,c] of cards.entries())c.setAttribute('aria-pressed',String(j===n));}
         routes.forEach((option,index)=>renderCard({...r,...option},index));
         selectRoute(0);shared.onclick=()=>openers[selected]?.();shared.hidden=true;output.append(shared);
-        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small')||[]){if(!child.textContent.trim())continue;credit.append(child.cloneNode(true));}if(credit.childNodes.length)output.append(credit);
+        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small')||[]){if(!child.textContent.trim())continue;const clone=child.cloneNode(true);const editLink=Array.from(clone.querySelectorAll('a')).find(a=>a.href.includes('fixthemap'));if(editLink){const preceding=editLink.previousSibling;if(preceding?.nodeType===3&&preceding.textContent.trim()==='·')preceding.remove();editLink.remove();const info=node('details',null,'journey-source-info');info.append(node('summary',t('sourceInfo')),editLink);credit.append(clone,info);}else credit.append(clone);}if(credit.childNodes.length)output.append(credit);
         if(reopen&&openers[0])openers[0]();
         function renderCard(r,index){
         const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
@@ -176,8 +176,8 @@ export function mountRoutes(box,place,lang,visitList){
           if(leg.geometry?.length){const step=button(title);step.className='travel-step-control';step.onclick=()=>viewer?.highlight(leg.geometry);item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
           const icon=road?stepArrow(r.legs[legIndex-1],leg):mode.querySelector('[data-mode="'+(shapes[leg.mode]?leg.mode:'transit')+'"] svg')?.cloneNode(true);
           if(icon)item.prepend(icon);
-          const parts=[leg.board&&t('board')+' '+leg.board,leg.alight&&t('alight')+' '+leg.alight,
-            leg.headsign, ...[leg.departAt,leg.arriveAt].filter(Boolean).map(time=>new Intl.DateTimeFormat(lang,{hour:'2-digit',minute:'2-digit',timeZone:q.country==='KR'?'Asia/Seoul':'Asia/Tokyo'}).format(new Date(time))),leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'),
+          const transitSegment=q.mode==='transit'&&leg.mode!=='walk';if(transitSegment)item.classList.add('journey-transit-body');const parts=[!transitSegment&&leg.board&&t('board')+' '+leg.board,!transitSegment&&leg.alight&&t('alight')+' '+leg.alight,
+            leg.headsign, ...[leg.departAt,leg.arriveAt].filter(Boolean).map(time=>new Intl.DateTimeFormat(lang,{hour:'2-digit',minute:'2-digit',timeZone:q.country==='KR'?'Asia/Seoul':'Asia/Tokyo'}).format(new Date(time))),!transitSegment&&leg.stops!=null&&t('stopCount')+' '+leg.stops,leg.distanceM!=null&&(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'),
             leg.durationS!=null&&(leg.durationS<60?Math.round(leg.durationS)+t('second'):formatDuration(leg.durationS,t))].filter(Boolean);
           if(parts.length)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
           if(leg.arrivalId||(r.provider==='google'&&q.region==='nonsan'&&leg.mode==='bus'&&leg.label&&leg.boardPoint&&leg.alightPoint)){
@@ -190,7 +190,18 @@ export function mountRoutes(box,place,lang,visitList){
               refresh.disabled=false;
             };item.append(refresh,live);
           }
-          steps.append(item);
+          if(transitSegment){
+            if(leg.board){const board=node('li',leg.board+' · '+t('board'),'journey-transit-segment journey-stop-terminal');steps.append(board);}
+            steps.append(item);
+            const names=Array.isArray(leg.stopNames)?leg.stopNames.filter(n=>typeof n==='string'&&n.trim()&&n!==leg.board&&n!==leg.alight):[];
+            if(Number.isFinite(leg.stops)||names.length){
+              const label=lang==='ko'?(Number.isFinite(leg.stops)?leg.stops:names.length+1)+t('stopMove'):t('stopCount')+' '+(Number.isFinite(leg.stops)?leg.stops:names.length+1);
+              const row=node('li',null,'journey-transit-segment journey-transit-body journey-stop-disclosure');
+              if(names.length){const toggle=button(label+' ⌄');toggle.setAttribute('aria-expanded','false');row.append(toggle);steps.append(row);const nodes=names.map(name=>{const n=node('li',name,'journey-transit-segment journey-stop-intermediate');n.hidden=true;steps.append(n);return n;});toggle.onclick=()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));toggle.textContent=label+(open?' ⌃':' ⌄');nodes.forEach(n=>n.hidden=!open);};}
+              else{row.append(node('span',label),node('small',t('stopUnknown')));steps.append(row);}
+            }
+            if(leg.alight)steps.append(node('li',leg.alight+' · '+t('alight'),'journey-transit-segment journey-stop-terminal'));
+          }else steps.append(item);
         }
         steps.append(node('li',t('arrive')+' · '+end.name,'journey-terminal'));card.append(detail);
         if(r.provider==='google'){const credit=node('small','Google Maps');credit.append(' · ',link(t('terms'),'https://maps.google.com/help/terms_maps/'),' · ',link(t('privacyLink'),'https://policies.google.com/privacy'));for(const a of new Map(r.legs.flatMap(l=>(l.agencies||[]).map(a=>[a.name,a]))).values()){if(a.name&&/^https?:\/\//.test(a.uri||''))credit.append(' · ',link(a.name,a.uri));}card.append(credit);}
@@ -201,7 +212,7 @@ export function mountRoutes(box,place,lang,visitList){
         function expand(){selectRoute(index);const body=node('div',null,'travel-card');for(const child of card.children){if(child!==detail&&child.tagName!=='BUTTON')body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);detail.open=true;
           let next;
-          viewer=openViewer({q,r,bindForm,runAgain,t,lang,content:body,parking:editedDestination?null:parking,routeOptions:routes.map(opt=>({...r,...opt})),options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{card.append(detail);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});}
+          viewer=openViewer({q,r,bindForm,runAgain,t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),options:routes.map(opt=>(opt.durationS==null?'—':formatDuration(opt.durationS,t))+' · '+(opt.distanceM==null?'—':(opt.distanceM/1000).toFixed(1)+' km')),index,onOption:i=>{next=openers[i];viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{card.append(detail);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});}
         openers.push(expand);
         }
       }else {

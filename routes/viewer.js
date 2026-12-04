@@ -1,7 +1,7 @@
 import {googleMap} from './google-map.js';
 import {makeMap,routeMap} from './map.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button','×');
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
@@ -45,23 +45,26 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const routeList=el('div');routeList.className='journey-route-list';const filters=el('div'),results=el('div');filters.className='journey-sort-tabs';results.className='journey-view-options';
     function renderList(key){results.replaceChildren();const ids=key?sortedIndices(routeOptions,key):options.map((_,n)=>n);for(const n of ids){const opt=routeOptions[n],b=el('button');b.className='journey-route-option';b.setAttribute('aria-pressed',String(n===index));const info=opt?routeInfo(opt,q,t):null;const tags=opt?routeBadges(routeOptions,n,t):[];const tag=el('small');tag.className='journey-option-heading';const num=el('span',String(n+1));num.className='journey-option-number';tag.append(el('span',n===0?t('optimal'):t('alternative')));const metrics=el('div');metrics.className='journey-option-metrics';if(info){metrics.append(el('strong',info.time),el('span',info.distance));}else metrics.append(el('strong',options[n]));const chevron=el('span','›');chevron.className='journey-option-chevron';b.append(tag,metrics,chevron);if(info?.cost){const cost=el('small',info.cost);cost.className='journey-option-extra';b.append(cost);}if(info?.routeText){const road=el('small',info.routeText);road.className='journey-option-extra';b.append(road);}b.onclick=()=>{if(n!==index)onOption(n);};results.append(b);}}
     if(options.length){for(const [key,label] of [['',t('foundRoutes')+' '+options.length],['durationS',t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const b=el('button',label);b.setAttribute('aria-pressed',String(!key));b.onclick=()=>{for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b));renderList(key);};filters.append(b);}routeList.append(filters,results);renderList('');searchPanel.append(routeList);}
-    const tabs=el('div');tabs.className='journey-detail-tabs';const detailPane=el('section');detailPane.className='journey-detail-pane';const parkingPane=el('section');parkingPane.className='journey-parking-pane';const visitPane=el('section');visitPane.className='journey-visit-pane';if(content)detailPane.append(content);const visit=panel.querySelector(':scope > details');if(visit){visit.open=true;if(q.mode==='transit')visitPane.append(visit);else visit.remove();}else visitPane.append(el('p',t('noVisit')));const groups=[['routeTab',detailPane],...(q.mode==='car'?[['lot',parkingPane]]:[]),...(q.mode==='transit'&&visit?[['visitTab',visitPane]]:[])];for(const [name,pane] of groups){const b=el('button',t(name));b.setAttribute('aria-pressed',String(name==='routeTab'));b.onclick=()=>{for(const [,p] of groups)p.hidden=p!==pane;for(const x of tabs.children)x.setAttribute('aria-pressed',String(x===b));};pane.hidden=name!=='routeTab';tabs.append(b);panel.append(pane);}heading.remove();panel.prepend(tabs);if(groups.length===1){tabs.replaceChildren(el('h3',t('steps')));}
+    const tabs=el('div');tabs.className='journey-detail-tabs';const detailPane=el('section');detailPane.className='journey-detail-pane';const parkingPane=el('section');parkingPane.className='journey-parking-pane';const visitPane=el('section');visitPane.className='journey-visit-pane';if(content)detailPane.append(content);const visit=panel.querySelector(':scope > details');if(visit){visit.remove();}else visitPane.append(el('p',t('noVisit')));const groups=[['routeTab',detailPane],...(q.mode==='car'?[['lot',parkingPane]]:[]),...[]];for(const [name,pane] of groups){const b=el('button',t(name));b.setAttribute('aria-pressed',String(name==='routeTab'));b.onclick=()=>{for(const [,p] of groups)p.hidden=p!==pane;for(const x of tabs.children)x.setAttribute('aria-pressed',String(x===b));};pane.hidden=name!=='routeTab';tabs.append(b);panel.append(pane);}heading.remove();panel.prepend(tabs);if(groups.length===1){tabs.replaceChildren(el('h3',t('steps')));}
     if(matchMedia('(max-width:850px)').matches&&options.length)panel.insertBefore(routeList,tabs);
     if(r.externalLinks?.length){const external=el('div');external.className='journey-external';for(const l of r.externalLinks){const a=el('a',l.label+' ↗');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';external.append(a);}detailPane.append(external);}
     const sheet=el('button',t('steps'));sheet.className='journey-sheet';sheet.setAttribute('aria-expanded','true');
     sheet.onclick=()=>{const folded=panel.classList.toggle('folded');sheet.setAttribute('aria-expanded',String(!folded));};panel.prepend(sheet);
     if(q.mode==='car'){
-      const lots=el('section'),search=el('button',t('nearParking')),list=el('div');lots.append(search,list);parkingPane.append(lots);
+      const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
+      if(parkingInfo?.summary){const summary=el('p',parkingInfo.summary);summary.className='journey-parking-summary';parkingPane.append(summary);}
+      if(parkingInfo?.lots?.length){const registered=el('div');registered.className='journey-parking-results';for(const lot of parkingInfo.lots){const b=el('button');b.append(el('strong',lot.name),el('small',lot.address));b.onclick=async()=>{b.disabled=true;try{const matches=await locateRegistered(lot,q.region,lang);if(!dlg.open)return;if(!matches.length){list.textContent=t('parkingAddressUnknown');return;}if(!map){list.textContent=t('parkingAddressUnknown');return;}parkingGroup?.remove();parkingGroup=window.L.layerGroup().addTo(map);const p=matches[0],popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',lot.name),el('p',lot.address),el('small',t('parkingInfoUnknown')));const m=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:lot.name}).addTo(parkingGroup).bindPopup(popup);map.setView(m.getLatLng(),16);m.openPopup();}catch{if(dlg.open)list.textContent=t('unavailable');}finally{b.disabled=false;}};registered.append(b);}parkingPane.append(registered);}
+      parkingPane.append(lots);
       search.onclick=async()=>{
         search.disabled=true;list.textContent=t('loading');
         try{
           const results=await window.MUSUBU_JOURNEY_LOOKUP('parking',q.destination,q.region,lang,controller.signal);
           if(!dlg.open)return;
-          list.replaceChildren();parkingGroup?.remove();parkingGroup=window.L.layerGroup().addTo(map);
+          list.replaceChildren();if(!map){list.textContent=t('unavailable');return;}parkingGroup?.remove();parkingGroup=window.L.layerGroup().addTo(map);
           if(!results.length)list.textContent=t('emptyLots');
           for(const place of results){
-            const name=place.name||t('lot'),btn=el('button',[name,place.distance!=null?Math.round(place.distance)+' m':null].filter(Boolean).join(' · '));
-            const popup=el('div');popup.append(el('strong',name),el('p',place.address||''),el('small',place.distance!=null?Math.round(place.distance)+' m':''));const route=el('button',t('to')+' · '+t('search'));popup.append(route);
+            const name=place.name||t('lot'),btn=el('button');btn.append(el('strong',name));if(place.address)btn.append(el('small',place.address));if(place.distance!=null)btn.append(el('small',Math.round(place.distance)+' m'));
+            const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',name),el('p',place.address||''),el('small',t('parkingInfoUnknown')));const route=el('button',t('to')+' · '+t('search'));popup.append(route);
             route.onclick=()=>onChange('destination',{...place,name:place.name||place.address||name});
             const marker=window.L.marker([place.lat,place.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:name}).addTo(parkingGroup).bindPopup(popup);
             btn.onclick=()=>{map.setView(marker.getLatLng(),16);marker.openPopup();};list.append(btn);
@@ -70,6 +73,10 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
         }catch{if(dlg.open)list.textContent=t('unavailable');}finally{search.disabled=false;}
       };
     }
+  }
+  async function locateRegistered(lot,region,language){
+    const account=window.MUSUBU_ACCOUNT;await account.ensure();const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal:controller.signal});if(!data?.ok)throw Error('permit');
+    const matches=await window.MUSUBU_GEOCODE_SEARCH(lot.address,region,language,controller.signal);const norm=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'');const target=norm(lot.address);const match=matches.find(p=>target&&norm(p.address).includes(target));return match?[{...match,...lot}]:[];
   }
   if(point&&parkingSearch){
     panel.classList.add('journey-parking-preview');
@@ -80,10 +87,10 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const search=el('button',registeredLot?t('preview'):t('nearParking'));panel.append(search);
     const region=parkingSearch.region, language=parkingSearch.lang;
     function displayLot(p){const marker=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:p.name||t('lot')}).addTo(layers);
-      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));popup.append(el('small',p.description||t('parkingInfoUnknown')));marker.bindPopup(popup);
+      const popup=el('div');popup.className='journey-parking-popup';popup.append(el('strong',p.name||t('lot')));if(p.address)popup.append(el('p',p.address));popup.append(el('small',p.description||t('parkingInfoUnknown')));const external=el('a','Google Maps ↗');external.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.lat+','+p.lng)+'&travelmode=driving';external.target='_blank';external.rel='noopener noreferrer';popup.append(external);marker.bindPopup(popup);
       const b=el('button');b.append(el('strong',p.name||t('lot')));if(p.address)b.append(el('small',p.address));b.onclick=()=>{map.setView(marker.getLatLng(),16);marker.openPopup();};list.append(b);return marker;}
     search.onclick=async()=>{search.disabled=true;list.textContent=t('loading');try{
-      let results;if(registeredLot){const account=window.MUSUBU_ACCOUNT;await account.ensure();const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal:controller.signal});if(!data?.ok)throw Error('permit');const matches=await window.MUSUBU_GEOCODE_SEARCH(registeredLot.address,region,language,controller.signal);const norm=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'');const target=norm(registeredLot.address);const match=matches.find(p=>target&&norm(p.address).includes(target));results=match?[{...match,...registeredLot}]:[];}
+      let results;if(registeredLot)results=await locateRegistered(registeredLot,region,language);
       else results=await window.MUSUBU_JOURNEY_LOOKUP('parking',point,region,language,controller.signal);
       if(!dlg.open)return;layers.clearLayers();list.replaceChildren();if(!results.length){list.textContent=t(registeredLot?'parkingAddressUnknown':'emptyLots');return;}const marks=results.map(displayLot);map.fitBounds(window.L.latLngBounds(marks.map(m=>m.getLatLng())),{maxZoom:17,padding:[35,35]});if(registeredLot)marks[0].openPopup();
     }catch{if(dlg.open)list.textContent=t('unavailable');}finally{search.disabled=false;}};

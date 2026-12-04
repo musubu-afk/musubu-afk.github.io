@@ -87,7 +87,7 @@ function accessPanel(place,p,t,lang){
   if(list.childElementCount)body.append(list);
   const maps=mapLinks({region:place.region,name:p.name||view.name||place.name,address,lat:place.latitude,lng:place.longitude});
   const planner=disclosure(t('planner'),'access');planner.box.classList.add('visit-route-launch');
-  const dispose=mountRoutes(planner.box,place,lang,list);
+  const dispose=mountRoutes(planner.box,place,lang,list,{summary:p.parking?.[lang],lots:(p.parkingLots||[]).map(lot=>({name:lot.name[lang],address:lot.address}))});
   if(dispose){body.append(planner.box);cleanupRoutes.set(access.box,dispose);}else if(maps.length){
     const directions=el('section',null,'visit-external'),buttons=el('div',null,'visit-external-buttons');
     directions.append(el('h4',t('directions')),el('p',t('externalNote'),'visit-access-note'));

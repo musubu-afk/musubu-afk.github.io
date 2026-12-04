@@ -1,3 +1,4 @@
+import {parkingProfile} from './parking.js?v=20261204-9';
 const words = (ko, ja, en) => ({ko, ja, en});
 const source = (url, fields, checked='2026-12-01') => ({url, fields, checked});
 const province = 'https://tour.chungnam.go.kr/prog/trsrcn/kor/sub02_01_02/view.do?trsrcnNo=';
@@ -118,6 +119,7 @@ export const sites = {
 export function visitProfile(place) {
   const official = place.kind === 'official' && !place.is_example && sites[place.id];
   const zones = {nonsan:'Asia/Seoul', fukuoka:'Asia/Tokyo'};
-  return {name:place.name, ...(official || {}), id:place.id, region:place.region, timezone:zones[place.region],
+  const parkingInfo=official?parkingProfile(place.id):null;
+  return {name:place.name, ...(official || {}), ...(parkingInfo?{parkingInfo,parkingLots:parkingInfo.lots||[],sources:[...(official.sources||[]),...parkingInfo.sources]}:{}), id:place.id, region:place.region, timezone:zones[place.region],
     latitude:place.latitude, longitude:place.longitude};
 }

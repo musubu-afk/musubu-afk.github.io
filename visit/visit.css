@@ -110,3 +110,14 @@
 .visit-info .visit-route-launch>summary{background:#f1f5f1;border:1px solid #dce6de;font-weight:600;transition:background-color .15s,border-color .15s}
 .visit-info .visit-route-launch[open]>summary{background:#eaf1eb;border-color:#d6e3d8}
 @media(hover:hover){.visit-info .visit-route-launch>summary:hover{background:#e7efe8;border-color:#c9d9cd}}
+
+/* Parking overview first; preserve existing lot cards and expand controls. */
+.visit-parking-summary{display:flex;align-items:center;flex-wrap:wrap;gap:5px 16px;margin:2px 0 4px;line-height:1.5}
+.visit-parking-status{display:inline-flex;align-items:center;gap:5px;color:#294334;font-size:14px}
+.visit-parking-status svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#385543}
+.visit-info .visit-lot-fee{font-size:13px;font-weight:600;color:#63746a}
+.visit-info .visit-lot-fee[data-fee=free]{color:#267548}
+.visit-info .visit-lot-fee[data-fee=paid]{color:#956125}
+.visit-info .visit-lot-accessible{color:#385543}
+.visit-info .visit-parking-detail .visit-access-note{margin-top:7px}
+@media(max-width:600px){.visit-parking-summary{gap:4px 10px}.visit-parking-status{font-size:13px}}

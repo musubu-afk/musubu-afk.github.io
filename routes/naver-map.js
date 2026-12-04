@@ -1,14 +1,16 @@
-let loader;
+let loader,authFailed=false,activeAuthFailure=null;
+const previousAuth=window.navermap_authFailure;
+window.navermap_authFailure=()=>{authFailed=true;activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
 function library(key){
+  if(authFailed)return Promise.reject(Error('NAVER map authorization failed'));
   if(window.naver?.maps?.Map)return Promise.resolve(window.naver.maps);
   if(loader)return loader;
   loader=new Promise((resolve,reject)=>{
     const script=document.createElement('script'),url=new URL('https://oapi.map.naver.com/openapi/v3/maps.js');
     url.searchParams.set('ncpKeyId',key);url.searchParams.set('callback','musubuNaverReady');
-    const previous=window.navermap_authFailure;
-    const finish=(error)=>{clearTimeout(timer);delete window.musubuNaverReady;window.navermap_authFailure=previous;if(error){script.remove();reject(error);}else resolve(window.naver.maps);};
+    const finish=(error)=>{clearTimeout(timer);delete window.musubuNaverReady;activeAuthFailure=null;if(error){script.remove();reject(error);}else resolve(window.naver.maps);};
     const timer=setTimeout(()=>finish(Error('NAVER map timeout')),15000);
-    window.navermap_authFailure=()=>finish(Error('NAVER map authorization failed'));
+    activeAuthFailure=()=>finish(Error('NAVER map authorization failed'));
     window.musubuNaverReady=()=>window.naver?.maps?.Map?finish():finish(Error('NAVER map unavailable'));
     script.onerror=()=>finish(Error('NAVER map unavailable'));script.src=url.href;document.head.append(script);
   }).catch(e=>{loader=null;throw e;});return loader;
@@ -33,7 +35,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     if(r.geometry?.length)line(r.geometry,'#256342',6,q.mode==='walk');else for(const leg of r.legs||[])line(leg.geometry,leg.mode==='bus'||leg.mode==='rail'?'#4277d5':'#256342',5,leg.mode==='walk');
     if(point)marker(point,point.name);else{marker(q.origin,t('from')+' · '+q.origin.name,'start');marker(q.destination,t('to')+' · '+q.destination.name);}
     for(const l of r.legs||[])for(const [p,name] of [[l.boardPoint,l.board],[l.alightPoint,l.alight]])if(p)marker({lat:p[1],lng:p[0]},name);
-    listen(map,'click',e=>onPick?.({lat:e.coord.lat(),lng:e.coord.lng()}));reset();
+    listen(map,'click',e=>onPick?.({lat:e.coord.lat(),lng:e.coord.lng()}));return new Promise((resolve,reject)=>{let timer;const listener=api.Event.addListener(map,'tilesloaded',()=>{clearTimeout(timer);api.Event.removeListener(listener);activeAuthFailure=null;resolve();});const fail=()=>{clearTimeout(timer);api.Event.removeListener(listener);activeAuthFailure=null;reject(Error('NAVER map unavailable'));};activeAuthFailure=fail;timer=setTimeout(fail,18000);if(authFailed){fail();return;}reset();});
   });
   return {ready,reset,resize(){if(map&&active){map.setSize(new api.Size(host.clientWidth,host.clientHeight));}},center(p,a){if(!map)return;dot?.setMap(null);accuracy?.setMap(null);if(Number.isFinite(a))accuracy=new api.Circle({map,center:ll(p),radius:a,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12});dot=marker(p,'','gps');map.setCenter(ll(p));map.setZoom(16);},
     place(p,drag){if(!map)return;pin?.setMap(null);pin=new api.Marker({map,position:ll(p),draggable:true});listen(pin,'dragend',()=>{const v=pin.getPosition();drag({lat:v.lat(),lng:v.lng()});});},

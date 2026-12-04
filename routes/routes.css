@@ -348,3 +348,21 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-three .journey-mode-tabs button{display:flex;align-items:center;justify-content:center;gap:6px}
 .journey-three .journey-mode-tabs .travel-mode-icon{margin:0}
 @media(max-width:420px){.route-planner .travel-modes .travel-mode-icon,.journey-three .journey-mode-tabs .travel-mode-icon{width:18px;height:18px;flex-basis:18px}}
+
+/* Larger route labels and one compact source disclosure. */
+.route-planner .journey-summary-top{font-size:16px;font-weight:700;line-height:1.4}
+.journey-three .journey-option-heading{font-size:15px;font-weight:700;line-height:1.4}
+.journey-three .journey-detail-pane>.travel-card>strong:first-child{font-size:17px;font-weight:700}
+.travel-inline-credit .journey-source-info,.travel-card .journey-source-info{padding:0!important;margin:5px 0!important;border:0!important;background:transparent!important;border-radius:0!important}
+.travel-inline-credit .journey-source-info>summary,.travel-card .journey-source-info>summary{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;min-height:30px;padding:4px 0;color:#506456;font-size:12px;line-height:1.45;list-style:none;cursor:pointer}
+.journey-source-info>summary::-webkit-details-marker{display:none}
+.journey-source-info>summary>span:first-child{font-weight:650;white-space:nowrap}
+.journey-source-names{font-size:11px;font-weight:400;overflow-wrap:anywhere;color:#526458}
+.journey-source-info>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-left:auto;flex:none}
+.journey-source-info[open]>summary::after{transform:rotate(225deg)}
+.journey-source-body{padding:5px 0 8px;font-size:12px;line-height:1.6;color:#526458;overflow-wrap:anywhere}
+.journey-source-body a{display:inline!important;padding:0!important;margin:0!important;font-size:inherit!important}
+.journey-map-error{height:100%;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;color:#385543;background:#f3f6f3}
+.journey-map-error p{font-size:13px;max-width:340px;margin:0}
+.journey-map-error button{min-width:120px}
+@media(max-width:850px){.route-planner .journey-summary-top{font-size:15px}.journey-three .journey-option-heading{font-size:14px}.journey-three .journey-detail-pane>.travel-card>strong:first-child{font-size:16px}}

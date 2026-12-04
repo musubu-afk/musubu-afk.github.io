@@ -1,9 +1,9 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=20261204-7';
-import {mountPointMap} from './point-map.js?v=20261204-4';
-import {labels} from './labels.js';
+import {openViewer} from './viewer.js?v=20261204-8';
+import {mountPointMap} from './point-map.js?v=20261204-8';
+import {labels} from './labels.js?v=20261204-8';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 
@@ -152,7 +152,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         function selectRoute(n){selected=n;for(const [j,c] of cards.entries())c.setAttribute('aria-pressed',String(j===n));}
         routes.forEach((option,index)=>renderCard({...r,...option},index));
         selectRoute(0);shared.onclick=()=>openers[selected]?.();shared.hidden=true;output.append(shared);
-        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small')||[]){if(!child.textContent.trim())continue;const clone=child.cloneNode(true);const editLink=Array.from(clone.querySelectorAll('a')).find(a=>a.href.includes('fixthemap'));if(editLink){const preceding=editLink.previousSibling;if(preceding?.nodeType===3&&preceding.textContent.trim()==='·')preceding.remove();editLink.remove();const info=node('details',null,'journey-source-info');info.append(node('summary',t('sourceInfo')),editLink);credit.append(clone,info);}else credit.append(clone);}if(credit.childNodes.length)output.append(credit);
+        const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small,:scope > details.journey-source-info')||[]){if(child.textContent.trim())credit.append(child.cloneNode(true));}if(credit.childNodes.length)output.append(credit);
         if(reopen&&openers[0])openers[0]();
         function renderCard(r,index){
         const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
@@ -205,11 +205,17 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
           }else steps.append(item);
         }
         steps.append(node('li',t('arrive')+' · '+end.name,'journey-terminal'));card.append(detail);
-        if(r.provider==='google'){const credit=node('small','Google Maps');credit.append(' · ',link(t('terms'),'https://maps.google.com/help/terms_maps/'),' · ',link(t('privacyLink'),'https://policies.google.com/privacy'));for(const a of new Map(r.legs.flatMap(l=>(l.agencies||[]).map(a=>[a.name,a]))).values()){if(a.name&&/^https?:\/\//.test(a.uri||''))credit.append(' · ',link(a.name,a.uri));}card.append(credit);}
-        if(r.provider==='fossgis'||r.provider==='ors'){
-          const credit=node('small');credit.append(link(r.provider==='fossgis'?'OSRM · FOSSGIS':'openrouteservice · HeiGIT',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/'),
-            document.createTextNode(' · © '),link('OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),' · ',link(t('data'),'https://www.openstreetmap.org/fixthemap'));card.append(credit);
+        const source=node('details',null,'journey-source-info'),sourceHead=node('summary'),sourceLabel=node('span',t('sourceInfo')),sourceNames=node('span',null,'journey-source-names'),sourceBody=node('div',null,'journey-source-body');
+        sourceHead.append(sourceLabel,sourceNames);source.append(sourceHead,sourceBody);
+        if(r.provider==='google'){
+          sourceNames.textContent='Google Maps';sourceBody.append(link(t('terms'),'https://maps.google.com/help/terms_maps/'),' · ',link(t('privacyLink'),'https://policies.google.com/privacy'));
+          for(const a of new Map(r.legs.flatMap(l=>(l.agencies||[]).map(a=>[a.name,a]))).values()){if(a.name&&typeof a.uri==='string'&&(a.uri.startsWith('https://')||a.uri.startsWith('http://'))){sourceNames.append(' · '+a.name);sourceBody.append(' · ',link(a.name,a.uri));}}
+        }else if(r.provider==='fossgis'||r.provider==='ors'){
+          const provider=r.provider==='fossgis'?'OSRM · FOSSGIS':'© openrouteservice · HeiGIT';
+          sourceNames.textContent=provider+' · © OpenStreetMap';
+          sourceBody.append(link(provider,r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/'),' · © ',link('OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),' · ',link(t('data'),'https://www.openstreetmap.org/fixthemap'));
         }
+        if(sourceNames.textContent)card.append(source);
         function expand(){selectRoute(index);const body=node('div',null,'travel-card');for(const child of card.children){if(child!==detail&&child.tagName!=='BUTTON')body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);detail.open=true;
           let next;

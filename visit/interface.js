@@ -1,10 +1,10 @@
 import {visitProfile} from './catalog.js';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
-import {translator} from './labels.js';
+import {translator} from './labels.js?v=20261204-8';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=20261204-7';
-import {openViewer} from '../routes/viewer.js?v=20261204-7';
+import {mountRoutes} from '../routes/interface.js?v=20261204-8';
+import {openViewer} from '../routes/viewer.js?v=20261204-8';
 import {labels as routeLabels} from '../routes/labels.js';
 const cleanupRoutes=new WeakMap();
 

@@ -1,5 +1,5 @@
 import {googleMap} from './google-map.js?v=20261204-4';
-import {naverMap} from './naver-map.js?v=20261204-4';
+import {naverMap} from './naver-map.js?v=20261204-8';
 import {chooseJourneyMap} from './map-provider.js';
 import {makeMap} from './map.js?v=20261204-4';
 export function mountPointMap(canvas,{point,region,lang,t,onPick}){

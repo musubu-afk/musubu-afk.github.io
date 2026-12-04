@@ -1,6 +1,6 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {googleMap} from './google-map.js?v=20261204-4';
-import {naverMap} from './naver-map.js?v=20261204-4';
+import {naverMap} from './naver-map.js?v=20261204-8';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js?v=20261204-4';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -37,9 +37,14 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   let ready;
   if(provider==='leaflet'){initLeaflet();report('leaflet','fallback');ready=Promise.resolve();}
   else{
-    canvas.textContent=t('loadingMap');
-    g=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);
-    ready=g.ready.then(()=>report(provider,'ready')).catch(error=>{if(!dlg.open)return;g?.close();g=null;if(canFallback(routeProvider)){initLeaflet();reset();report('leaflet','fallback',String(error?.message||'map unavailable'));}else{failed=true;canvas.textContent=t('mapLoadFailed');report(provider,'error',String(error?.message||'map unavailable'));}});
+    function connect(){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');
+      const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);g=attempt;
+      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt)report(provider,'ready');}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
+        const msg=el('div');msg.className='journey-map-error';msg.setAttribute('role','status');msg.append(el('strong',(provider==='naver'?'NAVER Maps':'Google Maps')+' · '+t('mapConnectionFailed')),el('p',t('mapRetryNote')));
+        const retry=el('button',t('mapRetry'));retry.type='button';retry.onclick=()=>connect();msg.append(retry);
+        if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();reset();ready=Promise.resolve();report('leaflet','fallback');};msg.append(alternative);}
+        canvas.append(msg);report(provider,'error',String(error?.message||'map unavailable'));
+      });}connect();
   }
   let edit=null,pin=null,selection=0,parkingGroup=null;
   let selectPin,restoreForm,submitted=false;

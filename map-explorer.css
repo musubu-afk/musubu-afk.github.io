@@ -66,3 +66,16 @@ body>#discoveryMapPane.m4-fullscreen{display:block;position:fixed;inset:0;width:
 
 .m4-register-short{display:none}
 @media(max-width:600px){.m4-register-long{display:none}.m4-register-short{display:inline}.m4-heading button{white-space:nowrap}.m4-fullscreen #mapBrowseBack{padding:6px 8px}}
+
+/* Native map canvas stays behind MUSUBU's own Leaflet markers and controls. */
+#storyMap>.musubu-native-basemap{position:absolute;inset:0;width:100%;height:100%;z-index:100;pointer-events:none;overflow:hidden}
+#storyMap>.musubu-native-basemap[hidden]{display:none!important}
+#storyMap>.musubu-native-basemap a,#storyMap>.musubu-native-basemap button,#storyMap>.musubu-native-basemap [role="button"]{pointer-events:auto}
+#storyMap.native-map-active{background:#e7eee9}
+#storyMap.native-map-active~.m4-card,.map-wrap:has(#storyMap.native-map-active)>.m4-card{bottom:38px}
+.r42-map:has(#storyMap.native-map-active) .r42-selection{bottom:45px}
+#storyMap .main-map-credits{font-size:10px;line-height:1.35;padding:2px 5px;gap:4px;max-width:calc(100% - 8px);margin:0 4px 3px!important;background:rgba(255,255,255,.94)}
+#storyMap .journey-map-credit-toggle{width:23px;height:23px;min-height:0;font-size:15px}
+#storyMap .journey-map-credit-detail{max-width:min(310px,calc(100vw - 34px));text-align:left}
+.regional-map-note[hidden]{display:none!important}
+@media(max-width:600px){#storyMap .journey-map-credit-toggle{width:28px;height:28px}}

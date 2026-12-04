@@ -1,15 +1,15 @@
 let loader,authFailed=false,activeAuthFailure=null;
 const cache=new Map();
 const previousAuth=window.gm_authFailure;
-window.gm_authFailure=()=>{authFailed=true;activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
-function library(){
+window.gm_authFailure=()=>{authFailed=true;window.dispatchEvent(new CustomEvent('musubu:map-auth-error',{detail:{provider:'google'}}));activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
+export function loadGoogleMaps(){
   if(authFailed)return Promise.reject(Error('Google Maps authorization failed'));
   if(window.google?.maps?.Map)return Promise.resolve(window.google.maps);
   if(loader)return loader;
   loader=(async()=>{
     const account=window.MUSUBU_ACCOUNT;await account.ensure();
     const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'map-config'}});
-    if(!data?.browserKey)throw Error('map unavailable');
+    if(!data?.browserKey)throw Error('Google Maps browser key unavailable');
     await new Promise((resolve,reject)=>{
       const script=document.createElement('script'),url=new URL('https://maps.googleapis.com/maps/api/js');
       url.search=new URLSearchParams({key:data.browserKey,callback:'musubuRouteMapReady',loading:'async',v:'quarterly'});
@@ -39,7 +39,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
   function marker(point,label,color){
     const m=new gm.Marker({map,position:point,title:label,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:color,fillOpacity:1,strokeColor:'white',strokeWeight:2}});overlays.push(m);
   }
-  const ready=library().then(api=>{
+  const ready=loadGoogleMaps().then(api=>{
     if(!active)throw Error('closed');gm=api;
     const saved=cache.get(slot);if(saved){({host,map}=saved);}else{host=document.createElement('div');host.style.cssText='width:100%;height:100%';}
     canvas.replaceChildren(host);

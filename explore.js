@@ -208,7 +208,8 @@ function resetRegion(){
 $('refreshPlaces').onclick=load;
 $('mapHome').onclick=()=>{if(map){const r=currentRegion();map.setView([r.latitude,r.longitude],r.zoom);}};
 if(window.L){
- const r=currentRegion();map=L.map('storyMap',{scrollWheelZoom:false,zoomControl:true}).setView([r.latitude,r.longitude],r.zoom);
+ const r=currentRegion();map=L.map('storyMap',{scrollWheelZoom:false,zoomControl:true,zoomAnimation:false,fadeAnimation:false,attributionControl:!window.MUSUBU_MAP_CREDITS}).setView([r.latitude,r.longitude],r.zoom);
+ window.MUSUBU_MAP_CREDITS?.mount(map,()=>I.lang);
  markers=L.layerGroup().addTo(map);let failed=0;
  const baseTiles=L.tileLayer(C.tileUrl,{maxZoom:C.maxZoom,attribution:C.attribution}).on('tileerror',()=>{if(++failed>=2)text('mapTileStatus','mapTileError');}).on('tileload',()=>{failed=0;I.clear($('mapTileStatus'));}).addTo(map);
  window.MUSUBU_LOCALIZE_MAP?.(map,baseTiles);

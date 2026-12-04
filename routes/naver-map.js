@@ -1,7 +1,7 @@
 let loader,authFailed=false,activeAuthFailure=null;
 const previousAuth=window.navermap_authFailure;
-window.navermap_authFailure=()=>{authFailed=true;activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
-function library(key){
+window.navermap_authFailure=()=>{authFailed=true;window.dispatchEvent(new CustomEvent('musubu:map-auth-error',{detail:{provider:'naver'}}));activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
+export function loadNaverMaps(key){
   if(authFailed)return Promise.reject(Error('NAVER map authorization failed'));
   if(window.naver?.maps?.Map)return Promise.resolve(window.naver.maps);
   if(loader)return loader;
@@ -28,7 +28,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   function marker(p,label,kind='end',list=overlays){if(!valid(p))return;const html=document.createElement('span');html.className='journey-native-marker '+kind;html.textContent=kind==='parking'?'P':kind==='gps'?'':kind==='start'?'●':'●';const m=new api.Marker({map,position:ll(p),title:label,icon:{content:html.outerHTML,anchor:new api.Point(12,12)}});list.push(m);return m;}
   function line(raw,color,weight=5,walk=false){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:weight,strokeOpacity:.95,strokeStyle:walk?'shortdash':'solid',clickable:true});overlays.push(l);return l;}
   const reset=()=>point?fit([point]):fit([q.origin,q.destination,...coords(r.geometry),...(r.legs||[]).flatMap(l=>coords(l.geometry))]);
-  const ready=library(key).then(maps=>{
+  const ready=loadNaverMaps(key).then(maps=>{
     if(!active)throw Error('closed');api=maps;canvas.replaceChildren(host,controls,fitWrap);
     map=new api.Map(host,{center:ll(point||q.destination),zoom:14,zoomControl:true,zoomControlOptions:{position:api.Position.TOP_RIGHT},mapTypeControl:false,scaleControl:true,mapDataControl:true,logoControl:true});
     options.forEach((o,i)=>{if(i!==index){const l=line(o.geometry,'#89958f',4);if(l)listen(l,'click',()=>onOption?.(i));}});

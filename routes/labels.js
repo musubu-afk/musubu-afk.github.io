@@ -1,4 +1,5 @@
 const copy={
+ editSearch:['수정','変更','Edit'],collapseSearch:['접기','閉じる','Close'],searchEdited:['검색 조건이 변경되었습니다. 경로 찾기를 누르면 새 경로가 표시됩니다.','検索条件が変更されました。検索すると新しいルートが表示されます。','Search conditions changed. Search to display a new route.'],searchEditedShort:['수정 중','編集中','Editing'],
  zoomIn:['확대','拡大','Zoom in'],zoomOut:['축소','縮小','Zoom out'],
  mapConnectionFailed:['지도 연결 실패','地図接続失敗','Map connection failed'],mapRetryNote:['경로 정보는 유지됩니다. 지도를 다시 연결하거나 외부 길찾기를 이용하세요.','経路情報は保持されます。地図の再接続または外部サービスをご利用ください。','Route information remains available. Retry the map or use external directions.'],mapRetry:['다시 연결','再接続','Retry'],mapAlternative:['기존 지도 보기','標準地図を表示','Use fallback map'],
  loadingMap:['지도 불러오는 중…','地図を読み込み中…','Loading map…'],mapLoadFailed:['구글 지도 연결을 확인해 주세요. 경로 정보와 외부 길찾기는 이용할 수 있습니다.','Google マップの接続をご確認ください。経路情報と外部サービスは利用できます。','Google Maps could not load. Route information and external directions remain available.'],

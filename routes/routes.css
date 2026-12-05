@@ -378,3 +378,75 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-native-controls .journey-locate{border:1px solid #cbdace;border-radius:8px;box-shadow:0 1px 5px #173b411a}
 .journey-native-controls button:hover{background:#f1f6f2}
 .journey-native-controls button:focus-visible{outline:2px solid #214d31;outline-offset:-3px}
+
+/* Map-first mobile results. Desktop keeps its three-column layout. */
+.journey-mobile-search-toggle,.journey-mobile-sheet,.journey-mobile-stale{display:none!important}
+@media(max-width:850px){
+ dialog.travel-viewer.journey-three[open]{height:100dvh;max-height:100dvh;overflow:hidden;grid-template-columns:minmax(0,1fr);grid-template-rows:44px auto minmax(0,1fr) var(--mobile-sheet-size);--mobile-sheet-size:clamp(178px,37dvh,360px);font-size:14px}
+ dialog.travel-viewer.journey-three[data-mobile-sheet=peek][open]{--mobile-sheet-size:calc(68px + env(safe-area-inset-bottom,0px))}
+ dialog.travel-viewer.journey-three[data-mobile-sheet=full][open]{--mobile-sheet-size:min(70dvh,calc(100dvh - 174px))}
+ .journey-three>header{grid-row:1;grid-column:1;flex-wrap:nowrap;min-height:0;gap:7px;padding:3px 12px;box-sizing:border-box}
+ .journey-three>header .journey-home{font-size:17px;padding:0;line-height:1.2}
+ .journey-three>header>strong{font-size:13px}
+ .journey-three>header .p2-viewer-close{height:36px;width:36px;min-height:36px;min-width:36px;padding:8px;border:0;background:transparent}
+ .journey-three>header .p2-viewer-close svg{width:18px;height:18px}
+ .journey-three>.journey-mobile-search-toggle{display:flex!important;grid-row:2;grid-column:1;align-items:center;gap:7px;min-width:0;min-height:46px;padding:5px 11px;border:0;border-bottom:1px solid #e5ebe7;border-radius:0;background:#fff;color:#385543;text-align:start}
+ .journey-mobile-mode{font-size:11px;font-weight:650;flex:none;color:#526458}
+ .journey-mobile-endpoints{display:flex;min-width:0;align-items:center;gap:5px;flex:1;font-size:13px;font-weight:650;color:#243a2c}
+ .journey-mobile-origin,.journey-mobile-destination{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+ .journey-mobile-arrow{flex:none;color:#7a8e80;font-size:13px}
+ .journey-mobile-edit-label{font-size:12px;flex:none;padding:6px 2px;font-weight:650;color:#315843}
+ .journey-three>.journey-search{display:none;grid-row:3;grid-column:1;max-height:none;min-height:0;overflow:auto;border:0;padding:8px 12px;background:white;overscroll-behavior:contain}
+ .journey-three.journey-mobile-edit[open]{grid-template-rows:44px auto minmax(0,1fr) minmax(100px,30dvh);--mobile-sheet-size:0px}
+ .journey-three.journey-mobile-edit>.journey-search{display:block}
+ .journey-three.journey-mobile-edit>.travel-canvas{grid-row:4}
+ .journey-three.journey-mobile-edit>aside{display:none!important}
+ .journey-three.journey-editing.journey-mobile-edit .journey-mobile-stale{display:grid!important;grid-row:4;grid-column:1;place-items:center;text-align:center;padding:18px;color:#627369;font-size:13px;background:#f1f5f2;z-index:1}
+ .journey-three.journey-mobile-edit .route-viewer-form{gap:6px}
+ .journey-three.journey-mobile-edit .route-viewer-form .travel-modes{gap:5px}
+ .journey-three.journey-mobile-edit .route-viewer-form .travel-modes button{min-height:38px;padding:5px 3px;font-size:13px}
+ .journey-three.journey-mobile-edit .route-viewer-form .travel-endpoints{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .journey-three.journey-mobile-edit .route-viewer-form .travel-endpoints>label{padding:5px 6px;grid-template-columns:14px minmax(0,1fr) 30px;gap:1px 4px}
+ .journey-three.journey-mobile-edit .route-viewer-form .travel-endpoints input{font-size:16px;min-height:24px}
+ .journey-three.journey-mobile-edit .route-viewer-form .route-search{min-height:40px;padding:7px}
+ .journey-three.journey-mobile-edit .travel-search-panel .travel-matches{max-height:unset}
+ .journey-three>.travel-canvas{grid-row:3;grid-column:1;min-height:0;width:100%;overflow:hidden}
+ .journey-three>aside{grid-row:4;grid-column:1;min-height:0;max-height:none;padding:0 12px max(12px,env(safe-area-inset-bottom,0px));overflow:auto;border:0;border-top:1px solid #dce5df;box-sizing:border-box;overscroll-behavior:contain;background:white;scrollbar-width:thin}
+ .journey-three .journey-mobile-sheet{display:flex!important;position:sticky;top:0;z-index:6;flex-direction:column;align-items:stretch;gap:5px;width:100%;min-height:58px;margin:0;padding:7px 0 6px;border:0;border-bottom:1px solid #edf0ed;border-radius:0;background:white;color:#385543;text-align:left;touch-action:none}
+ .journey-mobile-grip{height:4px;width:34px;border-radius:3px;background:#c5d0c8;align-self:center;flex:none}
+ .journey-mobile-sheet-row{display:flex;align-items:center;gap:8px;min-height:32px}
+ .journey-mobile-sheet-summary{font-size:15px;font-weight:700;color:#263e2e;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .journey-mobile-sheet-action{font-size:12px;color:#526458;flex:none}
+ .journey-mobile-chevron{width:8px;height:8px;border-top:1.7px solid currentColor;border-left:1.7px solid currentColor;transform:rotate(45deg);margin:4px 4px 0 2px;flex:none}
+ .journey-three[data-mobile-sheet=full] .journey-mobile-chevron{transform:rotate(225deg);margin:-4px 4px 0 2px}
+ .journey-three[data-mobile-sheet=peek]>aside{overflow:hidden}
+ .journey-three[data-mobile-sheet=peek]>aside>:not(.journey-mobile-sheet){display:none!important}
+ .journey-three .journey-route-list{margin:0 0 9px;display:block}
+ .journey-three .journey-sort-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:0;margin:0 0 6px;scrollbar-width:none}
+ .journey-three .journey-sort-tabs button{min-width:max-content;flex:1;padding:9px 5px;font-size:12px;min-height:36px;white-space:nowrap}
+ .journey-three .journey-view-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .journey-three .journey-route-option{min-width:0;padding:8px;gap:3px;grid-template-columns:minmax(0,1fr) 12px;border-radius:8px}
+ .journey-three .journey-option-heading{font-size:13px;line-height:1.3}
+ .journey-three .journey-option-metrics{gap:3px 6px;flex-wrap:wrap}
+ .journey-three .journey-option-metrics>strong{font-size:17px;line-height:1.2;white-space:normal}
+ .journey-three .journey-option-metrics>span{font-size:12px;white-space:nowrap}
+ .journey-three .journey-route-option>.journey-option-chevron{font-size:18px}
+ .journey-three .journey-route-option .journey-option-extra{display:block;font-size:11px;line-height:1.35;white-space:normal}
+ .journey-three>aside>.journey-detail-tabs{margin:4px 0 10px;position:static}
+ .journey-three .journey-detail-tabs h3{font-size:15px;padding:7px 0}
+ .journey-three .journey-detail-tabs button{min-height:38px;font-size:13px}
+ .journey-three .journey-detail-pane>.travel-card>strong:first-child{font-size:15px}
+ .journey-three .journey-metric-time{font-size:24px}
+ .journey-three .travel-card li,.journey-three .travel-card li>.travel-step-control{font-size:13px}
+ .journey-three .journey-native-controls{right:8px;top:8px;gap:6px;width:38px}
+ .journey-three .journey-native-controls .journey-zoom>button,.journey-three .journey-native-controls .journey-locate{width:38px;height:38px;min-height:38px;font-size:21px}
+ .journey-three .journey-native-controls .journey-locate svg{width:20px;height:20px}
+ .journey-three .journey-native-fit{right:8px;bottom:30px}
+ .journey-three .travel-canvas .travel-fit{font-size:11px;padding:6px 8px;margin:3px;min-height:32px}
+ .journey-three>.travel-fit{align-self:end;grid-row:3;bottom:auto;top:auto;margin-bottom:30px}
+ .journey-three.journey-mobile-edit>.travel-fit{grid-row:4}
+ .journey-three .journey-map-credits{font-size:9px;line-height:1.25}
+ .journey-three .journey-map-error{min-height:0;padding:8px;gap:5px;overflow:auto}
+}
+@media(max-width:360px){.journey-three .journey-view-options{grid-template-columns:1fr}.journey-three .journey-mobile-endpoints{font-size:12px}.journey-three .journey-mobile-mode{font-size:10px}}
+@media(max-width:850px) and (max-height:540px){dialog.travel-viewer.journey-three[open]{--mobile-sheet-size:clamp(130px,35dvh,200px)}dialog.travel-viewer.journey-three[data-mobile-sheet=full][open]{--mobile-sheet-size:calc(100dvh - 150px)}.journey-three.journey-mobile-edit[open]{grid-template-rows:44px auto minmax(0,1fr) minmax(65px,22dvh)}}

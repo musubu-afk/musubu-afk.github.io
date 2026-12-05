@@ -4,8 +4,8 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js?v=journey-final1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=transit-time1';
-import {openViewer} from '../routes/viewer.js?v=transit-time1';
+import {mountRoutes} from '../routes/interface.js?v=journey-ui1';
+import {openViewer} from '../routes/viewer.js?v=journey-ui1';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();
 

@@ -1,0 +1,49 @@
+export function busQuery(leg){
+  return {line:leg.label?.split(/[（(]/)[0].trim(),board:leg.boardPoint,alight:leg.alightPoint};
+}
+
+export function stopDisclosure({leg,lookup,lang,t,onFocus}){
+  const el=(tag,text)=>{const element=document.createElement(tag);if(text)element.textContent=text;return element;};
+  const names=Array.isArray(leg.stopNames)?leg.stopNames.filter(name=>typeof name==='string'&&name.trim()):[];
+  const count=Number.isFinite(leg.stops)?leg.stops:null;
+  if(count===null&&!names.length&&!lookup)return null;
+  const row=el('li');row.className='journey-stop-disclosure';
+  const panel=el('details'),summary=el('summary',count===null?t('routeStops'):lang==='ko'?count+t('stopMove'):t('stopCount')+' '+count);
+  const status=el('small');status.setAttribute('role','status');
+  const list=el('ol');list.className='journey-stop-list';panel.append(summary,status,list);row.append(panel);
+  const knownStops=[leg.board,...names,leg.alight].filter(Boolean).map((name,order)=>({name,order}));
+  let pending=false,loaded=false;
+  function show(stops){
+    list.replaceChildren();
+    for(const [i,stop] of stops.entries()){
+      const role=i===0?t('board'):i===stops.length-1?t('alight'):'';
+      const text=[i?i+'.':null,stop.name,role].filter(Boolean).join(' · ');
+      const item=el('li');
+      if(Number.isFinite(stop.lat)&&Number.isFinite(stop.lng)){
+        const button=el('button',text);button.type='button';
+        button.onclick=()=>onFocus({point:{lat:stop.lat,lng:stop.lng},name:stop.name,role:role||t('routeStops'),kind:'stop',lines:[text]});
+        item.append(button);
+      }else item.textContent=text;
+      list.append(item);
+    }
+  }
+  panel.ontoggle=async()=>{
+    if(!panel.open||pending||loaded)return;
+    if(names.length){show(knownStops);loaded=true;return;}
+    if(!lookup){status.textContent=t('stopUnknown');return;}
+    pending=true;status.textContent=t('loading');
+    try{
+      const result=await lookup();
+      if(!result?.ok||!result.stops?.length){status.textContent=t('stopUnknown');return;}
+      show(result.stops);loaded=true;
+      const tagoCount=result.stops.length-1;
+      status.textContent=count!==null&&count!==tagoCount?t('tagoStopCount')+' '+tagoCount+' · Google '+count:'';
+      const source=row.closest('.travel-card')?.querySelector('.journey-source-body');
+      if(source&&!source.querySelector('[data-tago]')){
+        const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(' · ',link);
+      }
+    }catch{status.textContent=t('stopUnknown');}
+    finally{pending=false;}
+  };
+  return row;
+}

@@ -15,7 +15,7 @@ export function routeInfo(r,q,t){
   const currency=r.currency||(q.country==='JP'?'JPY':'KRW');
   if(q.mode==='car'){money('taxiEstimate',r.taxiFare,currency);money('toll',r.tollFare,currency);money('fuelEstimate',r.fuelCost,currency);}
   if(q.mode==='transit'){money('fare',r.fare,currency);if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
-  if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
+  if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
   const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;

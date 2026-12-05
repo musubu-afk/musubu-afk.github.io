@@ -36,7 +36,7 @@ Deno.serve(async req=>{
     try{q=await body(req);}catch{return respond({ok:false,reason:'invalid'},400);}
     // The existing origin-restricted address-search client sends the text directly to Geoapify.
     // This service reserves its call without receiving the user's search text.
-    if(q?.operation==='bus-arrivals'||q?.operation==='bus-coverage'){
+    if(q?.operation==='bus-stops'||q?.operation==='bus-arrivals'||q?.operation==='bus-coverage'){
       const {data:{user}}=await db.auth.getUser(token);
       if(!user)return respond({ok:false,reason:'auth'},401);
       const key=Deno.env.get('TAGO_API_KEY');
@@ -44,8 +44,8 @@ Deno.serve(async req=>{
       const reserve=async()=>{const slot=await db.rpc('reserve_travel_route',{p_provider:'tago',p_actor:user.id});return slot.data===true;};
       if(q.operation==='bus-coverage')return respond(await coverage(key,reserve));
       const bus=(q as any).bus;
-      if(q.region!=='nonsan'||!bus||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
-      try{return respond(await localBus(bus,key,reserve));}catch(e){return unavailable(e instanceof Error?e.message:'upstream','tago');}
+      if(q.region!=='nonsan'||!bus||typeof bus.line!=='string'||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
+      try{return respond(await localBus(bus,key,reserve,q.operation==='bus-stops'));}catch(e){return unavailable(e instanceof Error?e.message:'upstream','tago');}
     }
     if(q?.operation==='map-config'){
       const {data:{user}}=await db.auth.getUser(token);

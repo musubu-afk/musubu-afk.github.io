@@ -1,5 +1,10 @@
 const copy={
  excludesWait:['대기시간 제외','待ち時間を除く','Excludes waiting'],
+ travelTimeNote:['표시된 이동시간에는 대기시간이 포함되지 않습니다.','表示の移動時間には待ち時間が含まれません。','Travel time excludes waiting.'],
+ routeStops:['경유 정류장','経由停留所','Stops along the route'],
+ tagoStopCount:['TAGO 정차 횟수','TAGO 停車回数','TAGO stop count'],
+ tagoSource:['국토교통부 TAGO','韓国国土交通部 TAGO','Korea MOLIT TAGO'],
+ serviceDetails:['운행 상세','運行詳細','Service details'],
  waitTransit:['승차 대기','乗車待ち','Wait to board'],
  editSearch:['수정','変更','Edit'],collapseSearch:['접기','閉じる','Close'],searchEdited:['검색 조건이 변경되었습니다. 경로 찾기를 누르면 새 경로가 표시됩니다.','検索条件が変更されました。検索すると新しいルートが表示されます。','Search conditions changed. Search to display a new route.'],searchEditedShort:['수정 중','編集中','Editing'],
  zoomIn:['확대','拡大','Zoom in'],zoomOut:['축소','縮小','Zoom out'],

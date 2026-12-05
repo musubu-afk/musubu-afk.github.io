@@ -11,6 +11,9 @@ export function modeIcon(mode){
  }else if(mode==='walk'){
   path.setAttribute('d','M13.2 1.7a2.15 2.15 0 1 0 0 4.3 2.15 2.15 0 0 0 0-4.3zM9.9 6.7l-3.7 2.1-2.1 4.6 1.8.8 1.8-3.7 2.3-1.1-1.5 6.3-3.6 5.6 1.9 1.2 4.1-5.7.8-2.6 2.2 3.1.7 5.1 2.2-.3-.8-6.1-2.8-4.1.7-2.9 2 2.3 3.7 1.2.6-1.9-3-1.1-2.8-3.4c-1-1.2-2.3-1.2-3.4-.6z');
   path.setAttribute('fill','currentColor');path.setAttribute('stroke','none');
+ }else if(mode==='rail'){
+  path.setAttribute('d','M5 15V6q0-3 7-3t7 3v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zm0-5h14M8 17l-2 4m10-4 2 4M8 14h1m6 0h1');
+  path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linecap','round');
  }else{
   path.setAttribute('d','M4 16V5q0-2 8-2t8 2v11H4zm0-6h16M7 17v3m10-3v3M7 13h1m8 0h1');
   path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.8');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');

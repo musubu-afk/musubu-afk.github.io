@@ -261,7 +261,16 @@ class Detail {
  showMap(){const p=this.p;this.dialog.close();window.MUSUBU_DISCOVERY.selectSource(this.shop?'shops':'places');window.MUSUBU_SCREENS.go('story');document.querySelector('#discovery .text-button').click();if(this.shop){X.map?.panTo([p.latitude,p.longitude]);X.map?.eachLayer(layer=>{const ll=layer.getLatLng?.();if(ll&&Math.abs(ll.lat-p.latitude)<1e-7&&Math.abs(ll.lng-p.longitude)<1e-7)layer.openPopup?.();});}else X.choose(p,true);const back=$('mapBrowseBack'),original=back.onclick;back.textContent='‹ '+t('p2BackDetail');back.onclick=()=>{back.onclick=original;this.shop?A.openShop(p):X.openDetail();};}
  sharePlace(){
   const url=new URL(location.origin+location.pathname);url.searchParams.set('region',this.p.region);url.searchParams.set('lang',I.lang);url.searchParams.set(this.shop?'shop':'place',this.shop?this.p.shop_id:this.p.id);url.hash='story';
-  window.MUSUBU_SHARE.open({name:this.name,region:this.p.region,lang:I.lang,url:url.href,shop:this.shop,trigger:this.share});
+  const heroSrc=this.hero.hidden?'':this.hero.getAttribute('src')||'';
+  // Existing public detail photo can be previewed locally. External messaging uses only the licensed, size-checked catalog.
+  const approved=new Set(["assets/donam-seowon.jpg","assets/fukuoka-photos/ohl-09.webp","assets/fukuoka-photos/ohl-11.webp","assets/fukuoka-photos/ohlk-11.webp","assets/fukuoka-photos/ohlk-14.webp","assets/fukuoka-photos/ohp-19.webp","assets/fukuoka-photos/yk-06.webp","assets/fukuoka-photos/yt-02.webp","assets/fukuoka-photos/yt-09.webp","assets/nonsan-photos/final-donam-226595.jpg","assets/nonsan-photos/final-donam-226596.jpg","assets/nonsan-photos/final-gaetaesa-402a7e34.jpg","assets/nonsan-photos/final-gaetaesa-f0630c16.jpg","assets/nonsan-photos/final-gwanchoksa-10001555.jpg","assets/nonsan-photos/final-gwanchoksa-10001564.jpg","assets/nonsan-photos/final-gyeonhwon-82680345.jpg","assets/nonsan-photos/final-ssanggyesa-c4a8dac5.jpg","assets/nonsan-photos/final-sunshine-235071.jpg","assets/nonsan-photos/final-sunshine-235073.jpg","assets/nonsan-photos/final-sunshine-235074.jpg","assets/nonsan-photos/gaetaesa-1.jpg","assets/nonsan-photos/gwanchoksa-1.jpg","assets/nonsan-photos/gwanchoksa-2.jpg","assets/nonsan-photos/gwanchoksa-3.jpg","assets/nonsan-photos/gyeonhwon-tomb-1.jpg","assets/nonsan-photos/onbit-forest-1.jpg","assets/nonsan-photos/onbit-forest-2.jpg","assets/nonsan-photos/onbit-forest-3.jpg","assets/nonsan-photos/ssanggyesa-1.jpg","assets/nonsan-photos/ssanggyesa-2.jpg","assets/nonsan-photos/ssanggyesa-3.jpg","assets/nonsan-photos/sunshine-land-1.jpg","assets/nonsan-photos/sunshine-land-2.jpg","assets/nonsan-photos/sunshine-land-3.jpg","assets/tapjeongho.jpg"]);
+  const candidates=[heroSrc,...photos(this.p)].filter(Boolean);
+  const shareSrc=candidates.find(src=>approved.has(src)&&licensedPhotoCredits[src]?.author&&licensedPhotoCredits[src]?.license);
+  const credit=shareSrc?licensedPhotoCredits[shareSrc]:null;
+  const photo=credit?{url:new URL(shareSrc,location.href).href,author:credit.author,license:credit.license,source:credit.source,reference:!!credit.reference_label_ko}:null;
+  let preview='';
+  if(heroSrc){try{const u=new URL(heroSrc,location.href);if(u.protocol==='https:'&&!/\.svg$/i.test(u.pathname))preview=u.href;}catch{}}
+  window.MUSUBU_SHARE.open({name:this.name,region:this.p.region,lang:I.lang,url:url.href,shop:this.shop,trigger:this.share,preview,photo});
  }
 }
 const place=new Detail(false),shop=new Detail(true);

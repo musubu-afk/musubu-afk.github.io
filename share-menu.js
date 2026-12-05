@@ -47,7 +47,34 @@ const diagnostics={
 };
 function errorCode(e,stage){if(e?.shareStage&&/^SDK_(LOAD|TIMEOUT|API|INIT)$/.test(e.shareStage))return e.shareStage;const c=e?.code??e?.errorCode;return c!=null&&/^-?\d{1,6}$/.test(String(c))?String(c):stage;}
 function subtitle(p,l){return 'MUSUBU · '+(l[p.region]||p.region)+' '+l[p.shop?'shop':'place'];}
-function payload(p,l){const link={mobileWebUrl:p.url,webUrl:p.url};return {objectType:'text',text:(p.name+'\n'+subtitle(p,l)).slice(0,200),link,buttonTitle:l.visit};}
+function photoCredit(p){const ph=p.photo;if(!ph)return '';const l=p.lang;return (ph.reference?(l==='ja'?'参考写真 · ':l==='en'?'Reference photo · ':'참고 사진 · '):'')+ph.author+' · '+ph.license;}
+function payload(p,l){
+ const link={mobileWebUrl:p.url,webUrl:p.url};
+ if(p.photo?.url&&p.photo.width>=200&&p.photo.height>=200){
+  return {objectType:'feed',content:{title:p.name.slice(0,80),description:subtitle(p,l)+'\n'+photoCredit(p),imageUrl:p.photo.url,imageWidth:p.photo.width,imageHeight:p.photo.height,link},buttonTitle:l.visit};
+ }
+ return {objectType:'text',text:(p.name+'\n'+subtitle(p,l)).slice(0,200),link,buttonTitle:l.visit};
+}
+// Prepare before the click so the SDK retains the user's direct activation.
+function preparePhoto(p){
+ if(!p.photo?.url)return Promise.resolve();
+ return new Promise(resolve=>{
+  const img=new Image();let done=false;
+  const finish=ok=>{if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;if(ok&&img.naturalWidth>=200&&img.naturalHeight>=200){p.photo.width=img.naturalWidth;p.photo.height=img.naturalHeight;}resolve();};
+  const timer=setTimeout(()=>finish(false),3500);
+  img.onload=()=>finish(true);img.onerror=()=>finish(false);img.src=p.photo.url;
+  if(img.complete&&img.naturalWidth)finish(true);
+ });
+}
+function preview(p){
+ const wrap=el('span','musubu-share-thumb'),pin=glyph('pin');wrap.append(pin);
+ const src=p.preview||p.photo?.url;if(!src)return wrap;
+ const img=el('img','musubu-share-thumb-img');img.alt='';img.decoding='async';img.hidden=true;
+ img.onload=()=>{if(img.naturalWidth>0){img.hidden=false;pin.hidden=true;}};
+ img.onerror=()=>{img.hidden=true;pin.hidden=false;};wrap.append(img);img.src=src;
+ if(img.complete&&img.naturalWidth){img.hidden=false;pin.hidden=true;}
+ return wrap;
+}
 function lineUrl(p){return 'https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(p.url)+'&text='+encodeURIComponent(p.name+' · MUSUBU');}
 const shapes={kakao:'<path d="M16 4C8.4 4 2 8.5 2 14.1c0 3.6 2.5 6.8 6.3 8.6L7 28l6.3-4.2c.9.1 1.8.2 2.7.2 7.6 0 14-4.5 14-10S23.6 4 16 4Z" fill="#332019"/><text x="16" y="17" text-anchor="middle" font-size="7.8" font-weight="bold" fill="#FEE500">TALK</text>',line:'<path d="M16 4C8.4 4 3 8.6 3 14.4c0 5.4 4.7 9.6 11.1 10.5l.8 3.6c.2 1 1 .8 1.7.3C25 23 29 19.4 29 14.4 29 8.6 23.6 4 16 4Z" fill="white"/><text x="16" y="18" text-anchor="middle" font-size="8" font-weight="bold" fill="#06C755">LINE</text>',copy:'<path d="M13 20l-2 2a5 5 0 0 1-7-7l5-5a5 5 0 0 1 7 0M19 12l2-2a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7 0M12 20l8-8" transform="translate(0 -1)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',pin:'<path d="M26 13c0 7-10 15-10 15S6 20 6 13a10 10 0 1 1 20 0Z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'};
 function glyph(kind){const b=el('span','musubu-share-icon '+kind);b.setAttribute('aria-hidden','true');b.innerHTML='<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">'+shapes[kind]+'</svg>';return b;}
@@ -59,16 +86,16 @@ function open(p){
  if(dialog?.open)dialog.close();
  const l=copy[p.lang]||copy.ko,d=el('dialog','musubu-share-dialog');dialog=d;d.setAttribute('aria-label',l.title);
  const head=el('header','musubu-share-head'),close=el('button','musubu-share-close','×');close.type='button';close.setAttribute('aria-label',l.close);close.onclick=()=>d.close();head.append(el('h2','',l.title),close);
- const info=el('div','musubu-share-info'),infoText=el('div');infoText.append(el('strong','',p.name),el('small','',subtitle(p,l)));info.append(glyph('pin'),infoText);
+ const info=el('div','musubu-share-info'),infoText=el('div');infoText.append(el('strong','',p.name),el('small','',subtitle(p,l)));info.append(preview(p),infoText);
  const actions=el('div','musubu-share-actions'),status=el('p','musubu-share-status');status.setAttribute('role','status');
  const manual=el('input','musubu-share-manual');manual.value=p.url;manual.readOnly=true;manual.hidden=true;manual.setAttribute('aria-label',l.copy);manual.onclick=()=>manual.select();
  const k=el('button','musubu-share-option'),line=el('a','musubu-share-option'),c=el('button','musubu-share-option');k.type=c.type='button';
  k.append(glyph('kakao'),el('span','',l.kakao));line.append(glyph('line'),el('span','',l.line));c.append(glyph('copy'),el('span','',l.copy));line.href=lineUrl(p);line.target='_blank';line.rel='noopener noreferrer';
- let ready=false,busy=false;const diag=diagnostics[p.lang]||diagnostics.ko;
+ let ready=false,busy=false;const diag=diagnostics[p.lang]||diagnostics.ko;const photoReady=preparePhoto(p);
  const fallback=el('button','musubu-share-option',diag.SYSTEM);fallback.type='button';fallback.style.cssText='display:none;min-height:36px;width:100%;font-size:12px;text-decoration:underline';
  fallback.onclick=()=>{if(navigator.share){try{navigator.share({title:p.name,text:p.name,url:p.url}).catch(e=>{if(e.name!=='AbortError')status.textContent=l.error;});}catch{status.textContent=l.error;}}};
  function showError(e,stage){if(!d.open)return;const code=errorCode(e,stage);status.textContent=(diag[code]||diag[stage]||l.error)+' ('+code+')';fallback.style.display=typeof navigator.share==='function'?'flex':'none';console.warn('[MUSUBU Kakao]',code);}
- function prepare(){if(busy)return;busy=true;k.disabled=true;fallback.style.display='none';status.textContent=l.loading;sdk().then(()=>{ready=true;if(d.open)status.textContent='';}).catch(e=>{ready=false;showError(e,'SDK_LOAD');}).finally(()=>{busy=false;if(d.open)k.disabled=false;});}
+ function prepare(){if(busy)return;busy=true;k.disabled=true;fallback.style.display='none';status.textContent=l.loading;Promise.all([sdk(),photoReady]).then(()=>{ready=true;if(d.open)status.textContent='';}).catch(e=>{ready=false;showError(e,'SDK_LOAD');}).finally(()=>{busy=false;if(d.open)k.disabled=false;});}
  k.onclick=()=>{if(!ready){prepare();return;}try{status.textContent='';fallback.style.display='none';const result=initialize().Share.sendDefault(payload(p,l));result?.catch?.(e=>showError(e,'SHARE'));}catch(e){showError(e,'SHARE');}};
  c.onclick=async()=>{const ok=await copyLink(p.url,d);if(!d.open)return;status.textContent=ok?l.copied:l.manual;fallback.style.display='none';manual.hidden=ok;if(!ok){manual.focus();manual.select();}};
  if(p.region==='fukuoka')actions.append(line,k,c);else actions.append(k,line,c);

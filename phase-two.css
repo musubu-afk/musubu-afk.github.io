@@ -24,9 +24,9 @@
 
 /* Photo viewer and attribution controls only; preserve the existing image sizes and layout. */
 .p2-viewer>.p2-viewer-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;background:#fff;margin-bottom:8px}
-.p2-viewer .p2-viewer-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;border:0;background:transparent;color:#214d31;box-shadow:none;border-radius:0;cursor:pointer}
-.p2-viewer .p2-viewer-close svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.p2-viewer .p2-viewer-close:focus-visible{outline:2px solid #214d31;outline-offset:2px}
+:is(.p2-viewer,.travel-viewer>header) .p2-viewer-close{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;border:0;background:transparent;color:#214d31;box-shadow:none;border-radius:0;cursor:pointer}
+:is(.p2-viewer,.travel-viewer>header) .p2-viewer-close svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(.p2-viewer,.travel-viewer>header) .p2-viewer-close:focus-visible{outline:2px solid #214d31;outline-offset:2px}
 :is(#placeDialog,#shopDialog) .p2-gallery-head{flex-wrap:nowrap;gap:8px}
 :is(#placeDialog,#shopDialog) .p2-gallery-title{display:flex;align-items:center;justify-content:flex-start;flex:1 1 auto;min-width:0;gap:10px}
 :is(#placeDialog,#shopDialog) .p2-gallery-title>h3{flex:0 0 auto;white-space:nowrap}

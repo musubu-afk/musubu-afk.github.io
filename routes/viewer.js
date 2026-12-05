@@ -1,12 +1,13 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
-import {googleMap} from './google-map.js?v=20261204-4';
-import {naverMap} from './naver-map.js?v=20261205-11';
+import {googleMap} from './google-map.js?v=20261205-controls';
+import {naverMap} from './naver-map.js?v=20261205-controls';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js?v=20261204-4';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
-  const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button','×');
+  const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
+  close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
   options=options||[];index=index??0;
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
   dlg.className='travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
@@ -136,7 +137,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   function reset(){if(!dlg.open)return;if(g){g.reset();return;}if(!map)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});}
   locate.className='journey-locate';locate.setAttribute('aria-label',t('location'));locate.title=t('location');
-  locate.onclick=()=>navigator.geolocation?.getCurrentPosition(async pos=>{await ready;if(!dlg.open||failed)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.setView(p,16);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
+  locate.onclick=()=>navigator.geolocation?.getCurrentPosition(async pos=>{await ready;if(!dlg.open||failed)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.panTo(p);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
   const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(()=>{if(map)reset();});
   back.onclick=close.onclick=()=>dlg.close();
   dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();if(submitted)runAgain?.();},{once:true});

@@ -4,9 +4,9 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js?v=20261204-10';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=20261205-11';
-import {openViewer} from '../routes/viewer.js?v=20261205-11';
-import {labels as routeLabels} from '../routes/labels.js';
+import {mountRoutes} from '../routes/interface.js?v=20261205-controls';
+import {openViewer} from '../routes/viewer.js?v=20261205-controls';
+import {labels as routeLabels} from '../routes/labels.js?v=20261205-controls';
 const cleanupRoutes=new WeakMap();
 
 const dialog=document.getElementById('placeDialog');

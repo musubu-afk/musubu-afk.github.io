@@ -1,9 +1,9 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=20261205-11';
-import {mountPointMap} from './point-map.js?v=20261205-11';
-import {labels} from './labels.js?v=20261204-8';
+import {openViewer} from './viewer.js?v=20261205-controls';
+import {mountPointMap} from './point-map.js?v=20261205-controls';
+import {labels} from './labels.js?v=20261205-controls';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 

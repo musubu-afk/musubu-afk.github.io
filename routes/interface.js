@@ -262,16 +262,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
 }
 function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 function showResult(output,r,q,t){
-  const parts=[];
-  if(r.durationS!=null)parts.push(formatDuration(r.durationS,t));
-  if(r.distanceM!=null)parts.push(new Intl.NumberFormat(q.lang,{maximumFractionDigits:1}).format(r.distanceM/1000)+'\u00a0km');
-  if(r.fare!=null)parts.push(new Intl.NumberFormat(q.lang,{style:'currency',currency:r.currency}).format(r.fare));
-  if(r.transfers!=null)parts.push(t('transfers')+' '+r.transfers);
-  if(r.arrivalAt&&Number.isFinite(Date.parse(r.arrivalAt)))parts.push(t('arrival')+' '+new Intl.DateTimeFormat(q.lang,{hour:'2-digit',minute:'2-digit',timeZone:q.country==='KR'?'Asia/Seoul':'Asia/Tokyo'}).format(new Date(r.arrivalAt)));
   const notes=[q.mode==='car'?t('carNote'):null,q.mode!=='transit'?t('near'):null,r.provider==='fossgis'?t('directionNote'):null,
     r.timing==='average'?t('average'):null,null,
     r.provider==='odsay'?'powered by www.ODsay.com':r.provider==='navitime'?'© NAVITIME JAPAN':null,
     r.queriedAt&&Number.isFinite(Date.parse(r.queriedAt))?t('now')+' '+new Intl.DateTimeFormat(q.lang,{hour:'2-digit',minute:'2-digit',timeZone:q.country==='KR'?'Asia/Seoul':'Asia/Tokyo'}).format(new Date(r.queriedAt)):null];
   output.append(node('small',notes.filter(Boolean).join(' · ')));
-  return parts.join(' · ');
+
 }

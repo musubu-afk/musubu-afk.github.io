@@ -4,6 +4,7 @@
 const JS_KEY='ece3da54e7dc5a6eb001cbc3fddcddf9';
 const SDK='https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
 const INTEGRITY='sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
+const FALLBACK=['https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js','sha384-OL+ylM/iuPLtW5U3XcvLSGhE8JzReKDank5InqlHGWPhb4140/yrBw0bg0y7+C9J'];
 const copy={
  ko:{title:'장소 공유하기',close:'닫기',kakao:'카카오톡',line:'LINE',copy:'링크 복사',copied:'장소 링크가 복사됐어요.',manual:'링크를 직접 복사해 주세요.',loading:'카카오톡 연결 중…',error:'카카오톡 연결에 실패했어요. 다시 시도해 주세요.',visit:'장소 바로가기',nonsan:'논산',fukuoka:'후쿠오카',place:'관광 이야기',shop:'지역 가맹점'},
  ja:{title:'場所を共有',close:'閉じる',kakao:'カカオトーク',line:'LINE',copy:'リンクをコピー',copied:'リンクをコピーしました。',manual:'リンクを手動でコピーしてください。',loading:'カカオトークに接続中…',error:'接続できませんでした。もう一度お試しください。',visit:'場所を見る',nonsan:'論山',fukuoka:'福岡',place:'観光ストーリー',shop:'地域のお店'},
@@ -11,20 +12,38 @@ const copy={
 };
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;};
 let sdkPromise=null,dialog=null;
-function sdk(){
- if(window.Kakao?.Share)return Promise.resolve().then(()=>{if(!window.Kakao.isInitialized())window.Kakao.init(JS_KEY);return window.Kakao;});
- if(sdkPromise)return sdkPromise;
- sdkPromise=new Promise((resolve,reject)=>{
-   const script=el('script');script.src=SDK;script.integrity=INTEGRITY;script.crossOrigin='anonymous';script.async=true;let settled=false;
-   const timer=setTimeout(()=>finish(Error('SDK timeout')),12000);
-   function finish(error){if(settled)return;settled=true;clearTimeout(timer);if(error){script.remove();reject(error);}else resolve(window.Kakao);}
-   script.onerror=()=>finish(Error('SDK load failed'));
-   script.onload=()=>{try{if(!window.Kakao?.Share)throw Error('SDK unavailable');if(!window.Kakao.isInitialized())window.Kakao.init(JS_KEY);finish();}catch(e){finish(e);}};
-   document.head.append(script);
- }).catch(e=>{sdkPromise=null;throw e;});return sdkPromise;
+function problem(code){const e=Error(code);e.shareStage=code;return e;}
+function initialize(){
+ const k=window.Kakao;
+ if(typeof k?.Share?.sendDefault!=='function')throw problem('SDK_API');
+ try{if(!k.isInitialized())k.init(JS_KEY);if(!k.isInitialized())throw Error('not initialized');}catch{throw problem('SDK_INIT');}
+ return k;
 }
+function load(src,integrity){
+ return new Promise((resolve,reject)=>{
+  const script=el('script');script.src=src;script.integrity=integrity;script.crossOrigin='anonymous';script.async=true;script.referrerPolicy='strict-origin-when-cross-origin';
+  let settled=false;const timer=setTimeout(()=>finish(problem('SDK_TIMEOUT')),10000);
+  function finish(error){if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(error){script.remove();reject(error);}else resolve();}
+  script.onerror=()=>finish(problem('SDK_LOAD'));script.onload=()=>finish();document.head.append(script);
+ });
+}
+function sdk(){
+ if(typeof window.Kakao?.Share?.sendDefault==='function')return Promise.resolve().then(initialize);
+ if(sdkPromise)return sdkPromise;
+ sdkPromise=(async()=>{
+  try{await load(SDK,INTEGRITY);if(typeof window.Kakao?.Share?.sendDefault!=='function')throw problem('SDK_API');}
+  catch(e){console.warn('[MUSUBU Kakao]',e.shareStage);if(typeof window.Kakao?.Share?.sendDefault!=='function')await load(...FALLBACK);}
+  return initialize();
+ })().catch(e=>{sdkPromise=null;throw e;});return sdkPromise;
+}
+const diagnostics={
+ ko:{SDK_LOAD:'카카오 SDK 로딩에 실패했어요.',SDK_TIMEOUT:'카카오 연결 시간이 초과됐어요.',SDK_API:'카카오 공유 모듈을 준비하지 못했어요.',SDK_INIT:'카카오 초기화에 실패했어요. 도메인과 JavaScript 키를 확인해 주세요.',SHARE:'카카오톡 공유창을 열지 못했어요. 팝업 차단이나 브라우저 설정을 확인해 주세요.',SYSTEM:'휴대폰 공유창으로 보내기'},
+ ja:{SDK_LOAD:'カカオSDKを読み込めません。',SDK_TIMEOUT:'接続がタイムアウトしました。',SDK_API:'共有モジュールを準備できません。',SDK_INIT:'初期化に失敗しました。',SHARE:'共有画面を開けません。ブラウザの設定をご確認ください。',SYSTEM:'端末の共有メニュー'},
+ en:{SDK_LOAD:'Could not load Kakao SDK.',SDK_TIMEOUT:'Kakao connection timed out.',SDK_API:'Kakao sharing module unavailable.',SDK_INIT:'Kakao initialization failed. Check the domain and key.',SHARE:'Could not open KakaoTalk sharing. Check browser settings.',SYSTEM:'Use device sharing'}
+};
+function errorCode(e,stage){if(e?.shareStage&&/^SDK_(LOAD|TIMEOUT|API|INIT)$/.test(e.shareStage))return e.shareStage;const c=e?.code??e?.errorCode;return c!=null&&/^-?\d{1,6}$/.test(String(c))?String(c):stage;}
 function subtitle(p,l){return 'MUSUBU · '+(l[p.region]||p.region)+' '+l[p.shop?'shop':'place'];}
-function payload(p,l){const link={mobileWebUrl:p.url,webUrl:p.url};return {objectType:'text',text:p.name+'\n'+subtitle(p,l),link,buttons:[{title:l.visit,link}]};}
+function payload(p,l){const link={mobileWebUrl:p.url,webUrl:p.url};return {objectType:'text',text:(p.name+'\n'+subtitle(p,l)).slice(0,200),link,buttonTitle:l.visit};}
 function lineUrl(p){return 'https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(p.url)+'&text='+encodeURIComponent(p.name+' · MUSUBU');}
 const shapes={kakao:'<path d="M16 4C8.4 4 2 8.5 2 14.1c0 3.6 2.5 6.8 6.3 8.6L7 28l6.3-4.2c.9.1 1.8.2 2.7.2 7.6 0 14-4.5 14-10S23.6 4 16 4Z" fill="#332019"/><text x="16" y="17" text-anchor="middle" font-size="7.8" font-weight="bold" fill="#FEE500">TALK</text>',line:'<path d="M16 4C8.4 4 3 8.6 3 14.4c0 5.4 4.7 9.6 11.1 10.5l.8 3.6c.2 1 1 .8 1.7.3C25 23 29 19.4 29 14.4 29 8.6 23.6 4 16 4Z" fill="white"/><text x="16" y="18" text-anchor="middle" font-size="8" font-weight="bold" fill="#06C755">LINE</text>',copy:'<path d="M13 20l-2 2a5 5 0 0 1-7-7l5-5a5 5 0 0 1 7 0M19 12l2-2a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7 0M12 20l8-8" transform="translate(0 -1)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',pin:'<path d="M26 13c0 7-10 15-10 15S6 20 6 13a10 10 0 1 1 20 0Z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'};
 function glyph(kind){const b=el('span','musubu-share-icon '+kind);b.setAttribute('aria-hidden','true');b.innerHTML='<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">'+shapes[kind]+'</svg>';return b;}
@@ -41,12 +60,15 @@ function open(p){
  const manual=el('input','musubu-share-manual');manual.value=p.url;manual.readOnly=true;manual.hidden=true;manual.setAttribute('aria-label',l.copy);manual.onclick=()=>manual.select();
  const k=el('button','musubu-share-option'),line=el('a','musubu-share-option'),c=el('button','musubu-share-option');k.type=c.type='button';
  k.append(glyph('kakao'),el('span','',l.kakao));line.append(glyph('line'),el('span','',l.line));c.append(glyph('copy'),el('span','',l.copy));line.href=lineUrl(p);line.target='_blank';line.rel='noopener noreferrer';
- let ready=false;
- function prepare(){k.disabled=true;status.textContent=l.loading;sdk().then(()=>{if(!d.open)return;ready=true;k.disabled=false;status.textContent='';}).catch(()=>{if(!d.open)return;ready=false;k.disabled=false;status.textContent=l.error;});}
- k.onclick=()=>{if(!ready){prepare();return;}try{const result=window.Kakao.Share.sendDefault(payload(p,l));result?.catch?.(()=>{if(d.open)status.textContent=l.error;});status.textContent='';}catch{status.textContent=l.error;}};
- c.onclick=async()=>{const ok=await copyLink(p.url,d);if(!d.open)return;status.textContent=ok?l.copied:l.manual;manual.hidden=ok;if(!ok){manual.focus();manual.select();}};
+ let ready=false,busy=false;const diag=diagnostics[p.lang]||diagnostics.ko;
+ const fallback=el('button','musubu-share-option',diag.SYSTEM);fallback.type='button';fallback.style.cssText='display:none;min-height:36px;width:100%;font-size:12px;text-decoration:underline';
+ fallback.onclick=()=>{if(navigator.share){try{navigator.share({title:p.name,text:p.name,url:p.url}).catch(e=>{if(e.name!=='AbortError')status.textContent=l.error;});}catch{status.textContent=l.error;}}};
+ function showError(e,stage){if(!d.open)return;const code=errorCode(e,stage);status.textContent=(diag[code]||diag[stage]||l.error)+' ('+code+')';fallback.style.display=typeof navigator.share==='function'?'flex':'none';console.warn('[MUSUBU Kakao]',code);}
+ function prepare(){if(busy)return;busy=true;k.disabled=true;fallback.style.display='none';status.textContent=l.loading;sdk().then(()=>{ready=true;if(d.open)status.textContent='';}).catch(e=>{ready=false;showError(e,'SDK_LOAD');}).finally(()=>{busy=false;if(d.open)k.disabled=false;});}
+ k.onclick=()=>{if(!ready){prepare();return;}try{status.textContent='';fallback.style.display='none';const result=initialize().Share.sendDefault(payload(p,l));result?.catch?.(e=>showError(e,'SHARE'));}catch(e){showError(e,'SHARE');}};
+ c.onclick=async()=>{const ok=await copyLink(p.url,d);if(!d.open)return;status.textContent=ok?l.copied:l.manual;fallback.style.display='none';manual.hidden=ok;if(!ok){manual.focus();manual.select();}};
  if(p.region==='fukuoka')actions.append(line,k,c);else actions.append(k,line,c);
- d.append(head,info,actions,status,manual);document.body.append(d);
+ d.append(head,info,actions,status,fallback,manual);document.body.append(d);
  d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});
  d.addEventListener('close',()=>{d.remove();if(dialog===d){dialog=null;p.trigger?.focus({preventScroll:true});}},{once:true});
  d.showModal();prepare();

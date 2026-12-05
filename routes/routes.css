@@ -366,3 +366,5 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-map-error p{font-size:13px;max-width:340px;margin:0}
 .journey-map-error button{min-width:120px}
 @media(max-width:850px){.route-planner .journey-summary-top{font-size:15px}.journey-three .journey-option-heading{font-size:14px}.journey-three .journey-detail-pane>.travel-card>strong:first-child{font-size:16px}}
+
+.travel-viewer.journey-start .journey-start-prompt{font-size:13px;color:#627369;line-height:1.6;margin:12px 0}.travel-viewer.journey-start .route-viewer-form{min-width:0}.travel-viewer.journey-start .travel-endpoints{grid-template-columns:1fr}.travel-viewer.journey-start .travel-modes{gap:5px}.travel-viewer.journey-start .travel-modes button{font-size:12px;padding:7px 3px}.travel-viewer.journey-start aside{min-width:0;overflow:auto}

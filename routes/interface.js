@@ -1,8 +1,8 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=20261204-10';
-import {mountPointMap} from './point-map.js?v=20261204-8';
+import {openViewer} from './viewer.js?v=20261205-11';
+import {mountPointMap} from './point-map.js?v=20261205-11';
 import {labels} from './labels.js?v=20261204-8';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -241,7 +241,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     }catch{if(ticket===version)status.textContent=t('unavailable');}
     finally{if(ticket===version){controller=null;go.disabled=false;reopen=false;}}
   };
-  return ()=>{geoVersion++;viewer?.close();clear();closePicker();};
+  const dispose=()=>{geoVersion++;viewer?.close();clear();closePicker();};
+  dispose.launch=()=>{if(viewer)return;hidePanel();const target=editedDestination||destination;const prompt=node('p',lang==='ja'?'出発地を選択してルートを検索してください。':lang==='en'?'Choose a starting point to search for directions.':'출발지를 선택하고 경로를 찾아보세요。'.replace('。','.'));prompt.className='journey-start-prompt';viewer=openViewer({point:target,region,lang,t,content:prompt,bindForm,runAgain,onClose:()=>{viewer=null;}});};
+  return dispose;
 }
 function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 function showResult(output,r,q,t){

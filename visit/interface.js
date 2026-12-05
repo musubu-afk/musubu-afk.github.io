@@ -4,8 +4,8 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js?v=20261204-10';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=20261204-10';
-import {openViewer} from '../routes/viewer.js?v=20261204-10';
+import {mountRoutes} from '../routes/interface.js?v=20261205-11';
+import {openViewer} from '../routes/viewer.js?v=20261205-11';
 import {labels as routeLabels} from '../routes/labels.js';
 const cleanupRoutes=new WeakMap();
 
@@ -263,6 +263,11 @@ function show(place) {
 }
 document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>show(e.detail.place)));
 document.addEventListener('musubu:languagechange',()=>queueMicrotask(()=>show(window.MUSUBU_EXPLORE.selected)));
+window.MUSUBU_OPEN_INTERNAL_DIRECTIONS=place=>{
+  const X=window.MUSUBU_EXPLORE;if(!place||!X||place.is_example||place.is_demo)return false;
+  if(!dialog.open||X.selected?.id!==place.id){X.choose(place);X.openDetail();}
+  queueMicrotask(()=>{if(!dialog.open||X.selected?.id!==place.id)return;const access=active?.root.querySelector('.visit-access');const launch=access&&cleanupRoutes.get(access)?.launch;if(launch){launch();}else{const planner=access?.querySelector('.visit-route-launch');if(planner){planner.open=true;planner.scrollIntoView({block:'center'});}}});return true;
+};
 dialog.addEventListener('close',()=>{if(!dialog.open)unmount();});
 mobile.addEventListener('change',()=>{if(active?.data)drawPage(active);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && active?.p && dialog.open)refresh(active);});

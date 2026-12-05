@@ -71,9 +71,10 @@ function showCard(){
  if(position)stats.textContent+=' · '+t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)});
  reason.textContent=[v.description||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||(p.shop_id&&p.reference_photo?t('referencePhoto'):'')].filter(Boolean).join(' ');reason.hidden=!reason.textContent;
  detail.textContent=t(p.story_key?'m4Story':'mapDetails');route.textContent=t('p2Directions');
- route.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.latitude+','+p.longitude);
+ if(p.shop_id||p.is_example||p.is_demo){route.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.latitude+','+p.longitude);route.target='_blank';}else{route.href='#musubu-directions';route.removeAttribute('target');}
  route.title=p.is_demo?t('p2DemoRoute'):t('p2Directions');
 }
+route.onclick=e=>{if(!selected||selected.shop_id||selected.is_example||selected.is_demo)return;e.preventDefault();const p=selected;setFull(false);card.hidden=true;window.MUSUBU_OPEN_INTERNAL_DIRECTIONS?.(p);};
 detail.onclick=()=>{if(!selected)return;const p=selected;setFull(false);D.open(p);card.hidden=true;};
 function paint(){
  if(X.picking){layer.clearLayers();entries.clear();card.hidden=true;return;}

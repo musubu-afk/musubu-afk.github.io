@@ -1,6 +1,6 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {googleMap} from './google-map.js?v=20261204-4';
-import {naverMap} from './naver-map.js?v=20261204-8';
+import {naverMap} from './naver-map.js?v=20261205-11';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js?v=20261204-4';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -14,6 +14,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const heading=el('h3',title);panel.append(heading);
   if(content)panel.append(content);
   if(parking)panel.append(parking.cloneNode(true));
+  if(point&&bindForm)dlg.classList.add('journey-start');
   const searchPanel=el('section');searchPanel.className='journey-search';if(!point){dlg.classList.add('journey-three');dlg.append(header,searchPanel,panel,canvas,fit);}else dlg.append(header,panel,canvas,fit);canvas.className='travel-canvas';fit.className='travel-fit';
   document.body.append(dlg);dlg.showModal();
   const locate=el('button');locate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
@@ -48,6 +49,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   let edit=null,pin=null,selection=0,parkingGroup=null;
   let selectPin,restoreForm,submitted=false;
+  if(point&&bindForm)restoreForm=bindForm(panel);
   if(!point){
     const handle=el('button','‹');handle.className='journey-panel-toggle';handle.type='button';handle.setAttribute('aria-expanded','true');handle.setAttribute('aria-label',t('collapsePanel'));handle.title=t('collapsePanel');dlg.append(handle);
     let folded=false;handle.onclick=()=>{folded=!folded;dlg.classList.toggle('journey-map-focus',folded);handle.textContent=folded?'›':'‹';handle.setAttribute('aria-expanded',String(!folded));handle.setAttribute('aria-label',t(folded?'expandPanel':'collapsePanel'));handle.title=t(folded?'expandPanel':'collapsePanel');requestAnimationFrame(()=>{map?.invalidateSize({pan:false});g?.resize?.();});};

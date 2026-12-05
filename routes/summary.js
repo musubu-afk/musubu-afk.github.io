@@ -2,6 +2,12 @@ import {estimates} from './estimates.js';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 export function timeText(seconds,t){if(!number(seconds))return '—';const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 export function distanceText(m,lang){return number(m)?new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(m/1000)+' km':'—';}
+const travelModes = new Set(['walk', 'bus', 'rail', 'transit']);
+export function transitTravelSeconds(legs) {
+  const movement = legs?.filter(leg => travelModes.has(leg.mode));
+  if (!movement?.length || movement.some(leg => !number(leg.durationS))) return null;
+  return movement.reduce((seconds, leg) => seconds + leg.durationS, 0);
+}
 export function routeInfo(r,q,t){
   r={...r,...estimates(q,r)};
   const legs=r.legs||[],cost=[],roads=[],names=new Set();
@@ -12,7 +18,9 @@ export function routeInfo(r,q,t){
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
-  return {time:timeText(r.durationS,t),distance:distanceText(r.distanceM,q.lang),cost:cost.join(' · '),routeText};
+  const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;
+  const timeNote = q.mode === "transit" && number(duration) ? t("excludesWait") : "";
+  return {time:timeText(duration,t),timeNote,distance:distanceText(r.distanceM,q.lang),cost:cost.join(' · '),routeText};
 }
 export function routeBadges(routes,index,t){const r=routes[index];return [index===0?t('primaryRoute'):null,...['durationS','distanceM','transfers'].flatMap((key,i)=>routes.length>1&&number(r[key])&&r[key]===Math.min(...routes.map(x=>number(x[key])?x[key]:Infinity))?[t(['fast','short','few'][i])]:[])].filter(Boolean);}
 export function sortedIndices(routes,key){return routes.map((r,i)=>i).sort((a,b)=>{const x=routes[a][key],y=routes[b][key];return (number(x)?x:Infinity)-(number(y)?y:Infinity)||a-b;});}

@@ -19,7 +19,7 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
   dlg.dataset.mobileSheet=state;dlg.classList.toggle('journey-mobile-edit',editing);
   shortcut.setAttribute('aria-expanded',String(editing));edit.textContent=editing?t('collapseSearch'):t('editSearch');
   const selected=routeOptions[index],info=selected?routeInfo(selected,q,t):null;
-  summary.textContent=state==='peek'?(info?[info.time,info.distance].filter(Boolean).join(' · '):options[index]||t('steps')):t('routeTab')+(options.length?' · '+t('foundRoutes')+' '+options.length:'');
+  summary.textContent=state==='peek'?(info?[info.time,info.timeNote,info.distance].filter(Boolean).join(' · '):options[index]||t('steps')):t('routeTab')+(options.length?' · '+t('foundRoutes')+' '+options.length:'');
   action.textContent=state==='peek'?t('expandPanel'):state==='half'?t('steps'):t('collapsePanel');
   sheet.setAttribute('aria-expanded',String(state!=='peek'));sheet.setAttribute('aria-label',summary.textContent+' · '+action.textContent);
   if(dirty){shortcut.setAttribute('aria-disabled','true');edit.textContent=t('searchEditedShort');}else shortcut.removeAttribute('aria-disabled');

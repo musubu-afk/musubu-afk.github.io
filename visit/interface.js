@@ -266,7 +266,22 @@ document.addEventListener('musubu:languagechange',()=>queueMicrotask(()=>show(wi
 window.MUSUBU_OPEN_INTERNAL_DIRECTIONS=place=>{
   const X=window.MUSUBU_EXPLORE;if(!place||!X||place.is_example||place.is_demo)return false;
   if(!dialog.open||X.selected?.id!==place.id){X.choose(place);X.openDetail();}
-  queueMicrotask(()=>{if(!dialog.open||X.selected?.id!==place.id)return;const access=active?.root.querySelector('.visit-access');const launch=access&&cleanupRoutes.get(access)?.launch;if(launch){launch();}else{const planner=access?.querySelector('.visit-route-launch');if(planner){planner.open=true;planner.scrollIntoView({block:'center'});}}});return true;
+  queueMicrotask(()=>{
+    if(!dialog.open||X.selected?.id!==place.id)return;
+    const access=active?.root.querySelector('.visit-access');
+    const planner=access?.querySelector('.visit-route-launch');
+    const target=planner||access?.querySelector('.visit-external');
+    if(!target)return;
+    access.open=true;
+    if(planner)planner.open=true;
+    // Reuse the mounted form and preserve all input, mode and result state.
+    requestAnimationFrame(()=>{
+      if(!dialog.open||X.selected?.id!==place.id||!target.isConnected)return;
+      const summary=target.querySelector(':scope > summary');
+      summary?.focus({preventScroll:true});
+      target.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
+  });return true;
 };
 dialog.addEventListener('close',()=>{if(!dialog.open)unmount();});
 mobile.addEventListener('change',()=>{if(active?.data)drawPage(active);});

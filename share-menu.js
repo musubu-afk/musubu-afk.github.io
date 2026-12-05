@@ -13,10 +13,13 @@ const copy={
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;};
 let sdkPromise=null,dialog=null;
 function problem(code){const e=Error(code);e.shareStage=code;return e;}
+// SDK modules can be exposed only after init. Never test Share before initialization.
+function hasCore(){const k=window.Kakao;return typeof k?.init==='function'&&typeof k?.isInitialized==='function';}
 function initialize(){
  const k=window.Kakao;
- if(typeof k?.Share?.sendDefault!=='function')throw problem('SDK_API');
+ if(!hasCore())throw problem('SDK_API');
  try{if(!k.isInitialized())k.init(JS_KEY);if(!k.isInitialized())throw Error('not initialized');}catch{throw problem('SDK_INIT');}
+ if(typeof k.Share?.sendDefault!=='function')throw problem('SDK_API');
  return k;
 }
 function load(src,integrity){
@@ -28,11 +31,12 @@ function load(src,integrity){
  });
 }
 function sdk(){
- if(typeof window.Kakao?.Share?.sendDefault==='function')return Promise.resolve().then(initialize);
  if(sdkPromise)return sdkPromise;
  sdkPromise=(async()=>{
-  try{await load(SDK,INTEGRITY);if(typeof window.Kakao?.Share?.sendDefault!=='function')throw problem('SDK_API');}
-  catch(e){console.warn('[MUSUBU Kakao]',e.shareStage);if(typeof window.Kakao?.Share?.sendDefault!=='function')await load(...FALLBACK);}
+  if(!hasCore()){
+   try{await load(SDK,INTEGRITY);if(!hasCore())throw problem('SDK_API');}
+   catch(e){console.warn('[MUSUBU Kakao]',e.shareStage);if(!hasCore())await load(...FALLBACK);}
+  }
   return initialize();
  })().catch(e=>{sdkPromise=null;throw e;});return sdkPromise;
 }

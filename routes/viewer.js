@@ -1,9 +1,9 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {mobileJourneyLayout} from './mobile-layout.js?v=20261205-mobile';
-import {googleMap} from './google-map.js?v=stable1';
-import {naverMap} from './naver-map.js?v=stable1';
-import {chooseJourneyMap,canFallback} from './map-provider.js';
-import {makeMap,routeMap} from './map.js?v=20261204-4';
+import {googleMap} from './google-map.js?v=journey-final1';
+import {naverMap} from './naver-map.js?v=journey-final1';
+import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
+import {makeMap,routeMap} from './map.js?v=journey-final1';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
@@ -58,7 +58,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   if(point&&bindForm)restoreForm=bindForm(panel);
   if(!point){
     const handle=el('button','‹');handle.className='journey-panel-toggle';handle.type='button';handle.setAttribute('aria-expanded','true');handle.setAttribute('aria-label',t('collapsePanel'));handle.title=t('collapsePanel');dlg.append(handle);
-    let folded=false;handle.onclick=()=>{folded=!folded;dlg.classList.toggle('journey-map-focus',folded);handle.textContent=folded?'›':'‹';handle.setAttribute('aria-expanded',String(!folded));handle.setAttribute('aria-label',t(folded?'expandPanel':'collapsePanel'));handle.title=t(folded?'expandPanel':'collapsePanel');requestAnimationFrame(()=>{map?.invalidateSize({pan:false});g?.resize?.();});};
+    let folded=false;handle.onclick=()=>{folded=!folded;dlg.classList.toggle('journey-map-focus',folded);handle.textContent=folded?'›':'‹';handle.setAttribute('aria-expanded',String(!folded));handle.setAttribute('aria-label',t(folded?'expandPanel':'collapsePanel'));handle.title=t(folded?'expandPanel':'collapsePanel');requestAnimationFrame(()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();});};
     const controls=el('div');controls.className='journey-controls';
     const select=(label,items,active,fn)=>{const wrapper=el('label',label),select=el('select');items.forEach(([value,text])=>{const opt=el('option',text);opt.value=value;select.append(opt);});select.value=active;select.onchange=()=>fn(select.value);wrapper.append(select);controls.append(wrapper);};
     const modes=el('div');modes.className='journey-mode-tabs';for(const m of modeKinds){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
@@ -83,7 +83,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const tabs=el('div');tabs.className='journey-detail-tabs';const detailPane=el('section');detailPane.className='journey-detail-pane';const parkingPane=el('section');parkingPane.className='journey-parking-pane';const visitPane=el('section');visitPane.className='journey-visit-pane';if(content)detailPane.append(content);const visit=panel.querySelector(':scope > details');if(visit){visit.remove();}else visitPane.append(el('p',t('noVisit')));const groups=[['routeTab',detailPane],...(q.mode==='car'?[['lot',parkingPane]]:[]),...[]];for(const [name,pane] of groups){const b=el('button',t(name));b.setAttribute('aria-pressed',String(name==='routeTab'));b.onclick=()=>{for(const [,p] of groups)p.hidden=p!==pane;for(const x of tabs.children)x.setAttribute('aria-pressed',String(x===b));};pane.hidden=name!=='routeTab';tabs.append(b);panel.append(pane);}heading.remove();panel.prepend(tabs);if(groups.length===1){tabs.replaceChildren(el('h3',t('steps')));}
     // Responsive layout relocates the same route list.
     if(r.externalLinks?.length){const external=el('div');external.className='journey-external';for(const l of r.externalLinks){const a=el('a',l.label+' ↗');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';external.append(a);}detailPane.append(external);}
-    mobileLayout=mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options,index,routeOptions,routeInfo,initialState:mobileState,onLayout:()=>{map?.invalidateSize({pan:false});g?.resize?.();}});
+    mobileLayout=mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options,index,routeOptions,routeInfo,initialState:mobileState,onLayout:()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();}});
     if(q.mode==='car'){
       const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
       if(parkingInfo?.summary){const summary=el('p',parkingInfo.summary);summary.className='journey-parking-summary';parkingPane.append(summary);}
@@ -118,6 +118,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   function fitParking(ps){if(g)g.fitParking(ps);else if(map&&ps.length)map.fitBounds(window.L.latLngBounds(ps.map(p=>[p.lat,p.lng])),{maxZoom:17,padding:[35,35]});}
   async function locateRegistered(lot,region,language){
+    if(Number.isFinite(lot.lat)&&Number.isFinite(lot.lng))return [lot];
     const account=window.MUSUBU_ACCOUNT;await account.ensure();const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal:controller.signal});if(!data?.ok)throw Error('permit');
     const matches=await window.MUSUBU_GEOCODE_SEARCH(lot.address,region,language,controller.signal);const norm=s=>String(s||'').replace(/[^\p{L}\p{N}]/gu,'');const target=norm(lot.address);const match=matches.find(p=>target&&norm(p.address).includes(target));return match?[{...match,...lot}]:[];
   }
@@ -145,8 +146,10 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(()=>{if(map)reset();});
   if(!point&&matchMedia('(max-width:850px)').matches)ready.then(()=>requestAnimationFrame(()=>{if(dlg.open&&!failed&&!dlg.classList.contains('journey-editing'))reset();}));
   back.onclick=close.onclick=()=>dlg.close();
-  dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();mobileLayout?.destroy();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();if(submitted)runAgain?.();},{once:true});
+  let replacement;
+  const notice=el('p');notice.className='journey-update-notice';notice.hidden=true;notice.setAttribute('role','status');dlg.append(notice);
+  dlg.addEventListener('close',()=>{selection++;controller.abort();observer.disconnect();mobileLayout?.destroy();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();replacement?.();if(submitted)runAgain?.();},{once:true});
   let selected;
   async function highlight(geometry){await ready;if(!dlg.open||failed)return;if(g){g.highlight(geometry);return;}if(!map)return;selected?.remove();selected=window.L.polyline(geometry.map(([x,y])=>[y,x]),{color:'#1b4837',weight:6}).addTo(map);map.fitBounds(selected.getBounds(),{maxZoom:17,padding:[18,18]});}
-  return {close:()=>dlg.close(),highlight,mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
+  return {pending(text){dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
 }

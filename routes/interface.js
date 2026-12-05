@@ -1,12 +1,13 @@
-import {loadNaverMaps} from './naver-map.js?v=stable1';
-import {loadGoogleMaps} from './google-map.js?v=stable1';
-import {chooseJourneyMap} from './map-provider.js';
+import {scheduledWaits} from './waits.js';
+import {loadNaverMaps} from './naver-map.js?v=journey-final1';
+import {loadGoogleMaps} from './google-map.js?v=journey-final1';
+import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=stable1';
-import {mountPointMap} from './point-map.js?v=stable1';
-import {labels} from './labels.js?v=20261205-mobile';
+import {openViewer} from './viewer.js?v=journey-final1';
+import {mountPointMap} from './point-map.js?v=journey-final1';
+import {labels} from './labels.js?v=journey-final1';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
 
@@ -40,7 +41,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   const panel=node('div',null,'travel-search-panel'),actions=node('div',null,'route-actions'),gps=button(t('location')),pick=button(t('map')),addressSearch=button(t('addressSearch')),picker=node('div'),matchesBox=node('div',null,'travel-matches');
   actions.append(gps,pick,addressSearch);panel.append(actions,picker,matchesBox,node('small',t('privacy')));panel.hidden=true;
   const mode=node('div',null,'travel-modes');mode.value='transit';mode.setAttribute('role','group');mode.setAttribute('aria-label',t('mode'));
-  for(const value of modeKinds){const b=button(t(value));b.prepend(modeIcon(value));b.dataset.mode=value;b.setAttribute('aria-pressed',String(value===mode.value));b.onclick=()=>{geoVersion++;mode.value=value;for(const other of mode.children)other.setAttribute('aria-pressed',String(other===b));tollOption.hidden=value!=='car';hidePanel();clear();};mode.append(b);}
+  for(const value of modeKinds){const b=button(t(value));b.prepend(modeIcon(value));b.dataset.mode=value;b.setAttribute('aria-pressed',String(value===mode.value));b.onclick=()=>{if(mode.value===value)return;geoVersion++;mode.value=value;for(const other of mode.children)other.setAttribute('aria-pressed',String(other===b));tollOption.hidden=value!=='car';hidePanel();if(input.value.trim()&&destInput.value.trim()){go.disabled=false;go.click();}else clear();};mode.append(b);}
   const go=button(t('search')),status=node('p',null,'route-status'),output=node('div',null,'route-result'),external=node('div',null,'route-links');
   const tollOption=node('label',null,'journey-toll-option'),avoid=node('input');avoid.type='checkbox';tollOption.append(avoid,t('avoidTolls'));tollOption.hidden=true;avoid.onchange=()=>clear();
   const parking=node('details');parking.append(node('summary',t('parking')),...Array.from(box.children).slice(1).filter(n=>!n.matches('.visit-note')));
@@ -52,7 +53,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   function clear(){version++;controller?.abort();controller=null;if(viewer?.invalidate)viewer.invalidate();else viewer?.close();output.replaceChildren();external.replaceChildren();status.textContent='';go.disabled=!input.value.trim()||!destInput.value.trim();addressSearch.disabled=field.value.trim().length<2;syncActions();}
   function recalculate(field,value){
     if(field==='origin'){origin=value;input.value=value.name;clear();hidePanel();}else if(field==='destination'){editedDestination={...value,id:place.id,kind:'pin'};destInput.value=value.name;}
-    else mode.querySelector('[data-mode='+value+']').click();
+    else {mode.querySelector('[data-mode='+value+']').click();return;}
     parking.hidden=!!editedDestination;reopen=true;go.click();
   }
   function closePicker(){pickMap?.remove();pickMap=null;picker.replaceChildren();pick.setAttribute('aria-expanded','false');}
@@ -127,16 +128,16 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   };
   go.onclick=async()=>{
     if(go.disabled)return;
-    if(viewer?.submit){viewer.submit();return;}
+    const previousViewer=viewer;
     const name=input.value.trim();
     const start=origin||choices.find(p=>p.name===name||p.address===name)||{name};
     const end=editedDestination||(destInput.value===destination.name?destination:choices.find(p=>p.name===destInput.value));
     if(!end){field=destInput;destInput.focus();status.textContent=t('pickDestination');return;}
     const target={...end,id:place.id,kind:end===destination?undefined:'pin'};
     if(start.lat===end.lat && start.lng===end.lng){status.textContent=t('same');return;}
-    geoVersion++;clear();hidePanel();go.disabled=true;const ticket=version;
+    geoVersion++;version++;controller?.abort();hidePanel();previousViewer?.pending?.(t(mode.value)+' · '+t('loading'));go.disabled=true;const ticket=version;
     controller=new AbortController();
-    const q={avoidTolls:mode.value==='car'&&avoid.checked,origin:start,destination:target,region,country:region==='nonsan'?'KR':'JP',mode:mode.value,lang,departureTime:new Date().toISOString()};
+    const q={avoidTolls:mode.value==='car'&&avoid.checked,origin:start,destination:target,region,country:region==='nonsan'?'KR':'JP',mode:mode.value,lang,departureTime:new Date(Date.now()+(mode.value==='transit'?90000:0)).toISOString()};
     status.textContent=t('loading');
     try{
       // Warm the regional SDK while the road route is being calculated.
@@ -147,15 +148,17 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         if(provider==='google')loadGoogleMaps().catch(()=>{});
       }
       let r=await calculateRoute(q,{signal:controller.signal});
-      if(ticket!==version)return;
+      if(ticket!==version||previousViewer&&viewer!==previousViewer)return;
       if(r.reason==='private_origin'&&window.confirm(t('allowGPS'))){q.allowLoggedOrigin=true;r=await calculateRoute(q,{signal:controller.signal});if(ticket!==version)return;}
+      if(ticket!==version||previousViewer&&viewer!==previousViewer)return;
+      output.replaceChildren();external.replaceChildren();
       if(r.ok){
         status.textContent='';
         const seen=new Set(),openers=[];
         const routes=[r,...(r.alternatives||[])].filter(option=>{
           const key=JSON.stringify(option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
         });
-        if(q.mode==='transit')routes.sort((a,b)=>(a.durationS??Infinity)-(b.durationS??Infinity));
+        routes.sort((a,b)=>(a.durationS??Infinity)-(b.durationS??Infinity));
         let selected=0;const cards=[];
         const resultHeader=node('div',null,'journey-result-header');const count=node('span',null,'journey-result-count');count.append(node('strong',t('foundRoutes')),node('small',routes.length+t('routeCount')));resultHeader.append(count);if(routes.length>1){const sort=node('select');sort.setAttribute('aria-label',t('sort'));for(const [key,label] of [['',t('sort')],['durationS',t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const opt=node('option',label);opt.value=key;sort.append(opt);}sort.onchange=()=>{for(const i of (sort.value?sortedIndices(routes,sort.value):routes.map((_,i)=>i)))output.insertBefore(cards[i],shared);};resultHeader.append(sort);}output.append(resultHeader);
         const shared=button(t('full')+' ↗');shared.className='journey-open-all';
@@ -163,7 +166,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         routes.forEach((option,index)=>renderCard({...r,...option},index));
         selectRoute(0);shared.onclick=()=>openers[selected]?.();shared.hidden=true;output.append(shared);
         const credit=node('div',null,'travel-inline-credit');const first=output.querySelector('.journey-detail-source');for(const child of first?.querySelectorAll(':scope > small,:scope > details.journey-source-info')||[]){if(child.textContent.trim())credit.append(child.cloneNode(true));}if(credit.childNodes.length)output.append(credit);
-        if(reopen&&openers[0])openers[0]();
+        if(previousViewer){const state=previousViewer.mobileState?.();previousViewer.replace(()=>{if(ticket===version)openers[0](state);});}
+        else if(reopen&&openers[0])openers[0]();
         function renderCard(r,index){
         const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
         summary.className='journey-summary-card';summary.setAttribute('aria-pressed','false');
@@ -180,7 +184,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
           const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null)notes.append(node('p',t('taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));card.append(notes);}
         }
         if(q.mode==='transit'&&info.routeText)card.append(node('p',info.routeText));
-        const detail=node('details'),steps=node('ol');detail.append(node('summary',t('steps')),steps);
+        const waits=scheduledWaits(q,r);const detail=node('details'),steps=node('ol');detail.append(node('summary',t('steps')),steps);
         steps.append(node('li',t('depart')+(start.kind==='gps'?'':' · '+start.name),'journey-terminal'));
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');const cleanLabel=(typeof leg.label==='string'&&!/^\s*[-–—]*\s*$/.test(leg.label))?leg.label.trim():'';if(road&&leg.distanceM===0&&leg.durationS===0&&!cleanLabel)continue;if(q.mode==='transit')item.classList.add(leg.mode==='walk'?'journey-walk-segment':'journey-transit-segment');const kind=road?turnKind(r.legs[legIndex-1],leg):null;const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;const title=road?(r.provider==='ors'&&q.lang==='en'&&leg.label?leg.label:[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad')):[t(leg.mode),leg.label].filter(Boolean).join(' · ');if(road)item.classList.add('journey-road-step');
@@ -202,6 +206,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
             };item.append(refresh,live);
           }
           if(transitSegment){
+            if(waits[legIndex]>0){steps.append(node('li',leg.board+' · '+t('waitTransit')+' '+Math.round(waits[legIndex]/60)+t('minute'),'journey-transit-segment'));}
             if(leg.board){const board=node('li',leg.board+' · '+t('board'),'journey-transit-segment journey-stop-terminal');steps.append(board);}
             steps.append(item);
             const names=Array.isArray(leg.stopNames)?leg.stopNames.filter(n=>typeof n==='string'&&n.trim()&&n!==leg.board&&n!==leg.alight):[];
@@ -242,14 +247,14 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
               onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},
               onClose:()=>{viewer=null;nearby.focus({preventScroll:true});if(ticket===version)next?.();}});
           };
-          if(reopen)nearby.click();
+          if(reopen&&!previousViewer)nearby.click();
         }
       }
       const links=node('div',null,'route-links');links.append(node('strong',t('external')));
       for(const l of r.externalLinks)links.append(link(l.label,l.url));
       external.replaceChildren(...links.childNodes);
     }catch{if(ticket===version)status.textContent=t('unavailable');}
-    finally{if(ticket===version){controller=null;go.disabled=false;reopen=false;}}
+    finally{if(ticket===version){controller=null;go.disabled=false;reopen=false;if(status.textContent&&previousViewer===viewer)previousViewer?.pending?.(status.textContent);}}
   };
   const dispose=()=>{geoVersion++;viewer?.close();clear();closePicker();};
   dispose.launch=()=>{if(viewer)return;hidePanel();const target=editedDestination||destination;const prompt=node('p',lang==='ja'?'出発地を選択してルートを検索してください。':lang==='en'?'Choose a starting point to search for directions.':'출발지를 선택하고 경로를 찾아보세요。'.replace('。','.'));prompt.className='journey-start-prompt';viewer=openViewer({point:target,region,lang,t,content:prompt,bindForm,runAgain,onClose:()=>{viewer=null;}});};

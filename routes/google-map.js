@@ -31,13 +31,12 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
   const controls=mapControls(locate,t,delta=>{if(active&&map)map.setZoom(map.getZoom()+delta);});
   function line(coords,color,walk=false,weight=5){
     if(!coords?.length)return;
-    const path=new gm.Polyline({map,path:coords.map(latLng),strokeColor:color,strokeWeight:weight,strokeOpacity:walk?0:0.9,
-      ...(walk?{icons:[{icon:{path:gm.SymbolPath.CIRCLE,scale:2.3,fillColor:color,fillOpacity:1,strokeOpacity:0},offset:'0',repeat:'9px'}]}:{})});
+    const path=new gm.Polyline({map,path:coords.map(latLng),strokeColor:color,strokeWeight:walk?4:weight,strokeOpacity:0.9});
     overlays.push(path);return path;
   }
   function fit(coords){
     if(!gm||!map||!active)return;
-    const b=new gm.LatLngBounds();for(const p of coords)b.extend(p);map.fitBounds(b,44);
+    const b=new gm.LatLngBounds();for(const p of coords)b.extend(p);map.fitBounds(b,{top:40,right:70,bottom:40,left:40});
   }
   const reset=()=>{if(!gm||!map||!active)return;if(point){map.setCenter(point);map.setZoom(15);}else fit([q.origin,q.destination,...(r.geometry||[]).map(latLng),...(r.legs||[]).flatMap(l=>(l.geometry||[]).map(latLng))]);};
   function marker(point,label,color){

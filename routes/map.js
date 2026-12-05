@@ -74,10 +74,10 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
   }
   map.fitBounds(bounds,{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});
   if(points.length<2)return map;
-  const dash=q.mode==='walk'?'3 7':null;
+  const dash=null;
   L.polyline(points,{color:'#fff',weight:11,opacity:.95,dashArray:dash,interactive:false}).addTo(map);
   L.polyline(points,{color:'#20563a',weight:8,dashArray:dash,interactive:false}).addTo(map);
-  const line=L.polyline(points,{color:'#2e9956',weight:5,dashArray:dash,interactive:false}).addTo(map);
+  const line=L.polyline(points,{color:'#2e9956',weight:q.mode==='walk'?4:5,dashArray:dash,interactive:false}).addTo(map);
   const arrows=L.layerGroup().addTo(map);
   function drawArrows(){arrows.clearLayers();if(q.mode!=='car')return;const size=map.getSize(),pixelBounds=L.bounds(L.point(-20,-20),size.add(L.point(20,20)));let remaining=85,count=0;for(let j=1;j<points.length;j++){const a=map.latLngToLayerPoint(points[j-1]),b=map.latLngToLayerPoint(points[j]),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(!length)continue;while(remaining<=length){const layerPoint=L.point(a.x+dx*remaining/length,a.y+dy*remaining/length),p=map.layerPointToLatLng(layerPoint);if(!pixelBounds.contains(map.latLngToContainerPoint(p))||count>=160){remaining+=85;continue;}count++;const angle=Math.atan2(dy,dx)*180/Math.PI,icon=document.createElement('span');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 8 8');svg.setAttribute('width','8');svg.setAttribute('height','8');path.setAttribute('d','M2.5 2L5 4 2.5 6');path.setAttribute('fill','none');path.setAttribute('stroke','white');path.setAttribute('stroke-width','1.25');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);icon.append(svg);icon.style.transform='rotate('+angle+'deg)';L.marker(p,{interactive:false,keyboard:false,icon:L.divIcon({className:'journey-map-arrow',html:icon,iconSize:[8,8],iconAnchor:[4,4]})}).addTo(arrows);remaining+=85;}remaining-=length;}}map.on('moveend zoomend',drawArrows);drawArrows();
   // Keep the outline, fill and arrows synchronized during initial render.

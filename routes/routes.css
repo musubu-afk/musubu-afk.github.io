@@ -450,3 +450,5 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 }
 @media(max-width:360px){.journey-three .journey-view-options{grid-template-columns:1fr}.journey-three .journey-mobile-endpoints{font-size:12px}.journey-three .journey-mobile-mode{font-size:10px}}
 @media(max-width:850px) and (max-height:540px){dialog.travel-viewer.journey-three[open]{--mobile-sheet-size:clamp(130px,35dvh,200px)}dialog.travel-viewer.journey-three[data-mobile-sheet=full][open]{--mobile-sheet-size:calc(100dvh - 150px)}.journey-three.journey-mobile-edit[open]{grid-template-rows:44px auto minmax(0,1fr) minmax(65px,22dvh)}}
+
+.travel-viewer>.journey-update-notice{position:absolute;top:65px;left:50%;transform:translateX(-50%);z-index:8;margin:0;background:white;color:#214d31;padding:8px 14px;border:1px solid #cbdace;border-radius:8px}.journey-updating :is(.travel-canvas,aside,.journey-route-list){opacity:.45;pointer-events:none}

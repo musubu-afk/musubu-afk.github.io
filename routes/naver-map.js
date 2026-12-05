@@ -22,9 +22,9 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   const fitWrap=document.createElement('div');fitWrap.className='journey-native-fit';fitWrap.append(fitButton);
   const ll=p=>new api.LatLng(p.lat,p.lng),coords=c=>(c||[]).map(([lng,lat])=>({lat,lng})).filter(valid);
   const listen=(o,n,fn)=>{const l=api.Event.addListener(o,n,fn);listeners.push(l);return l;};
-  function fit(ps){if(!map||!active)return;const a=ps.filter(valid);if(!a.length)return;if(a.length===1){map.setCenter(ll(a[0]));map.setZoom(15);return;}const bounds=new api.LatLngBounds(ll(a[0]),ll(a[0]));a.forEach(p=>bounds.extend(ll(p)));map.fitBounds(bounds,{top:55,right:50,bottom:55,left:50});}
+  function fit(ps){if(!map||!active)return;const a=ps.filter(valid);if(!a.length)return;if(a.length===1){map.setCenter(ll(a[0]));map.setZoom(15);return;}const bounds=new api.LatLngBounds(ll(a[0]),ll(a[0]));a.forEach(p=>bounds.extend(ll(p)));map.fitBounds(bounds,{top:55,right:70,bottom:55,left:50});}
   function marker(p,label,kind='end',list=overlays){if(!valid(p))return;const html=document.createElement('span');html.className='journey-native-marker '+kind;html.textContent=kind==='parking'?'P':kind==='gps'?'':kind==='start'?'●':'●';const m=new api.Marker({map,position:ll(p),title:label,icon:{content:html.outerHTML,anchor:new api.Point(12,12)}});list.push(m);return m;}
-  function line(raw,color,weight=5,walk=false){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:weight,strokeOpacity:.95,strokeStyle:walk?'shortdash':'solid',clickable:true});overlays.push(l);return l;}
+  function line(raw,color,weight=5,walk=false){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:walk?4:weight,strokeOpacity:.95,strokeStyle:'solid',strokeLineCap:'round',strokeLineJoin:'round',clickable:true});overlays.push(l);return l;}
   const reset=()=>point?fit([point]):fit([q.origin,q.destination,...coords(r.geometry),...(r.legs||[]).flatMap(l=>coords(l.geometry))]);
   const ready=loadNaverMaps(key).then(maps=>{
     if(!active)throw Error('closed');api=maps;canvas.replaceChildren(host,controls,fitWrap);

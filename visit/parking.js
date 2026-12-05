@@ -10,11 +10,12 @@ const data={
  '96403b1b-e074-412f-8f9a-eb3cc8864b97':{
   availability:'yes',fee:'unknown',accessible:'mobility',
   lots:[
-   lot(w('북문2주차장','北門第2駐車場','North Gate lot 2'),'충청남도 논산시 부적면 신풍리 824'),
-   lot(w('남문주차장','南門駐車場','South Gate lot'),'충청남도 논산시 가야곡면 종연리 148-4')
+   // WGS84 points inside official parking parcels, computed from VWorld cadastral geometry (EPSG:5186).
+   lot(w('북문2주차장','北門第2駐車場','North Gate lot 2'),'충청남도 논산시 부적면 신풍리 824','unknown',{lat:36.18630559,lng:127.15365746,pnu:'4423035027108240000'}),
+   lot(w('남문주차장','南門駐車場','South Gate lot'),'충청남도 논산시 가야곡면 종연리 148-4','unknown',{lat:36.17662631,lng:127.15863297,pnu:'4423040029101480004'})
   ],
   note:w('교통약자 전용 주차장은 북문 쪽에 별도 안내되어 있습니다. 개별 요금은 관리사무실에 확인하세요.','移動に配慮が必要な方専用の駐車場は北門側に別途案内されています。各駐車場の料金は管理事務所へご確認ください。','A separate mobility-priority parking area is listed near the north entrance. Confirm individual lot fees with the management office.'),
-  sources:[ref(tap,['parkingLots','accessible:mobility']),ref(province(351),['parking:availability'])]
+  sources:[ref('https://landdesign.kr/',['parkingLots:coordinates']),ref(tap,['parkingLots','accessible:mobility']),ref(province(351),['parking:availability'])]
  },
  '5b0d517c-6abd-44be-bc44-9dbfcd0a25a3':{
   availability:'yes',fee:'free',accessible:'conflict',

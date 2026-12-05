@@ -1,21 +1,18 @@
 import {mapControls} from './map-controls.js';
-let loader,authFailed=false,activeAuthFailure=null;
+import {sdkLoader} from './sdk-loader.js';
+let authFailed=false;
+
 const previousAuth=window.navermap_authFailure;
-window.navermap_authFailure=()=>{authFailed=true;window.dispatchEvent(new CustomEvent('musubu:map-auth-error',{detail:{provider:'naver'}}));activeAuthFailure?.();if(typeof previousAuth==='function')previousAuth();};
-export function loadNaverMaps(key){
-  if(authFailed)return Promise.reject(Error('NAVER map authorization failed; check Web service URL and Dynamic Map access'));
-  if(window.naver?.maps?.Map)return Promise.resolve(window.naver.maps);
-  if(loader)return loader;
-  loader=new Promise((resolve,reject)=>{
-    const script=document.createElement('script'),url=new URL('https://oapi.map.naver.com/openapi/v3/maps.js');script.referrerPolicy='strict-origin-when-cross-origin';
-    url.searchParams.set('ncpKeyId',key);url.searchParams.set('callback','musubuNaverReady');
-    let settled=false;const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);delete window.musubuNaverReady;activeAuthFailure=null;if(error){script.remove();reject(error);}else resolve(window.naver.maps);};
-    const timer=setTimeout(()=>finish(Error('NAVER map SDK timeout')),25000);
-    activeAuthFailure=()=>finish(Error('NAVER map authorization failed'));
-    window.musubuNaverReady=()=>window.naver?.maps?.Map?finish():finish(Error('NAVER map unavailable'));
-    script.onerror=()=>finish(Error('NAVER map unavailable'));script.src=url.href;document.head.append(script);
-  }).catch(e=>{loader=null;throw e;});return loader;
-}
+window.navermap_authFailure=()=>{
+  authFailed=true;
+  window.dispatchEvent(new CustomEvent('musubu:map-auth-error',{detail:{provider:'naver'}}));
+  previousAuth?.();
+};
+export const loadNaverMaps=sdkLoader('naver',()=>window.naver?.maps,(key,callback)=>{
+  const url=new URL('https://oapi.map.naver.com/openapi/v3/maps.js');
+  url.search=new URLSearchParams({ncpKeyId:key,callback});
+  return url;
+});
 const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng);
 export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,key){
   let active=true,api,map,pin,dot,accuracy,highlighted,info,w=0,h=0,stopWaiting=null;

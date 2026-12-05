@@ -1,8 +1,11 @@
+import {loadNaverMaps} from './naver-map.js?v=stable1';
+import {loadGoogleMaps} from './google-map.js?v=stable1';
+import {chooseJourneyMap} from './map-provider.js';
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=20261205-mobile';
-import {mountPointMap} from './point-map.js?v=20261205-controls';
+import {openViewer} from './viewer.js?v=stable1';
+import {mountPointMap} from './point-map.js?v=stable1';
 import {labels} from './labels.js?v=20261205-mobile';
 import {stepArrow,turnKind} from './directions.js';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -136,6 +139,13 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     const q={avoidTolls:mode.value==='car'&&avoid.checked,origin:start,destination:target,region,country:region==='nonsan'?'KR':'JP',mode:mode.value,lang,departureTime:new Date().toISOString()};
     status.textContent=t('loading');
     try{
+      // Warm the regional SDK while the road route is being calculated.
+      if(q.mode!=='transit'){
+        const config=window.MUSUBU_MAP_CONFIG||{};
+        const provider=chooseJourneyMap(region,null,config);
+        if(provider==='naver')loadNaverMaps(config.naverClientId).catch(()=>{});
+        if(provider==='google')loadGoogleMaps().catch(()=>{});
+      }
       let r=await calculateRoute(q,{signal:controller.signal});
       if(ticket!==version)return;
       if(r.reason==='private_origin'&&window.confirm(t('allowGPS'))){q.allowLoggedOrigin=true;r=await calculateRoute(q,{signal:controller.signal});if(ticket!==version)return;}

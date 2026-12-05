@@ -1,7 +1,7 @@
 import {modeKinds,modeIcon} from './mode-icons.js?v=20261204-7';
 import {mobileJourneyLayout} from './mobile-layout.js?v=20261205-mobile';
-import {googleMap} from './google-map.js?v=20261205-controls';
-import {naverMap} from './naver-map.js?v=20261205-controls';
+import {googleMap} from './google-map.js?v=stable1';
+import {naverMap} from './naver-map.js?v=stable1';
 import {chooseJourneyMap,canFallback} from './map-provider.js';
 import {makeMap,routeMap} from './map.js?v=20261204-4';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js';
@@ -40,9 +40,13 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   let ready;
   if(provider==='leaflet'){initLeaflet();report('leaflet','fallback');ready=Promise.resolve();}
   else{
-    function connect(){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');
+    function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');
       const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);g=attempt;
       ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt)report(provider,'ready');}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
+        if(allowRetry && /timeout|network error|tiles not loaded/i.test(error.message)){
+          return new Promise(resolve=>setTimeout(resolve,800)).then(()=>{if(dlg.open&&!g){connect(false);return ready;}});
+        }
+        canvas.dataset.mapError=/authorization/i.test(error.message)?"auth":/quota/i.test(error.message)?"quota":/timeout|network|tiles/i.test(error.message)?"network":"initialization";
         const msg=el('div');msg.className='journey-map-error';msg.setAttribute('role','status');msg.append(el('strong',(provider==='naver'?'NAVER Maps':'Google Maps')+' · '+t('mapConnectionFailed')),el('p',t('mapRetryNote')));
         const retry=el('button',t('mapRetry'));retry.type='button';retry.onclick=()=>connect();msg.append(retry);
         if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();reset();ready=Promise.resolve();report('leaflet','fallback');};msg.append(alternative);}

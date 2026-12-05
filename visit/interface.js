@@ -4,8 +4,8 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
 import {translator} from './labels.js?v=20261204-10';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=20261205-mobile';
-import {openViewer} from '../routes/viewer.js?v=20261205-mobile';
+import {mountRoutes} from '../routes/interface.js?v=stable1';
+import {openViewer} from '../routes/viewer.js?v=stable1';
 import {labels as routeLabels} from '../routes/labels.js?v=20261205-mobile';
 const cleanupRoutes=new WeakMap();
 

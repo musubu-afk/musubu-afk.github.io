@@ -11,7 +11,7 @@ const data={
   availability:'yes',fee:'unknown',accessible:'mobility',
   lots:[
    // WGS84 points inside official parking parcels, computed from VWorld cadastral geometry (EPSG:5186).
-   lot(w('북문2주차장','北門第2駐車場','North Gate lot 2'),'충청남도 논산시 부적면 신풍리 824','unknown',{lat:36.18630559,lng:127.15365746,pnu:'4423035027108240000',detailsUrl:tap}),
+   lot(w('북문2주차장','北門第2駐車場','North Gate lot 2'),'충청남도 논산시 부적면 신풍리 824','unknown',{lat:36.18630559,lng:127.15365746,pnu:'4423035027108240000',detailsUrl:tap,carAccess:true}),
    lot(w('남문주차장','南門駐車場','South Gate lot'),'충청남도 논산시 가야곡면 종연리 148-4','unknown',{lat:36.17662631,lng:127.15863297,pnu:'4423040029101480004',detailsUrl:tap})
   ],
   note:w('교통약자 전용 주차장은 북문 쪽에 별도 안내되어 있습니다. 개별 요금은 관리사무실에 확인하세요.','移動に配慮が必要な方専用の駐車場は北門側に別途案内されています。各駐車場の料金は管理事務所へご確認ください。','A separate mobility-priority parking area is listed near the north entrance. Confirm individual lot fees with the management office.'),
@@ -41,8 +41,14 @@ const data={
  'ff718453-06a2-494b-930c-23d4b6a68e6a':{availability:'yes',fee:'unknown',sources:[ref(province(372),['parking:availability'])]},
  'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{
   availability:'yes',fee:'paid',accessible:'yes',
-  lots:[lot(w('오호리공원 유료주차장','大濠公園有料駐車場','Ohori Park paid parking'),'福岡県福岡市中央区大濠公園1','paid',{detailsUrl:'https://www.ohorikouen.jp/access/index.html',accessible:'yes',feeDetail:w('승용차 첫 2시간 220엔 · 이후 30분당 170엔','普通車 最初2時間220円・以降30分170円','Cars: ¥220 for first 2 hours, then ¥170/30 min')})],
-  sources:[ref('https://www.ohorikouen.jp/access/index.html',['parking:fee','parkingLots']),ref('https://search.ipos-land.jp/p/detailp.aspx?id=M29029351',['parking:accessible','parkingLots:address'])]
+  lots:[
+   // Official access page: the only official lot is on the north side. Its marker on the official access map
+   // matches OSM way 180240810 (amenity=parking, fee=yes); lat/lng is that polygon's centroid, checked 2026-12-06.
+   lot(w('오호리공원 유료주차장','大濠公園有料駐車場','Ohori Park paid parking'),'福岡県福岡市中央区大濠公園1','paid',{lat:33.5894868,lng:130.3764215,osmWay:180240810,carAccess:true,
+    location:w('공원 북쪽','公園北側','North side of the park'),
+    hours:w('5~9월 05:00~23:00 · 10~4월 07:00~23:00 (영업시간 외 입출고 불가) · 보통차 104대','5月〜9月 5:00〜23:00・10月〜4月 7:00〜23:00（営業時間外の入出庫不可）・普通車104台','May–Sep 5:00–23:00, Oct–Apr 7:00–23:00 (no entry or exit outside these hours) · 104 cars'),
+    detailsUrl:'https://www.ohorikouen.jp/access/index.html',accessible:'yes',feeDetail:w('승용차 첫 2시간 220엔 · 이후 30분당 170엔','普通車 最初2時間220円・以降30分170円','Cars: ¥220 for first 2 hours, then ¥170/30 min')})],
+  sources:[ref('https://www.ohorikouen.jp/access/index.html',['parking:fee','parkingLots','parkingLots:location','parkingLots:hours','parkingLots:capacity']),ref('https://www.openstreetmap.org/way/180240810',['parkingLots:coordinates']),ref('https://search.ipos-land.jp/p/detailp.aspx?id=M29029351',['parking:accessible','parkingLots:address'])]
  },
  '15450b80-c5a8-404f-9a23-3fd57acedae0':{
   availability:'yes',fee:'paid',nearby:true,

@@ -58,9 +58,10 @@ export function placePopup(canvas,spec,t){
   if(spec.kind==='stop')return null;
   const box=el('section','m4-card journey-pin-popup journey-place-popup'),body=el('div','m4-copy');
   const close=el('button','journey-place-close','×');close.type='button';close.setAttribute('aria-label',t('close'));
+  close.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   box.append(close);
-  const place=spec.placeId&&window.MUSUBU_EXPLORE?.places?.find(p=>p.id===spec.placeId);
-  const view=place&&window.MUSUBU_EXPLORE.view(place);
+  const place=spec.place||(spec.placeId&&window.MUSUBU_EXPLORE?.places?.find(p=>p.id===spec.placeId));
+  const view=place&&(place.shop_id?window.MUSUBU_I18N.shopView(place):window.MUSUBU_EXPLORE.view(place));
   const station=(spec.point.placeId||spec.point.id)==='Q623739';
   const src=station?'assets/map-thumbs/nonsan-station.jpg':place&&window.MUSUBU_MAP_UI_MODEL?.image(place,place.story_key&&document.getElementById('story-'+place.story_key)?.querySelector('.story-photo')?.getAttribute('src'));
   const media=el('div','journey-place-media');box.append(media);
@@ -71,23 +72,26 @@ export function placePopup(canvas,spec,t){
   }
   body.append(el('h3','',view?.name||spec.name||spec.role));
   const category=place&&window.MUSUBU_DISCOVERY?.listCategories().find(([id])=>id===window.MUSUBU_DISCOVERY.group(place));
-  if(category)body.append(el('small','',window.MUSUBU_I18N.t(category[1])));
+  const type=el('div','journey-place-type');
+  const typeName=station?t('railwayStation')+' · KTX':category?window.MUSUBU_I18N.t(category[1]):spec.category;
+  if(typeName){type.append(el('small','',typeName));body.append(type);}
   const metric=place&&window.MUSUBU_DISCOVERY?.metrics(place);
   if(metric?.count)body.append(el('small','','★ '+metric.rating.toFixed(1)+' ('+metric.count+')'));
   let href=spec.detail?.href;
   if(station){
-    body.append(el('small','',t('railwayStation')+' · KTX'),el('p','','충청남도 논산시 해월로 236-13'));
+    body.append(el('p','','충청남도 논산시 해월로 236-13'));
     href='https://www.nonsan.go.kr/kor/html/sub05/050707.html';
   }
   for(const line of spec.lines||[])if(line)body.append(el('p','',line));
   if(!href&&['start','end'].includes(spec.kind))href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(spec.point.lat+','+spec.point.lng);
   if(station){
     const credit=el('details','journey-photo-credit');
-    credit.append(el('summary','',t('photoCredit')));
+    const trigger=el('summary','journey-photo-trigger');trigger.setAttribute('aria-label',t('photoCredit'));trigger.title=t('photoCredit');
+    const icon=el('span','','i');icon.setAttribute('aria-hidden','true');trigger.append(icon);credit.append(trigger);
     const author=el('a','','Shinhee Kim');author.href='https://commons.wikimedia.org/wiki/File:%EB%85%BC%EC%82%B0%EC%97%AD_Nonsan_station.jpg';
     const license=el('a','','CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';
     for(const a of [author,license]){a.target='_blank';a.rel='noopener noreferrer';}
-    const notes=el('div','journey-photo-license');notes.append(author,' · ',license,' · '+t('photoThumbnail'));credit.append(notes);media.append(credit);
+    const notes=el('div','journey-photo-license');notes.append(author,' · ',license,' · '+t('photoThumbnail'));credit.append(notes);type.append(credit);
   }
   box.append(body);
   if(href||spec.onDirections){const actions=el('div','m4-card-actions'),a=el('a','',t('details')+' ↗');if(href){a.href=href;a.target='_blank';a.rel='noopener noreferrer';actions.append(a);}

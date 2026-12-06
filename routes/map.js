@@ -1,4 +1,5 @@
-import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=journey-polish1';
+import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
+import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=journey-poi1';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -54,7 +55,7 @@ export function makeMap(node,point,lang) {
   if(config.routeTileUrl){const layer=L.tileLayer(L.Browser.retina?config.routeRetinaTileUrl:config.routeTileUrl,{maxZoom:config.maxZoom,attribution:config.routeAttribution}).addTo(map);let failed=false;layer.on('tileerror',()=>{if(failed)return;failed=true;map.removeLayer(layer);fallback();});if(lang)localizeRouteMap(map,layer,config,lang);}else fallback();
   return map;
 }
-export function routeMap(node,q,result,t,options=[],active=0,onOption) {
+export function routeMap(node,q,result,t,places=[]) {
   const L=window.L,map=makeMap(node,q.destination,q.lang);
   L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
   const paths=routePaths(q,result);
@@ -66,8 +67,22 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
     if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false}).addTo(map);
     L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
   }
-  map.on('unload',()=>closePlacePopup(node));
-  for(const spec of routePins(q,result,t)){
+  const pins=routePins(q,result,t);
+  let parking=[];
+  const nearby=placeLayer(places,spec=>{
+    const button=placeMarker(spec);
+    L.DomEvent.disableClickPropagation(button);button.onclick=()=>select(spec);
+    const marker=L.marker(point(spec.point),{icon:L.divIcon({className:'journey-poi-leaflet',html:button,iconSize:[24,24]})}).addTo(map);
+    return ()=>marker.remove();
+  });
+  function refreshPlaces(){
+    const size=map.getSize();
+    nearby.refresh([...pins.map(pin=>pin.point),...parking],p=>map.latLngToContainerPoint(point(p)),
+      {zoom:map.getZoom(),width:size.x,height:size.y});
+  }
+  map.setPlaceParking=points=>{parking=points;refreshPlaces();};
+  map.on('unload',()=>{nearby.clear();closePlacePopup(node);});
+  for(const spec of pins){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
@@ -97,6 +112,6 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
       }
     }
   }
-  map.on('moveend',drawArrows);drawArrows();
+  map.on('moveend',()=>{drawArrows();refreshPlaces();});drawArrows();refreshPlaces();
   return map;
 }

@@ -1,4 +1,5 @@
-import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=journey-polish1';
+import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
+import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=journey-poi1';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -26,9 +27,11 @@ export const loadGoogleMaps=sdkLoader('google',()=>window.google?.maps,async (_,
   return url;
 });
 const latLng=([lng,lat])=>({lat,lng});
-export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,slot='viewer'){
+export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,slot='viewer',places=[]){
   let host,map,cancelWait;let active=true,gm,highlighted,pin,userDot,userAccuracy,info,focusedStop;
   const overlays=[],handlers=[],lots=[];
+  let nearbyProjection,placePins=[];
+  const nearby=placeLayer(places,addPlace);
   const controls=mapControls(locate,t,delta=>{if(active&&map)map.setZoom(map.getZoom()+delta);});
   function line(coords,color,dotted=false,weight=5,arrows=false){
     if(!coords||coords.length<2)return;
@@ -65,6 +68,26 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     overlay.setMap(map);overlays.push(overlay);
     return overlay;
   }
+  function addPlace(spec){
+    const button=placeMarker(spec),overlay=new gm.OverlayView();
+    gm.OverlayView.preventMapHitsAndGesturesFrom(button);
+    button.onclick=()=>select(spec);
+    overlay.onAdd=()=>overlay.getPanes().overlayMouseTarget.append(button);
+    overlay.draw=()=>{
+      const pixel=overlay.getProjection().fromLatLngToDivPixel(new gm.LatLng(spec.point));
+      if(pixel){button.style.left=pixel.x+'px';button.style.top=pixel.y+'px';}
+    };
+    overlay.onRemove=()=>button.remove();
+    overlay.setMap(map);
+    return ()=>overlay.setMap(null);
+  }
+  function refreshPlaces(){
+    const projection=nearbyProjection?.getProjection();
+    if(!projection)return;
+    const occupied=[...placePins,...lots.map(l=>l.getPosition())];
+    nearby.refresh(occupied,p=>projection.fromLatLngToContainerPixel(new gm.LatLng(p))||{x:Infinity,y:Infinity},
+      {zoom:map.getZoom(),width:host.clientWidth,height:host.clientHeight});
+  }
   function select(spec,pan=false){
     focusedStop?.setMap(null);focusedStop=null;
     if(pan||spec.kind==='stop')map.panTo(spec.point);
@@ -89,10 +112,18 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
         if(!path.dotted)line(path.coordinates,routeOutline,false,width+2);
         line(path.coordinates,path.color,path.dotted,width,!path.dotted);
       }
-      for(const spec of routePins(q,r,t))marker(spec);
+      const pins=routePins(q,r,t);placePins=pins.map(spec=>spec.point);
+      for(const spec of pins)marker(spec);
     }
-    handlers.push(map.addListener('idle',()=>{arrangeLabels(canvas);}));
-    handlers.push(map.addListener('click',e=>onPick(e.latLng.toJSON())));return new Promise((resolve,reject)=>{
+    if(places.length){
+      nearbyProjection=new gm.OverlayView();
+      nearbyProjection.onAdd=()=>{};
+      nearbyProjection.onRemove=nearby.clear;
+      nearbyProjection.draw=refreshPlaces;
+      nearbyProjection.setMap(map);
+    }
+    handlers.push(map.addListener('idle',()=>{arrangeLabels(canvas);refreshPlaces();}));
+    handlers.push(map.addListener('click',e=>{if(e.placeId)closePlacePopup(canvas);if(e.latLng)onPick(e.latLng.toJSON());}));return new Promise((resolve,reject)=>{
       function finish(error){
         clearTimeout(timer); listener.remove(); cancelWait=null;
         window.removeEventListener('musubu:map-auth-error',auth);
@@ -115,9 +146,9 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     highlight(coords){if(gm){highlighted?.setMap(null);highlighted=line(coords,'#6FB482',false,8);fit(coords.map(latLng));}},
     focusStop(spec){if(gm&&active)select(spec,true);},
     clearSelection(){pin?.setMap(null);pin=null;},
-    clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));},
-    parking(p,showCard){if(!gm)return null;const m=new gm.Marker({map,position:p,title:p.name,label:{text:'P',color:'white',fontWeight:'bold'},icon:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2}});lots.push(m);const show=()=>{info?.close();map.setCenter(p);map.setZoom(16);showCard();};handlers.push(m.addListener('click',show));return {show};},
+    clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));refreshPlaces();},
+    parking(p,showCard){if(!gm)return null;const m=new gm.Marker({map,position:p,title:p.name,label:{text:'P',color:'white',fontWeight:'bold'},icon:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2}});lots.push(m);refreshPlaces();const show=()=>{info?.close();map.setCenter(p);map.setZoom(16);showCard();};handlers.push(m.addListener('click',show));return {show};},
     fitParking(ps){if(ps.length===1){map.setCenter(ps[0]);map.setZoom(16);}else fit(ps);},
-    close(){active=false;cancelWait?.();controls.remove();info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);focusedStop?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&map&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
+    close(){active=false;nearby.clear();nearbyProjection?.setMap(null);cancelWait?.();controls.remove();info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of overlays)o.setMap(null);pin?.setMap(null);focusedStop?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&map&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
   };
 }

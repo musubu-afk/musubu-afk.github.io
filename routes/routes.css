@@ -528,31 +528,36 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-google-pin.alighting>.journey-pin-label{bottom:auto;top:100%}
 
 .travel-canvas .journey-place-popup{
-  bottom:32px;left:8px;width:max-content;max-width:min(360px,calc(100% - 104px));
+  bottom:32px;left:8px;width:max-content;max-width:min(370px,calc(100% - 104px));
   max-height:calc(100% - 42px);box-sizing:border-box;color:#263b2e;
-  grid-template-columns:78px minmax(0,1fr);align-items:start;padding:12px;min-width:min(250px,calc(100% - 104px));
+  --journey-cover:104px;grid-template-columns:var(--journey-cover) minmax(0,1fr);align-items:start;padding:12px;min-width:min(250px,calc(100% - 104px));
 }
-.travel-canvas .journey-place-popup .m4-copy{padding-right:28px;min-width:0}
+.travel-canvas .journey-place-popup .m4-copy{padding-right:33px;min-width:0}
 .journey-place-popup .m4-copy p{word-break:keep-all;overflow-wrap:anywhere}
 .journey-place-media{min-width:0;align-self:start}
-.journey-place-media .m4-cover{display:block}
-.journey-place-media:has(.journey-photo-credit) img{object-fit:contain}
-@media(max-width:600px){.travel-canvas .journey-place-popup{grid-template-columns:64px minmax(0,1fr)}}
+.journey-place-media .m4-cover{display:block;width:var(--journey-cover);height:var(--journey-cover);object-fit:contain;background:#f1f5f1}
+@media(max-width:600px){.travel-canvas .journey-place-popup{--journey-cover:84px}}
 
 .travel-canvas .journey-place-popup .m4-card-actions{grid-column:1/-1;display:flex}
+.travel-canvas .journey-place-popup .m4-card-actions>*{flex:1;min-width:0;text-align:center}
 .travel-canvas .journey-place-popup .m4-card-actions a{min-height:36px;padding:5px 12px;font-size:13px}
 .journey-live-status[data-live=true]{color:#176d42;font-weight:700}
 .journey-three .journey-timeline .journey-terminal .journey-place-action{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 
-.travel-canvas .journey-place-popup>button:first-child{position:absolute;z-index:1;right:2px;top:2px;width:30px;height:30px;padding:0;border:0;background:transparent;color:#335743;font-size:20px}
+.travel-canvas .journey-place-popup>button:first-child{position:absolute;z-index:1;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#335743}
 
 .journey-place-popup .m4-copy>small{display:block}
 
-.journey-place-symbol{display:grid;place-items:center;background:#edf4f0;color:#285947;font-weight:700;font-size:25px}
+.journey-place-media .journey-place-symbol{display:grid;place-items:center;background:#edf4f0;color:#285947;font-weight:700;font-size:25px}
 .journey-place-symbol:empty::before{content:"";width:16px;height:16px;border:2px solid currentColor;border-radius:50% 50% 0 50%;transform:rotate(45deg)}
-.journey-photo-credit{font-size:10px;line-height:1.4;color:#405a4b;margin:3px 0 0}
-.journey-photo-credit summary{cursor:pointer;text-decoration:underline}
-.journey-photo-license{overflow-wrap:anywhere;margin-top:3px}
+.journey-place-type{display:flex;align-items:center;gap:3px;flex-wrap:wrap;color:#405a4b}
+.journey-photo-credit{position:relative;font-size:11px;color:#405a4b}
+.travel-viewer .journey-photo-credit{margin:0}
+.journey-photo-trigger{cursor:pointer;display:grid;place-items:center;width:30px;height:30px;list-style:none}
+.journey-photo-trigger::-webkit-details-marker{display:none}
+.journey-photo-trigger span{display:grid;place-items:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-size:11px;font-weight:700;line-height:1}
+.journey-photo-license{overflow-wrap:anywhere;padding:4px 0;line-height:1.45}
+
 .journey-route-credit{display:flex;gap:2px 9px;flex-wrap:wrap;padding:4px 0;font-size:11px}
 .travel-viewer:has(.travel-canvas[data-map-provider="google"][data-map-state="ready"]) .journey-google-credit-name{display:none}
 
@@ -561,3 +566,12 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-three .journey-timeline .journey-separate-walk{padding:2px 0;border:0;background:none;text-decoration:underline;color:#285947}
 
 .journey-step-metrics[hidden]{display:none}
+
+.travel-canvas button.journey-poi-marker{
+  position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);
+  width:24px;height:24px;min-width:0;padding:3px;border:1px solid #4e7860;border-radius:8px;
+  background:white;color:#285947;cursor:pointer;font-size:12px;font-weight:700;z-index:2
+}
+.journey-native-host button.journey-poi-marker,.journey-poi-leaflet button.journey-poi-marker{transform:none}
+.travel-canvas button.journey-poi-marker.parking{background:#426eaa;color:white;border-color:white}
+.journey-poi-marker svg{width:15px;height:15px}

@@ -1,17 +1,17 @@
-import {busQuery,stopDisclosure} from './stops.js?v=journey-polish1';
-import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-polish1';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-polish1';
-import {loadNaverMaps} from './naver-map.js?v=journey-polish1';
-import {loadGoogleMaps} from './google-map.js?v=journey-polish1';
+import {busQuery,stopDisclosure} from './stops.js?v=journey-poi1';
+import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-poi1';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-poi1';
+import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
+import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
-import {modeKinds,modeIcon} from './mode-icons.js?v=journey-polish1';
+import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
 import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=journey-polish1';
-import {mountPointMap} from './point-map.js?v=journey-polish1';
-import {labels} from './labels.js?v=journey-polish1';
+import {openViewer} from './viewer.js?v=journey-poi1';
+import {mountPointMap} from './point-map.js?v=journey-poi1';
+import {labels} from './labels.js?v=journey-poi1';
 import {stepArrow,turnKind} from './directions.js';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=journey-polish1';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=journey-poi1';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);

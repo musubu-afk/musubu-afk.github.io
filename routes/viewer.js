@@ -1,12 +1,13 @@
-import {placePopup} from './route-map-style.js?v=journey-polish1';
-import {scheduled} from './live-arrivals.js?v=journey-polish1';
-import {modeKinds,modeIcon} from './mode-icons.js?v=journey-polish1';
-import {mobileJourneyLayout} from './mobile-layout.js?v=journey-polish1';
-import {googleMap} from './google-map.js?v=journey-polish1';
-import {naverMap} from './naver-map.js?v=journey-polish1';
+import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
+import {placePopup} from './route-map-style.js?v=journey-poi1';
+import {scheduled} from './live-arrivals.js?v=journey-poi1';
+import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
+import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
+import {googleMap} from './google-map.js?v=journey-poi1';
+import {naverMap} from './naver-map.js?v=journey-poi1';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
-import {makeMap,routeMap} from './map.js?v=journey-polish1';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=journey-polish1';
+import {makeMap,routeMap} from './map.js?v=journey-poi1';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=journey-poi1';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
@@ -27,11 +28,13 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   canvas.dataset.mapProvider=provider;canvas.dataset.mapState='loading';
   const report=(actual,state,reason='')=>{if(!dlg.open)return;canvas.dataset.mapProvider=actual;canvas.dataset.mapState=state;onMapStatus?.({expected:provider,actual,state,reason});};
   const mq=q||{origin:point,destination:point,region:regionId,lang},mr=r||{geometry:null,legs:[]};
+  const routePlaceIds=new Set([q?.origin,q?.destination].map(p=>p?.placeId||(p?.edited?null:p?.id)));
+  const places=q&&!standalone?nearbyPlaces(regionId,lang,t,parkingInfo?.lots).filter(p=>!routePlaceIds.has(p.key)):[];
   const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
   function initLeaflet(){
     if(!dlg.open)return;
     canvas.replaceChildren();
-    map=point?makeMap(canvas,point,lang):routeMap(canvas,q,r,t,routeOptions,index,onOption);
+    map=point?makeMap(canvas,point,lang):routeMap(canvas,q,r,t,places);
     if(point)window.L.circleMarker([point.lat,point.lng],{color:'#335743'}).addTo(map);
     map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
     const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);
@@ -43,7 +46,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   if(provider==='leaflet'){initLeaflet();report('leaflet','fallback');ready=Promise.resolve();}
   else{
     function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');
-      const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId);g=attempt;
+      const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,'viewer',places):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId,places);g=attempt;
       ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt)report(provider,'ready');}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
         if(allowRetry && /timeout|network error|tiles not loaded/i.test(error.message)){
           return new Promise(resolve=>setTimeout(resolve,800)).then(()=>{if(dlg.open&&!g){connect(false);return ready;}});
@@ -108,14 +111,15 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
       };
     }
   }
-  let parkingCard;
-  function clearParking(){parkingCard?.close();g?.clearParking?.();parkingGroup?.remove();parkingGroup=null;}
+  let parkingCard;const displayedParking=[];
+  function clearParking(){parkingCard?.close();g?.clearParking?.();parkingGroup?.remove();parkingGroup=null;displayedParking.length=0;map?.setPlaceParking?.(displayedParking);}
   function parkingMarker(p,onDirections){
-    const detail=p.detailsUrl||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.lat+','+p.lng);
+    const detail=parkingDetailsUrl(p);
     const showCard=()=>{parkingCard=placePopup(canvas,{point:p,name:p.name||t('lot'),kind:'parking',
-      lines:[t('lot'),p.address,p.description],detail:{href:detail},onDirections},t);};
+      category:t('lot'),lines:[p.address,p.description],detail:{href:detail},onDirections},t);};
     if(g)return g.parking(p,showCard);
     if(!map)return null;
+    displayedParking.push(p);map.setPlaceParking?.(displayedParking);
     if(!parkingGroup)parkingGroup=window.L.layerGroup().addTo(map);
     const marker=window.L.marker([p.lat,p.lng],{icon:window.L.divIcon({className:'journey-parking',html:'P',iconSize:[24,24]}),title:p.name||t('lot')}).addTo(parkingGroup);
     const show=()=>{map.setView(marker.getLatLng(),16);showCard();};

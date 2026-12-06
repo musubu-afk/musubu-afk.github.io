@@ -1,5 +1,3 @@
-import {timeText,distanceText} from './summary.js';
-
 export const routeOutline='#5FA674';
 const routeFill='#7FBF90';
 
@@ -17,8 +15,8 @@ export function routePaths(q,route){
 
 export function routePins(q,route,t){
   const pins=[
-    {point:q.origin,role:t('depart'),name:q.origin.name,kind:'start',lines:[t('depart'),q.origin.address].filter(Boolean)},
-    {point:q.destination,role:t('arrive'),name:q.destination.name,kind:'end',lines:[t('arrive'),q.destination.address,q.destination.accessNote].filter(Boolean)}
+    {point:q.origin,role:t('depart'),name:q.origin.name,kind:'start',lines:[q.origin.address].filter(Boolean)},
+    {point:q.destination,role:t('arrive'),name:q.destination.name,kind:'end',lines:[q.destination.address,q.destination.accessNote].filter(Boolean)}
   ];
   for(const pin of pins){
     const id=pin.point.placeId||(pin.point.edited?null:pin.point.id);
@@ -29,14 +27,10 @@ export function routePins(q,route,t){
   }
   const legs=route.legs||[];
   for(const [i,leg] of legs.entries()){
-    const upcoming=legs.slice(i+1);
-    const nextRide=upcoming.findIndex(l=>l.mode!=='walk');
-    const walks=(nextRide<0?upcoming:upcoming.slice(0,nextRide)).filter(l=>l.mode==='walk');
-    const remaining=nextRide<0&&walks.length&&walks.every(l=>Number.isFinite(l.distanceM)&&Number.isFinite(l.durationS))
-      ? t('walk')+' '+distanceText(walks.reduce((a,l)=>a+l.distanceM,0),q.lang)+' · '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t):'';
-    for(const [coordinate,name,role,stamp,extra,position] of [[leg.boardPoint,leg.board,t('board'),leg.departAt,'','boarding'],[leg.alightPoint,leg.alight,t('alight'),leg.arriveAt,remaining,'alighting']]){
-      if(!coordinate?.every(Number.isFinite)||coordinate.length!==2)continue;
-      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,legIndex:i,label:position==='boarding'&&leg.label?role+' · '+leg.label.split(/[（(]/)[0]:role,name,position,kind:'stop',lines:[leg.label&&leg.label.split(/[（(]/)[0]+' · '+role,stamp&&serviceTime(stamp,q),position==='boarding'&&Number.isFinite(leg.stops)&&t('stopCount')+' '+leg.stops,extra].filter(Boolean)});
+    for(const [coordinate,name,role,position] of [[leg.boardPoint,leg.board,t('board'),'boarding'],[leg.alightPoint,leg.alight,t('alight'),'alighting']]){
+      if(coordinate?.length!==2||!coordinate.every(Number.isFinite))continue;
+      const label=position==='boarding'&&leg.label?role+' · '+leg.label.split(/[（(]/)[0]:role;
+      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,label,name,legIndex:i,position,kind:'stop'});
     }
   }
   return pins;
@@ -57,9 +51,11 @@ export function arrangeLabels(canvas){
   }
 }
 const activeCards=new WeakMap();
+export function closePlacePopup(canvas){activeCards.get(canvas)?.close();}
 export function placePopup(canvas,spec,t){
   const el=(tag,cls,text)=>{const item=document.createElement(tag);item.className=cls;if(text)item.textContent=text;return item;};
-  activeCards.get(canvas)?.close();
+  closePlacePopup(canvas);
+  if(spec.kind==='stop')return null;
   const box=el('section','m4-card journey-pin-popup journey-place-popup'),body=el('div','m4-copy');
   const close=el('button','journey-place-close','×');close.type='button';close.setAttribute('aria-label',t('close'));
   box.append(close);
@@ -67,10 +63,12 @@ export function placePopup(canvas,spec,t){
   const view=place&&window.MUSUBU_EXPLORE.view(place);
   const station=(spec.point.placeId||spec.point.id)==='Q623739';
   const src=station?'assets/map-thumbs/nonsan-station.jpg':place&&window.MUSUBU_MAP_UI_MODEL?.image(place,place.story_key&&document.getElementById('story-'+place.story_key)?.querySelector('.story-photo')?.getAttribute('src'));
-  if(src){const cover=el('img','m4-cover');cover.alt='';cover.src=src;cover.onerror=()=>{cover.remove();box.classList.add('m4-no-photo');};box.append(cover);}else if(spec.kind==='parking'||spec.kind==='start'||spec.kind==='end'){
+  const media=el('div','journey-place-media');box.append(media);
+  if(src){const cover=el('img','m4-cover');cover.alt='';cover.src=src;cover.onerror=()=>{cover.replaceWith(placeEmblem());};media.append(cover);}else media.append(placeEmblem());
+  function placeEmblem(){
     const emblem=el('span','m4-cover journey-place-symbol',spec.kind==='parking'?'P':'');
-    emblem.setAttribute('aria-hidden','true');box.append(emblem);
-  }else box.classList.add('m4-no-photo');
+    emblem.setAttribute('aria-hidden','true');return emblem;
+  }
   body.append(el('h3','',view?.name||spec.name||spec.role));
   const category=place&&window.MUSUBU_DISCOVERY?.listCategories().find(([id])=>id===window.MUSUBU_DISCOVERY.group(place));
   if(category)body.append(el('small','',window.MUSUBU_I18N.t(category[1])));
@@ -81,23 +79,21 @@ export function placePopup(canvas,spec,t){
     body.append(el('small','',t('railwayStation')+' · KTX'),el('p','','충청남도 논산시 해월로 236-13'));
     href='https://www.nonsan.go.kr/kor/html/sub05/050707.html';
   }
-  for(const line of spec.lines||[spec.role])if(line)body.append(el('div','',line));
+  for(const line of spec.lines||[])if(line)body.append(el('p','',line));
   if(!href&&['start','end'].includes(spec.kind))href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(spec.point.lat+','+spec.point.lng);
-  const live=spec.position==='boarding'&&canvas.closest('dialog')?.querySelector('.journey-detail-pane [data-leg="'+spec.legIndex+'"] .journey-live-status');
-  const value=el('div','journey-live-status');const sync=()=>{value.textContent=live.textContent;value.dataset.live=live.dataset.live||'false';};
-  if(live){body.append(value);sync();live.addEventListener('arrival-update',sync);}
   if(station){
-    const credit=el('small','journey-photo-credit');
+    const credit=el('details','journey-photo-credit');
+    credit.append(el('summary','',t('photoCredit')));
     const author=el('a','','Shinhee Kim');author.href='https://commons.wikimedia.org/wiki/File:%EB%85%BC%EC%82%B0%EC%97%AD_Nonsan_station.jpg';
     const license=el('a','','CC BY-SA 4.0');license.href='https://creativecommons.org/licenses/by-sa/4.0/';
     for(const a of [author,license]){a.target='_blank';a.rel='noopener noreferrer';}
-    credit.append(author,' · ',license);body.append(credit);
+    const notes=el('div','journey-photo-license');notes.append(author,' · ',license,' · '+t('photoThumbnail'));credit.append(notes);media.append(credit);
   }
   box.append(body);
   if(href||spec.onDirections){const actions=el('div','m4-card-actions'),a=el('a','',t('details')+' ↗');if(href){a.href=href;a.target='_blank';a.rel='noopener noreferrer';actions.append(a);}
     if(spec.onDirections){const route=el('button','',t('to')+' · '+t('search'));route.type='button';route.onclick=spec.onDirections;actions.append(route);}
     box.append(actions);}
-  function dismiss(){if(live)live.removeEventListener('arrival-update',sync);box.remove();}
+  function dismiss(){if(activeCards.get(canvas)===card)activeCards.delete(canvas);box.remove();}
   const card={close:dismiss};close.onclick=dismiss;canvas.append(box);activeCards.set(canvas,card);return card;
 }
 export function serviceTime(stamp,q){
@@ -108,19 +104,34 @@ export function serviceTime(stamp,q){
   return new Intl.DateTimeFormat(q.lang,options).format(date);
 }
 
-export function directionMarkers(path,zoom){
-  const spacing=96,scale=256*2**zoom/360;
-  let remaining=spacing;const arrows=[];
-  for(let i=1;i<path.length&&arrows.length<90;i++){
-    const [x,y]=path[i-1],[endX,endY]=path[i],dx=endX-x,dy=endY-y;
-    const vertical=dy/Math.cos(y*Math.PI/180),length=Math.hypot(dx,vertical)*scale;
+export function directionMarkers(points,width,height){
+  const spacing=96,margin=12,result=[];
+  let distance=0,lastDrawn=-Infinity;
+  for(let i=1;i<points.length&&result.length<110;i++){
+    const {x,y}=points[i-1],dx=points[i].x-x,dy=points[i].y-y;
+    const length=Math.hypot(dx,dy);
     if(!length)continue;
-    while(remaining<=length&&arrows.length<90){
-      const fraction=remaining/length;
-      arrows.push({lat:y+dy*fraction,lng:x+dx*fraction,angle:Math.atan2(-vertical,dx)*180/Math.PI});
-      remaining+=spacing;
+    let enter=0,exit=1;
+    for(const [start,delta,limit] of [[x,dx,width],[y,dy,height]]){
+      if(delta===0){if(start < -margin||start > limit+margin)exit=-1;continue;}
+      const a=(-margin-start)/delta,b=(limit+margin-start)/delta;
+      enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
     }
-    remaining-=length;
+    const visibleStart=distance+enter*length,visibleEnd=distance+exit*length;
+    let next=Math.max(lastDrawn+spacing,spacing/2+Math.max(0,Math.ceil((visibleStart-spacing/2)/spacing))*spacing);
+    while(enter<=exit&&next<=visibleEnd&&result.length<110){
+      const ratio=(next-distance)/length;
+      result.push({x:x+ratio*dx,y:y+ratio*dy,angle:Math.atan2(dy,dx)*180/Math.PI});
+      lastDrawn=next;next+=spacing;
+    }
+    distance+=length;
   }
-  return arrows;
+  return result;
+}
+export function directionIcon(angle){
+  const icon=document.createElement('span');
+  icon.className='journey-native-arrow';
+  icon.style.transform='rotate('+angle+'deg)';
+  icon.innerHTML='<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M3 2 L6 5 L3 8" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return icon;
 }

@@ -8,7 +8,9 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
   const count=Number.isFinite(leg.stops)?leg.stops:null;
   if(count===null&&!names.length&&!lookup)return null;
   const row=el('li');row.className='journey-stop-disclosure';
-  const panel=el('details'),summary=el('summary',count===null?t('routeStops'):lang==='ko'?count+t('stopMove'):t('stopCount')+' '+count);
+  const stopCount=n=>lang==='ko'?n+t('stopMove'):t('stopCount')+' '+n;
+  // Google's count can differ from the verified TAGO boarding-to-alighting sequence.
+  const panel=el('details'),summary=el('summary',lookup||count===null?t('routeStops'):stopCount(count));
   const status=el('small');status.setAttribute('role','status');
   const list=el('ol');list.className='journey-stop-list';panel.append(summary,status,list);row.append(panel);
   const knownStops=[leg.board,...names,leg.alight].filter(Boolean).map((name,order)=>({name,order}));
@@ -37,10 +39,10 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
       if(!result?.ok||!result.stops?.length){status.textContent=t(({provider_auth:'stopAuth',quota:'stopQuota',upstream:'stopRetry',no_match:'stopNoMatch'})[result?.reason]||'stopUnknown');return;}
       show(result.stops);loaded=true;
       const tagoCount=result.stops.length-1;
-      summary.textContent=lang==='ko'?tagoCount+t('stopMove'):t('stopCount')+' '+tagoCount;status.textContent='';
+      summary.textContent=stopCount(tagoCount);status.textContent='';
       const source=row.closest('.travel-card')?.querySelector('.journey-source-body');
       if(source&&!source.querySelector('[data-tago]')){
-        const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(' · ',link);
+        const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(link);
       }
     }catch{status.textContent=t('stopRetry');}
     finally{pending=false;}

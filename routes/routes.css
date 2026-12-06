@@ -495,7 +495,9 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-pin-wrap>i{display:block;width:16px;height:16px;margin:2px;border:2px solid white;border-radius:50%;background:#256342;box-sizing:border-box}
 .journey-pin-wrap.start>i{background:#1761bb}
 .journey-pin-wrap.stop>i{background:white;border-color:#256342}
-.journey-native-arrow{display:block;width:10px;height:16px;text-align:center;color:white;font:bold 17px/16px sans-serif}
+.journey-native-arrow{display:block;width:10px;height:10px;pointer-events:none}
+.journey-native-arrow svg{display:block}
+.journey-stop-highlight{display:block;width:22px;height:22px;border:2px solid #256342;border-radius:50%;box-sizing:border-box;pointer-events:none}
 .journey-pin-popup{padding:4px;line-height:1.45;color:#263b2e}
 
 .journey-three .route-viewer-form .travel-modes button{white-space:nowrap;padding-inline:4px}
@@ -525,19 +527,37 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 
 .journey-google-pin.alighting>.journey-pin-label{bottom:auto;top:100%}
 
-.travel-canvas .journey-place-popup{bottom:32px;left:8px;width:min(360px,calc(100% - 104px));max-height:calc(100% - 42px);box-sizing:border-box;color:#263b2e;padding-right:32px}
+.travel-canvas .journey-place-popup{
+  bottom:32px;left:8px;width:max-content;max-width:min(360px,calc(100% - 104px));
+  max-height:calc(100% - 42px);box-sizing:border-box;color:#263b2e;
+  grid-template-columns:78px minmax(0,1fr);align-items:start;padding:12px;min-width:min(250px,calc(100% - 104px));
+}
+.travel-canvas .journey-place-popup .m4-copy{padding-right:28px;min-width:0}
+.journey-place-popup .m4-copy p{word-break:keep-all;overflow-wrap:anywhere}
+.journey-place-media{min-width:0;align-self:start}
+.journey-place-media .m4-cover{display:block}
+.journey-place-media:has(.journey-photo-credit) img{object-fit:contain}
+@media(max-width:600px){.travel-canvas .journey-place-popup{grid-template-columns:64px minmax(0,1fr)}}
+
 .travel-canvas .journey-place-popup .m4-card-actions{grid-column:1/-1;display:flex}
-.travel-canvas .journey-place-popup .m4-card-actions a{min-height:32px;padding:4px 12px}
+.travel-canvas .journey-place-popup .m4-card-actions a{min-height:36px;padding:5px 12px;font-size:13px}
 .journey-live-status[data-live=true]{color:#176d42;font-weight:700}
 .journey-three .journey-timeline .journey-terminal .journey-place-action{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
 
-.travel-canvas .journey-place-popup>button:first-child{position:absolute;right:2px;top:2px;width:30px;height:30px;padding:0;border:0;background:transparent;color:#335743;font-size:20px}
+.travel-canvas .journey-place-popup>button:first-child{position:absolute;z-index:1;right:2px;top:2px;width:30px;height:30px;padding:0;border:0;background:transparent;color:#335743;font-size:20px}
 
 .journey-place-popup .m4-copy>small{display:block}
 
 .journey-place-symbol{display:grid;place-items:center;background:#edf4f0;color:#285947;font-weight:700;font-size:25px}
 .journey-place-symbol:empty::before{content:"";width:16px;height:16px;border:2px solid currentColor;border-radius:50% 50% 0 50%;transform:rotate(45deg)}
-.journey-photo-credit{font-size:10px;line-height:1.4}
+.journey-photo-credit{font-size:10px;line-height:1.4;color:#405a4b;margin:3px 0 0}
+.journey-photo-credit summary{cursor:pointer;text-decoration:underline}
+.journey-photo-license{overflow-wrap:anywhere;margin-top:3px}
+.journey-route-credit{display:flex;gap:2px 9px;flex-wrap:wrap;padding:4px 0;font-size:11px}
+.travel-viewer:has(.travel-canvas[data-map-provider="google"][data-map-state="ready"]) .journey-google-credit-name{display:none}
+
 .travel-canvas .journey-place-popup .m4-card-actions{flex-wrap:wrap}
 
 .journey-three .journey-timeline .journey-separate-walk{padding:2px 0;border:0;background:none;text-decoration:underline;color:#285947}
+
+.journey-step-metrics[hidden]{display:none}

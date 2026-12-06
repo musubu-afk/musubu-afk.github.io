@@ -1,6 +1,10 @@
 const copy={
  excludesWait:['대기시간 제외','待ち時間を除く','Excludes waiting'],
  travelTimeNote:['표시된 이동시간에는 대기시간이 포함되지 않습니다.','表示の移動時間には待ち時間が含まれません。','Travel time excludes waiting.'],
+ photoCredit:['사진 출처','写真出典','Photo credit'],
+ photoThumbnail:['축소본','縮小版','Resized thumbnail'],
+ viewWalk:['도보 경로 보기 ↗','徒歩ルートを見る ↗','View walking route ↗'],
+ walkEstimate:['별도 도보 경로의 시간·거리는 대중교통 여정의 예상치와 다를 수 있습니다.','この徒歩ルートの時間と距離は公共交通ルートの見積もりと異なる場合があります。','Time and distance for this walking route may differ from the transit estimate.'],
  separateWalk:['별도 도보 안내','別の徒歩案内','Separate walking directions'],
  railwayStation:['철도역','鉄道駅','Railway station'],
  noShape:['상세 경로 미제공','詳細経路なし','Detailed path unavailable'],

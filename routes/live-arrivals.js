@@ -1,5 +1,5 @@
-import {serviceTime} from './route-map-style.js?v=journey-detail2';
-import {busQuery} from './stops.js?v=journey-detail2';
+import {serviceTime} from './route-map-style.js?v=journey-polish1';
+import {busQuery} from './stops.js?v=journey-polish1';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],
@@ -52,7 +52,7 @@ export function trackArrivals(entries,q,cache){
       if(remaining>=0){
         const source=element.closest('.travel-card')?.querySelector('.journey-source-body');
         if(source&&!source.querySelector('[data-arrival-source]')){
-          const link=document.createElement('a');link.href='https://www.data.go.kr/data/15098530/openapi.do';link.textContent='TAGO';link.target='_blank';link.rel='noopener noreferrer';link.dataset.arrivalSource='';source.append(' · ',link);
+          const link=document.createElement('a');link.href='https://www.data.go.kr/data/15098530/openapi.do';link.textContent='TAGO';link.target='_blank';link.rel='noopener noreferrer';link.dataset.arrivalSource='';source.append(link);
         }
       }
       element.dispatchEvent(new Event('arrival-update'));

@@ -1,11 +1,11 @@
-import {visitProfile} from './catalog.js?v=journey-detail2';
-import {parkingSummary,lotFeeKey} from './parking.js?v=journey-detail2';
+import {visitProfile} from './catalog.js?v=journey-polish1';
+import {parkingSummary,lotFeeKey} from './parking.js?v=journey-polish1';
 import {forecast, sky, validCoordinates} from './weather.js';
-import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-detail2';
-import {translator} from './labels.js?v=journey-detail2';
+import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-polish1';
+import {translator} from './labels.js?v=journey-polish1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=journey-detail2';
-import {openViewer} from '../routes/viewer.js?v=journey-detail2';
+import {mountRoutes} from '../routes/interface.js?v=journey-polish1';
+import {openViewer} from '../routes/viewer.js?v=journey-polish1';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();
 

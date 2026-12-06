@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,placePopup,directionMarkers} from './route-map-style.js?v=journey-detail2';
+import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=journey-polish1';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -66,32 +66,37 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
     if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false}).addTo(map);
     L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
   }
-  let card;const show=spec=>{card?.close();card=placePopup(node,spec,t);};map.on('unload',()=>card?.close());
+  map.on('unload',()=>closePlacePopup(node));
   for(const spec of routePins(q,result,t)){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
       .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-6],className:'journey-pin-label '+spec.kind})
-      .on('click',()=>show(spec)).bringToFront();
+      .on('click',()=>select(spec)).bringToFront();
   }
   let selectedStop;
-  map.focusRouteStop=spec=>{
-    selectedStop?.remove();
-    selectedStop=L.circleMarker(point(spec.point),{radius:8,color:'#256342',fillColor:'white',fillOpacity:1}).addTo(map);
-    map.panTo(point(spec.point));show(spec);
-  };
+  function select(spec,pan=false){
+    selectedStop?.remove();selectedStop=null;
+    if(pan||spec.kind==='stop')map.panTo(point(spec.point));
+    if(spec.kind==='stop'){
+      closePlacePopup(node);
+      selectedStop=L.circleMarker(point(spec.point),{radius:10,color:'#256342',weight:2,fill:false,interactive:false}).addTo(map);
+    }else placePopup(node,spec,t);
+  }
+  map.focusRouteStop=spec=>select(spec,true);
   map.fitBounds(bounds,{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});
   const arrows=L.layerGroup().addTo(map);
   function drawArrows(){
     arrows.clearLayers();
     for(const path of paths.filter(path=>!path.dotted)){
-      for(const p of directionMarkers(path.coordinates,map.getZoom())){
-        const arrow=document.createElement('span');
-        arrow.className='journey-native-arrow';arrow.textContent='›';arrow.style.transform='rotate('+p.angle+'deg)';
-        L.marker([p.lat,p.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'journey-map-arrow',html:arrow,iconSize:[10,16],iconAnchor:[5,8]})}).addTo(arrows);
+      const size=map.getSize();
+      const pixels=path.coordinates.map(([lng,lat])=>map.latLngToContainerPoint([lat,lng]));
+      for(const p of directionMarkers(pixels,size.x,size.y)){
+        L.marker(map.containerPointToLatLng([p.x,p.y]),{interactive:false,keyboard:false,
+          icon:L.divIcon({className:'journey-map-arrow',html:directionIcon(p.angle),iconSize:[10,10],iconAnchor:[5,5]})}).addTo(arrows);
       }
     }
   }
-  map.on('zoomend',drawArrows);drawArrows();
+  map.on('moveend',drawArrows);drawArrows();
   return map;
 }

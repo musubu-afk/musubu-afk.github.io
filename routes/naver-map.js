@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,placePopup,arrangeLabels,directionMarkers} from './route-map-style.js?v=journey-live1';
+import {routeOutline,routePaths,routePins,placePopup,arrangeLabels,directionMarkers} from './route-map-style.js?v=journey-detail2';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -30,13 +30,13 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   function line(raw,color,weight=5,dotted=false){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:weight,strokeOpacity:.95,strokeStyle:dotted?'shortdot':'solid',strokeLineCap:'round',strokeLineJoin:'round',clickable:true});overlays.push(l);return l;}
   function routeMarker(spec){
     const p=spec.point;if(!valid(p))return;
-    const icon=document.createElement('span');icon.className='journey-pin-wrap '+spec.kind;icon.dataset.pin=String(overlays.length);
+    const icon=document.createElement('span');icon.className='journey-pin-wrap '+spec.kind;
     const role=document.createElement('b');role.className='journey-pin-label '+spec.kind;role.textContent=spec.label||spec.role;
     const dot=document.createElement('i');icon.append(role,dot);
     const m=new api.Marker({map,position:ll(p),title:[spec.role,spec.name].filter(Boolean).join(' · '),icon:{content:icon.outerHTML,anchor:new api.Point(10,10)}});
-    m.pinKey=icon.dataset.pin;overlays.push(m);listen(m,'click',()=>openInfo(spec,m));return m;
+    overlays.push(m);listen(m,'click',()=>openInfo(spec));return m;
   }
-  function openInfo(spec,marker){info?.close();info=placePopup(canvas,spec,t,()=>host.querySelector('[data-pin="'+marker.pinKey+'"]'));}
+  function openInfo(spec){info?.close();info=placePopup(canvas,spec,t); }
   const reset=()=>point?fit([point]):fit([q.origin,q.destination,...coords(r.geometry),...(r.legs||[]).flatMap(l=>coords(l.geometry))]);
   const ready=loadNaverMaps(key).then(maps=>{
     if(!active)throw Error('closed');api=maps;canvas.replaceChildren(host,controls,fitWrap);
@@ -62,16 +62,16 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
         listen(map,'zoom_changed',draw);draw();
       }
     }
-    listen(map,'idle',()=>{arrangeLabels(canvas);info?.reposition?.();});
+    listen(map,'idle',()=>{arrangeLabels(canvas);});
     listen(map,'click',e=>onPick?.({lat:e.coord.lat(),lng:e.coord.lng()}));return new Promise((resolve,reject)=>{let timer,settled=false;const listener=api.Event.addListener(map,'tilesloaded',()=>finish());const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);api.Event.removeListener(listener);window.removeEventListener('musubu:map-auth-error',auth);stopWaiting=null;error?reject(error):resolve();};const auth=event=>{if(event.detail?.provider==='naver')finish(Error('NAVER map authorization failed'));};window.addEventListener('musubu:map-auth-error',auth);stopWaiting=()=>finish(Error('closed'));timer=setTimeout(()=>finish(Error('NAVER map tiles not loaded')),35000);if(authFailed){auth({detail:{provider:'naver'}});return;}reset();});
   });
   return {ready,reset,getCenter(){const p=map?.getCenter();return p?{lat:p.lat(),lng:p.lng()}:point||q.destination;},resize(){if(map&&active){const width=host.clientWidth,height=host.clientHeight;if(width>0&&height>0&&(width!==w||height!==h)){w=width;h=height;map.setSize(new api.Size(w,h));}}},center(p,a){if(!map)return;dot?.setMap(null);accuracy?.setMap(null);if(Number.isFinite(a))accuracy=new api.Circle({map,center:ll(p),radius:a,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12});dot=marker(p,'','gps');map.setCenter(ll(p));},
     place(p,drag){if(!map)return;pin?.setMap(null);pin=new api.Marker({map,position:ll(p),draggable:true});listen(pin,'dragend',()=>{const v=pin.getPosition();drag({lat:v.lat(),lng:v.lng()});});},
-    focusStop(spec){if(!map||!active)return;focusedStop?.setMap(null);focusedStop=null;let selected=routeMarkers.get(spec.position?spec.legIndex+'/'+spec.position:spec.kind);if(!selected){focusedStop=routeMarker(spec);selected=focusedStop;}if(selected){map.panTo(ll(spec.point));openInfo(spec,selected);}},
+    focusStop(spec){if(!map||!active)return;focusedStop?.setMap(null);focusedStop=null;let selected=routeMarkers.get(spec.position?spec.legIndex+'/'+spec.position:spec.kind);if(!selected){focusedStop=routeMarker(spec);selected=focusedStop;}if(selected){map.panTo(ll(spec.point));openInfo(spec);}},
     clearSelection(){pin?.setMap(null);pin=null;},
     highlight(raw){if(!map)return;highlighted?.setMap(null);highlighted=line(raw,'#6FB482',8);fit(coords(raw));},
     clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));},
-    parking(p,content){const m=marker(p,p.name,'parking',lots);if(!m)return null;const show=()=>{info?.close();info=new api.InfoWindow({content});map.setCenter(ll(p));map.setZoom(16);info.open(map,m);};listen(m,'click',show);return {show};},
+    parking(p,showCard){const m=marker(p,p.name,'parking',lots);if(!m)return null;const show=()=>{info?.close();map.setCenter(ll(p));map.setZoom(16);showCard();};listen(m,'click',show);return {show};},
     fitParking(ps){fit(ps);},
     close(){active=false;stopWaiting?.();info?.close();listeners.forEach(l=>api?.Event.removeListener(l));[...overlays,...arrows,...lots,pin,dot,accuracy].forEach(o=>o?.setMap(null));map?.destroy?.();host.remove();controls.remove();fitWrap.remove();}
   };

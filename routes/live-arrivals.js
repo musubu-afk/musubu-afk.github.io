@@ -1,5 +1,5 @@
-import {serviceTime} from './route-map-style.js?v=journey-live1';
-import {busQuery} from './stops.js?v=journey-live1';
+import {serviceTime} from './route-map-style.js?v=journey-detail2';
+import {busQuery} from './stops.js?v=journey-detail2';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],

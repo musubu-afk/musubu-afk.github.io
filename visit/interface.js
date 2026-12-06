@@ -1,11 +1,11 @@
-import {visitProfile} from './catalog.js?v=journey-final1';
-import {parkingSummary,lotFeeKey} from './parking.js?v=journey-final1';
+import {visitProfile} from './catalog.js?v=journey-detail2';
+import {parkingSummary,lotFeeKey} from './parking.js?v=journey-detail2';
 import {forecast, sky, validCoordinates} from './weather.js';
-import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-live1';
-import {translator} from './labels.js?v=journey-live1';
+import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-detail2';
+import {translator} from './labels.js?v=journey-detail2';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=journey-live1';
-import {openViewer} from '../routes/viewer.js?v=journey-live1';
+import {mountRoutes} from '../routes/interface.js?v=journey-detail2';
+import {openViewer} from '../routes/viewer.js?v=journey-detail2';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();
 
@@ -81,7 +81,7 @@ function accessPanel(place,p,t,lang){
   const parking=p.parkingInfo;
   const lotText=lot=>lot.name?.[lang]||lot.name?.en||'';
   const lotDescription=lot=>{const key=lotFeeKey(lot);return [key?t(key):null,key?lot.feeDetail?.[lang]:null,lot.accessible==='yes'?t('parkingAccessible'):null,lot.location?.[lang]].filter(Boolean).join(' · ');};
-  const mappedLots=(p.parkingLots||[]).filter(lot=>lot.address).map(lot=>({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,description:lotDescription(lot)}));
+  const mappedLots=(p.parkingLots||[]).filter(lot=>lot.address).map(lot=>({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,description:lotDescription(lot),detailsUrl:lot.detailsUrl}));
   if(parking||p.parking?.[lang])entry('parking','parking',value=>{
     const rt=routeLabels(lang),point={lat:place.latitude,lng:place.longitude,name:view.name||place.name};const available=Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&!!window.L;
     const openParking=lot=>openViewer({point,t:rt,lang,region:place.region,parkingSearch:{region:place.region,lang},registeredLot:lot});
@@ -100,7 +100,7 @@ function accessPanel(place,p,t,lang){
         if(feeKey){const fee=el('span',t(feeKey),'visit-lot-fee');fee.dataset.fee=lot.fee;card.append(fee);if(lot.feeDetail?.[lang])card.append(el('small',lot.feeDetail[lang]));}
         if(lot.accessible==='yes'){const access=el('small',null,'visit-lot-accessible visit-parking-status');access.append(icon('accessible'),el('span',t('parkingAccessible')));card.append(access);}
         if(lot.address){const location=available?el('button',t('viewLot')):link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));
-          if(available){location.type='button';location.onclick=()=>openParking({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,description:lotDescription(lot)});}card.append(location);}
+          if(available){location.type='button';location.onclick=()=>openParking({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,description:lotDescription(lot),detailsUrl:lot.detailsUrl});}card.append(location);}
         lots.append(card);
       }detail.append(lots);
     }

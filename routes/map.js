@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,placePopup,directionMarkers} from './route-map-style.js?v=journey-live1';
+import {routeOutline,routePaths,routePins,placePopup,directionMarkers} from './route-map-style.js?v=journey-detail2';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();

@@ -1,6 +1,8 @@
 const copy={
  excludesWait:['대기시간 제외','待ち時間を除く','Excludes waiting'],
  travelTimeNote:['표시된 이동시간에는 대기시간이 포함되지 않습니다.','表示の移動時間には待ち時間が含まれません。','Travel time excludes waiting.'],
+ separateWalk:['별도 도보 안내','別の徒歩案内','Separate walking directions'],
+ railwayStation:['철도역','鉄道駅','Railway station'],
  noShape:['상세 경로 미제공','詳細経路なし','Detailed path unavailable'],
  bridgeNorth:['출렁다리 북쪽 입구','吊り橋北側入口','Suspension bridge north entrance'],
  walkShapeUnavailable:['마지막 도보 구간의 상세 보행선이 제공되지 않았습니다.','最後の徒歩区間の詳細な経路線は提供されていません。','Detailed walking geometry is unavailable for the final leg.'],

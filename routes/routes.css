@@ -523,7 +523,6 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-pin-wrap:is(.start,.end)>i{border-radius:50% 50% 0 50%;transform:translateY(-5px) rotate(45deg)}
 .journey-google-pin:is(.start,.end)::after{content:"";position:absolute;top:90%;left:50%;transform:translateX(-50%);border:4px solid transparent;border-top-color:inherit}
 
-.journey-pin-label.duration{border-radius:6px;background:white;color:#28553d;border-color:#5fa674}
 .journey-google-pin.alighting>.journey-pin-label{bottom:auto;top:100%}
 
 .travel-canvas .journey-place-popup{bottom:32px;left:8px;width:min(360px,calc(100% - 104px));max-height:calc(100% - 42px);box-sizing:border-box;color:#263b2e;padding-right:32px}
@@ -535,3 +534,10 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .travel-canvas .journey-place-popup>button:first-child{position:absolute;right:2px;top:2px;width:30px;height:30px;padding:0;border:0;background:transparent;color:#335743;font-size:20px}
 
 .journey-place-popup .m4-copy>small{display:block}
+
+.journey-place-symbol{display:grid;place-items:center;background:#edf4f0;color:#285947;font-weight:700;font-size:25px}
+.journey-place-symbol:empty::before{content:"";width:16px;height:16px;border:2px solid currentColor;border-radius:50% 50% 0 50%;transform:rotate(45deg)}
+.journey-photo-credit{font-size:10px;line-height:1.4}
+.travel-canvas .journey-place-popup .m4-card-actions{flex-wrap:wrap}
+
+.journey-three .journey-timeline .journey-separate-walk{padding:2px 0;border:0;background:none;text-decoration:underline;color:#285947}

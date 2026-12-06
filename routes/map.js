@@ -1,4 +1,4 @@
-import {routePaths,routePins,pinPopup} from './route-map-style.js?v=journey-ui1';
+import {routeOutline,routePaths,routePins,pinPopup,directionMarkers} from './route-map-style.js?v=journey-access2';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -62,10 +62,12 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
   const point=p=>[p.lat,p.lng];
   for(const path of paths){
     const coordinates=path.coordinates.map(([lng,lat])=>[lat,lng]);bounds.extend(L.latLngBounds(coordinates));
-    L.polyline(coordinates,{color:path.color,weight:path.dotted?4:6,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
+    const width=q.mode==='walk'?5:6;
+    if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false}).addTo(map);
+    L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
   }
   for(const spec of routePins(q,result,t)){
-    const label=document.createElement('span');label.textContent=spec.role;
+    const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
       .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-6],className:'journey-pin-label '+spec.kind})
@@ -78,10 +80,17 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
     map.panTo(point(spec.point));selectedStop.openPopup();
   };
   map.fitBounds(bounds,{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});
-  const points=paths[0]?.coordinates.map(([lng,lat])=>[lat,lng])||[];
-  if(points.length<2)return map;
   const arrows=L.layerGroup().addTo(map);
-  function drawArrows(){arrows.clearLayers();if(q.mode!=='car')return;const size=map.getSize(),pixelBounds=L.bounds(L.point(-20,-20),size.add(L.point(20,20)));let remaining=85,count=0;for(let j=1;j<points.length;j++){const a=map.latLngToLayerPoint(points[j-1]),b=map.latLngToLayerPoint(points[j]),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);if(!length)continue;while(remaining<=length){const layerPoint=L.point(a.x+dx*remaining/length,a.y+dy*remaining/length),p=map.layerPointToLatLng(layerPoint);if(!pixelBounds.contains(map.latLngToContainerPoint(p))||count>=160){remaining+=85;continue;}count++;const angle=Math.atan2(dy,dx)*180/Math.PI,icon=document.createElement('span');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 8 8');svg.setAttribute('width','8');svg.setAttribute('height','8');path.setAttribute('d','M2.5 2L5 4 2.5 6');path.setAttribute('fill','none');path.setAttribute('stroke','white');path.setAttribute('stroke-width','1.25');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);icon.append(svg);icon.style.transform='rotate('+angle+'deg)';L.marker(p,{interactive:false,keyboard:false,icon:L.divIcon({className:'journey-map-arrow',html:icon,iconSize:[8,8],iconAnchor:[4,4]})}).addTo(arrows);remaining+=85;}remaining-=length;}}map.on('moveend zoomend',drawArrows);drawArrows();
-  // Keep the outline, fill and arrows synchronized during initial render.
+  function drawArrows(){
+    arrows.clearLayers();
+    for(const path of paths.filter(path=>!path.dotted)){
+      for(const p of directionMarkers(path.coordinates,map.getZoom())){
+        const arrow=document.createElement('span');
+        arrow.className='journey-native-arrow';arrow.textContent='›';arrow.style.transform='rotate('+p.angle+'deg)';
+        L.marker([p.lat,p.lng],{interactive:false,keyboard:false,icon:L.divIcon({className:'journey-map-arrow',html:arrow,iconSize:[10,16],iconAnchor:[5,8]})}).addTo(arrows);
+      }
+    }
+  }
+  map.on('zoomend',drawArrows);drawArrows();
   return map;
 }

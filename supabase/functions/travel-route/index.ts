@@ -1,4 +1,4 @@
-import {localBus,coverage} from './tago.js';
+import {localBus,coverage,TagoError} from './tago.js';
 import {googleTransit} from './google.js';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.8';
 import {road} from './providers.js';
@@ -45,7 +45,10 @@ Deno.serve(async req=>{
       if(q.operation==='bus-coverage')return respond(await coverage(key,reserve));
       const bus=(q as any).bus;
       if(q.region!=='nonsan'||!bus||typeof bus.line!=='string'||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
-      try{return respond(await localBus(bus,key,reserve,q.operation==='bus-stops'));}catch(e){return unavailable(e instanceof Error?e.message:'upstream','tago');}
+      try{return respond(await localBus(bus,key,reserve,q.operation==='bus-stops'));}catch(e){
+        if(e instanceof TagoError)return respond({ok:false,provider:'tago',reason:e.message,diagnostic:e.diagnostic});
+        return unavailable(e instanceof Error&&['quota','incomplete'].includes(e.message)?e.message:'upstream','tago');
+      }
     }
     if(q?.operation==='map-config'){
       const {data:{user}}=await db.auth.getUser(token);

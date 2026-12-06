@@ -1,19 +1,31 @@
 import {timeText,distanceText} from './summary.js';
 
+export const routeOutline='#5FA674';
+const routeFill='#7FBF90';
+
+export function missingApproach(q,leg){
+  return q.destination?.bridgeAccess && leg?.mode==='walk' && (leg.geometry?.length??0)<=2 && leg.distanceM>100;
+}
 export function routePaths(q,route){
   if(q.mode==='transit'){
-    const segments=(route.legs||[]).filter(leg=>leg.geometry?.length>1);
-    if(segments.length)return segments.map(leg=>({coordinates:leg.geometry,dotted:leg.mode==='walk',color:leg.mode==='walk'?'#69766f':'#256342'}));
+    const segments=(route.legs||[]).filter((leg,i,legs)=>leg.geometry?.length>1 && !(i===legs.length-1 && missingApproach(q,leg)));
+    return segments.map(leg=>({coordinates:leg.geometry,dotted:leg.mode==='walk',color:routeFill}));
   }
   const paths=route.geometry?.length>1?[route.geometry]:(route.legs||[]).map(leg=>leg.geometry).filter(path=>path?.length>1);
-  return paths.map(coordinates=>({coordinates, color:'#256342',dotted:q.mode==='walk'}));
+  return paths.map(coordinates=>({coordinates, color:routeFill,dotted:false}));
 }
 
 export function routePins(q,route,t){
   const pins=[
-    {point:q.origin,role:t('depart'),name:q.origin.name,kind:'start'},
-    {point:q.destination,role:t('arrive'),name:q.destination.name,kind:'end'}
+    {point:q.origin,role:t('depart'),name:q.origin.name,kind:'start',lines:[t('depart'),q.origin.address].filter(Boolean)},
+    {point:q.destination,role:t('arrive'),name:q.destination.name,kind:'end',lines:[t('arrive'),q.destination.address,q.destination.accessNote].filter(Boolean)}
   ];
+  for(const pin of pins){
+    if(pin.point.id && !pin.point.edited && /^[a-f0-9-]{36}$/i.test(pin.point.id)){
+      const params=new URLSearchParams({region:q.region,lang:q.lang,place:pin.point.id});
+      pin.detail={href:'?'+params,label:t('details')};
+    }
+  }
   const legs=route.legs||[];
   for(const [i,leg] of legs.entries()){
     const upcoming=legs.slice(i+1);
@@ -23,17 +35,68 @@ export function routePins(q,route,t){
       ? t('walk')+' '+distanceText(walks.reduce((a,l)=>a+l.distanceM,0),q.lang)+' · '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t):'';
     for(const [coordinate,name,role,stamp,extra,position] of [[leg.boardPoint,leg.board,t('board'),leg.departAt,'','boarding'],[leg.alightPoint,leg.alight,t('alight'),leg.arriveAt,remaining,'alighting']]){
       if(!coordinate?.every(Number.isFinite)||coordinate.length!==2)continue;
-      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,name,position,kind:'stop',lines:[leg.label&&leg.label+' · '+role,stamp&&serviceTime(stamp,q),extra].filter(Boolean)});
+      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,legIndex:i,label:position==='boarding'&&leg.label?role+' · '+leg.label.split(/[（(]/)[0]:role,name,position,kind:'stop',lines:[leg.label&&leg.label.split(/[（(]/)[0]+' · '+role,stamp&&serviceTime(stamp,q),position==='boarding'&&Number.isFinite(leg.stops)&&t('stopCount')+' '+leg.stops,extra].filter(Boolean)});
+    }
+  }
+  if(q.mode!=='transit'){
+    const paths=routePaths(q,route);
+    const path=paths.reduce((best,item)=>item.coordinates.length>best.length?item.coordinates:best,[]);
+    if(path.length>2 && Number.isFinite(route.durationS)){
+      const [lng,lat]=path[Math.floor(path.length/2)];
+      const label=t(q.mode)+' · '+timeText(route.durationS,t);
+      pins.push({point:{lng,lat},kind:'duration',role:label,name:label});
     }
   }
   return pins;
 }
 
-export function pinPopup({name,role,lines=[]}){
+export function pinPopup({name,role,lines=[],detail}){
   const body=document.createElement('div');body.className='journey-pin-popup';
   const heading=document.createElement('strong');heading.textContent=name||role;body.append(heading);
   for(const line of lines.length?lines:[role]){const text=document.createElement('div');text.textContent=line;body.append(text);}
+  if(detail){
+    const {href,label}=detail,link=document.createElement('a');link.href=href;link.textContent=label;body.append(link);
+  }
   return body;
+}
+
+// Move label boxes in screen pixels. The pins keep the provider's geographic coordinates.
+export function arrangeLabels(canvas){
+  const area=canvas.getBoundingClientRect(),used=[];
+  for(const label of canvas.querySelectorAll('.journey-pin-label')){
+    label.style.translate='none';
+    const box=label.getBoundingClientRect();
+    if(box.right<area.left||box.left>area.right||box.bottom<area.top||box.top>area.bottom)continue;
+    const x=Math.max(area.left+4,Math.min(box.left,area.right-box.width-4));
+    const candidates=[0,-1,1,-2,2].map(n=>Math.max(area.top+4,Math.min(box.top+n*(box.height+4),area.bottom-box.height-4)));
+    const y=candidates.find(y=>used.every(b=>x>=b.right||x+box.width<=b.left||y>=b.bottom||y+box.height<=b.top))??candidates[0];
+    label.style.translate=(x-box.left)+'px '+(y-box.top)+'px';
+    used.push({left:x,right:x+box.width,top:y,bottom:y+box.height});
+  }
+}
+export function placePopup(canvas,spec,t,anchor){
+  const box=pinPopup(spec);box.classList.add('journey-place-popup');
+  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label',t('close'));
+  box.prepend(close);
+  if(spec.position==='boarding'){
+    const ride=canvas.closest('dialog')?.querySelector('.journey-detail-pane [data-leg="'+spec.legIndex+'"]');
+    const refresh=ride?.querySelector('[data-arrivals]');
+    if(refresh){
+      const action=document.createElement('button');action.type='button';action.textContent=t('arrivalSearch');
+      action.onclick=()=>{box.remove();ride.scrollIntoView({block:'nearest'});refresh.focus({preventScroll:true});if(!refresh.disabled)refresh.click();};
+      box.append(action);
+    }
+  }
+  canvas.append(box);
+  const reposition=()=>{
+    const area=canvas.getBoundingClientRect(),p=anchor()?.getBoundingClientRect();
+    if(!p){box.remove();return;}
+    const x=p.left+p.width/2-area.left,y=p.top-area.top;
+    box.style.left=Math.max(4,Math.min(x-box.offsetWidth/2,area.width-box.offsetWidth-4))+'px';
+    box.style.top=Math.max(4,Math.min(y>box.offsetHeight+10?y-box.offsetHeight-8:y+p.height+8,area.height-box.offsetHeight-4))+'px';
+  };
+  close.onclick=()=>box.remove();reposition();
+  return {close:()=>box.remove(),reposition:()=>{if(box.isConnected)reposition();}};
 }
 
 export function serviceTime(stamp,q){

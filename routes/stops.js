@@ -1,5 +1,5 @@
 export function busQuery(leg){
-  return {line:leg.label?.split(/[（(]/)[0].trim(),board:leg.boardPoint,alight:leg.alightPoint};
+  return {line:leg.label?.split(/[（(]/)[0].trim(),board:leg.boardPoint,alight:leg.alightPoint,count:leg.stops,boardName:leg.board,alightName:leg.alight};
 }
 
 export function stopDisclosure({leg,lookup,lang,t,onFocus}){
@@ -34,7 +34,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
     pending=true;status.textContent=t('loading');
     try{
       const result=await lookup();
-      if(!result?.ok||!result.stops?.length){status.textContent=t('stopUnknown');return;}
+      if(!result?.ok||!result.stops?.length){status.textContent=t(({provider_auth:'stopAuth',quota:'stopQuota',upstream:'stopRetry',no_match:'stopNoMatch'})[result?.reason]||'stopUnknown');return;}
       show(result.stops);loaded=true;
       const tagoCount=result.stops.length-1;
       status.textContent=count!==null&&count!==tagoCount?t('tagoStopCount')+' '+tagoCount+' · Google '+count:'';
@@ -42,7 +42,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
       if(source&&!source.querySelector('[data-tago]')){
         const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(' · ',link);
       }
-    }catch{status.textContent=t('stopUnknown');}
+    }catch{status.textContent=t('stopRetry');}
     finally{pending=false;}
   };
   return row;

@@ -1,6 +1,13 @@
 const copy={
  excludesWait:['대기시간 제외','待ち時間を除く','Excludes waiting'],
  travelTimeNote:['표시된 이동시간에는 대기시간이 포함되지 않습니다.','表示の移動時間には待ち時間が含まれません。','Travel time excludes waiting.'],
+ bridgeNorth:['출렁다리 북쪽 입구','吊り橋北側入口','Suspension bridge north entrance'],
+ walkShapeUnavailable:['마지막 도보 구간의 상세 보행선이 제공되지 않았습니다.','最後の徒歩区間の詳細な経路線は提供されていません。','Detailed walking geometry is unavailable for the final leg.'],
+ accessUnverified:['관광지 대표 위치입니다. 마지막 구간의 보행 출입구는 확인되지 않았습니다.','観光地の代表地点です。最終区間の徒歩入口は未確認です。','This is the site’s reference point. The pedestrian entrance on the last leg is unverified.'],
+ stopQuota:['정류장 조회 한도에 도달했습니다.','停留所検索の上限に達しました。','Stop lookup limit reached.'],
+ stopNoMatch:['승차·하차 구간에 일치하는 정류장 목록을 확인하지 못했습니다.','乗降区間に一致する停留所一覧を確認できませんでした。','No verified stop sequence matches this journey.'],
+ stopRetry:['정류장 연결 지연 · 다시 펼쳐 재조회','接続が遅れています。開き直して再検索してください。','Stop lookup delayed. Reopen to retry.'],
+ stopAuth:['TAGO 인증 실패 · 경유 정류장 미제공','TAGO 認証エラー · 停留所名未提供','TAGO authorization failed · stop names unavailable'],
  routeStops:['경유 정류장','経由停留所','Stops along the route'],
  tagoStopCount:['TAGO 정차 횟수','TAGO 停車回数','TAGO stop count'],
  tagoSource:['국토교통부 TAGO','韓国国土交通部 TAGO','Korea MOLIT TAGO'],

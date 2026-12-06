@@ -3,18 +3,35 @@ function rawKey(key){
   const trimmed=key.trim();
   try{return decodeURIComponent(trimmed);}catch{return trimmed;}
 }
+export class TagoError extends Error{
+  constructor(reason,operation,status,code){
+    super(reason);
+    this.diagnostic={operation,status,code:/^\d{1,3}$/.test(code)?code:null};
+  }
+}
 async function rows(service,op,params,key,reserve){
-  if(!await reserve())throw Error('quota');
-  const url=new URL('https://apis.data.go.kr/1613000/'+service+'/'+op);
-  url.search=new URLSearchParams({...params,serviceKey:rawKey(key),_type:'json',numOfRows:'999',pageNo:'1'});
-  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000)});
-  if(!response.ok)throw Error(response.status===429?'quota':response.status===403||response.status===401?'provider_auth':'upstream');
-  const doc=await response.json(),code=String(doc.response?.header?.resultCode);
-  if(!['00','0'].includes(code))throw Error(['30','31','32'].includes(code)?'provider_auth':'upstream');
-  const body=doc.response?.body,items=body?.items?.item;
-  const list=Array.isArray(items)?items:items?[items]:[];
-  if(Number(body?.totalCount)>list.length)throw Error('incomplete');
-  return list;
+  const found=[];
+  for(let page=1;page<=4;page++){
+    if(!await reserve())throw Error('quota');
+    const url=new URL('https://apis.data.go.kr/1613000/'+service+'/'+op);
+    url.search=new URLSearchParams({...params,serviceKey:rawKey(key),_type:'json',numOfRows:'999',pageNo:String(page)});
+    const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000)});
+    const raw=await response.text();
+    let doc;
+    try{doc=JSON.parse(raw);}catch{}
+    const code=String(doc?.response?.header?.resultCode??raw.match(/<returnReasonCode>(\d+)<\/returnReasonCode>/)?.[1]??'');
+    if(!response.ok||!['00','0'].includes(code)){
+      const reason=response.status===429||code==='22'?'quota':
+        [401,403].includes(response.status)||['20','21','30','31','32','33'].includes(code)?'provider_auth':'upstream';
+      throw new TagoError(reason,op,response.status,code);
+    }
+    const body=doc.response.body,items=body?.items?.item;
+    const list=Array.isArray(items)?items:items?[items]:[];
+    found.push(...list);
+    if(!body?.totalCount||found.length>=Number(body.totalCount))return found;
+    if(!list.length||Number(body.pageNo)!==page)break;
+  }
+  throw Error('incomplete');
 }
 const routes='BusRouteInfoInqireService';
 const arrivalService='ArvlInfoInqireService';
@@ -40,6 +57,13 @@ export async function localBus(query,key,reserve,showStops=false){
       if (new Set(segment.map(s => Number(s.nodeord))).size !== segment.length) continue;
       candidates.push({cityCode,nodeId:board.nodeid,routeId:line.routeid,segment});
     }
+  }
+  if(showStops && candidates.length>1){
+    const normalize=name=>String(name??'').normalize('NFKC').replace(/[\s.·()]/g,'');
+    const exact=candidates.filter(({segment})=>segment.length-1===query.count &&
+      normalize(segment[0].nodenm)===normalize(query.boardName) &&
+      normalize(segment.at(-1).nodenm)===normalize(query.alightName));
+    if(exact.length===1)candidates.splice(0,candidates.length,exact[0]);
   }
   if(candidates.length!==1)return {ok:false,reason:'no_match',provider:'tago'};
   const {segment,...match}=candidates[0];

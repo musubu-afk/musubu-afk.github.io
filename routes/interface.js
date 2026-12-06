@@ -9,9 +9,11 @@ import {estimates} from './estimates.js';
 import {calculateRoute,stations} from './service.js';
 import {openViewer} from './viewer.js?v=journey-poi1';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=journey-poi1';
+import {labels} from './labels.js?v=fukuoka-access1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
-import {stepArrow,turnKind} from './directions.js';
+import {accessTarget} from './access-points.js?v=fukuoka-access1';
+import {rankResults} from './search-rank.js?v=fukuoka-access1';
+import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
 import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=journey-poi1';
 
 function node(tag,text,cls){
@@ -110,7 +112,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
         if(signal.aborted)return;
         if(!data?.ok){status.textContent=t(data?.reason==='quota'?'quota':'unavailable');return;}
-        matches=await window.MUSUBU_GEOCODE_SEARCH(query,region,lang,signal);
+        matches=rankResults(await window.MUSUBU_GEOCODE_SEARCH(query,region,lang,signal));
       }
       if(signal.aborted)return;
       status.textContent=matches.length?'':t('noAddresses');
@@ -149,14 +151,14 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     const end=editedDestination||(destInput.value===destination.name?destination:choices.find(p=>p.name===destInput.value));
     if(!end){field=destInput;destInput.focus();status.textContent=t('pickDestination');return;}
     const target={...end,placeId:end.id,id:place.id,kind:end===destination?undefined:'pin',edited:end!==destination};
-    if(end===destination && place.id==='96403b1b-e074-412f-8f9a-eb3cc8864b97'){
-      const access=parkingInfo?.lots?.find(lot=>lot.address.endsWith('신풍리 824'));
-      if(mode.value==='car' && Number.isFinite(access?.lat)&&Number.isFinite(access?.lng)){
-        Object.assign(target,{kind:'pin',lat:access.lat,lng:access.lng,address:access.address,name:end.name+' · '+access.name});
-      }else if(mode.value!=='car'){
-        // OSM node 9054780178 joins Tapjeongho Suspension Bridge and approach footway 1249360986.
-        Object.assign(target,{kind:'pin',lat:36.1839972,lng:127.1568266,name:end.name+' · '+t('bridgeNorth'),address:null,bridgeAccess:true});
-      }else target.accessNote=t('accessUnverified');
+    if(end===destination){
+      const access=accessTarget(place.id,mode.value,parkingInfo?.lots);
+      if(access?.type==='lot'){
+        const lot=access.lot;
+        Object.assign(target,{kind:'pin',lat:lot.lat,lng:lot.lng,address:lot.address,name:end.name+' · '+lot.name});
+      }else if(access?.type==='point'){
+        Object.assign(target,{kind:'pin',lat:access.lat,lng:access.lng,name:end.name+' · '+t(access.label),address:null,bridgeAccess:access.bridgeAccess===true});
+      }else if(access?.type==='unverified')target.accessNote=t('accessUnverified');
     }
     if(start.lat===end.lat && start.lng===end.lng){status.textContent=t('same');return;}
     stopTracking();geoVersion++;version++;controller?.abort();hidePanel();previousViewer?.pending?.(t(mode.value)+' · '+t('loading'));go.disabled=true;const ticket=version;

@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,placePopup,arrangeLabels} from './route-map-style.js?v=journey-access2';
+import {routeOutline,routePaths,routePins,placePopup,arrangeLabels} from './route-map-style.js?v=journey-live1';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -84,7 +84,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
         line(path.coordinates,path.color,path.dotted,width,!path.dotted);
       }
       for(const spec of routePins(q,r,t)){
-        const pin=marker(spec);if(spec.position)stopMarkers.set(spec.legIndex+'/'+spec.position,pin);
+        const pin=marker(spec);stopMarkers.set(spec.position?spec.legIndex+'/'+spec.position:spec.kind,pin);
       }
     }
     handlers.push(map.addListener('idle',()=>{arrangeLabels(canvas);info?.reposition?.();}));
@@ -109,7 +109,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
   return {ready,reset,getCenter(){return map?.getCenter()?.toJSON()||point||q.destination;},resize(){if(gm&&map&&active)gm.event.trigger(map,'resize');},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);}},
     place(p,drag){pin?.setMap(null);if(!gm)return;pin=new gm.Marker({map,position:p,draggable:true});handlers.push(pin.addListener('dragend',e=>drag(e.latLng.toJSON())));},
     highlight(coords){if(gm){highlighted?.setMap(null);highlighted=line(coords,'#6FB482',false,8);fit(coords.map(latLng));}},
-    focusStop(spec){if(!gm||!active)return;focusedStop?.setMap(null);focusedStop=null;let selected=stopMarkers.get(spec.legIndex+'/'+spec.position);if(!selected){focusedStop=marker(spec);selected=focusedStop;}map.panTo(spec.point);openInfo(spec,selected.button);},
+    focusStop(spec){if(!gm||!active)return;focusedStop?.setMap(null);focusedStop=null;let selected=stopMarkers.get(spec.position?spec.legIndex+'/'+spec.position:spec.kind);if(!selected){focusedStop=marker(spec);selected=focusedStop;}map.panTo(spec.point);openInfo(spec,selected.button);},
     clearSelection(){pin?.setMap(null);pin=null;},
     clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));},
     parking(p,content){if(!gm)return null;const m=new gm.Marker({map,position:p,title:p.name,label:{text:'P',color:'white',fontWeight:'bold'},icon:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2}});lots.push(m);const show=()=>{info?.close();info=new gm.InfoWindow({content});map.setCenter(p);map.setZoom(16);info.open({map,anchor:m});};handlers.push(m.addListener('click',show));return {show};},

@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,pinPopup,directionMarkers} from './route-map-style.js?v=journey-access2';
+import {routeOutline,routePaths,routePins,placePopup,directionMarkers} from './route-map-style.js?v=journey-live1';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -66,18 +66,19 @@ export function routeMap(node,q,result,t,options=[],active=0,onOption) {
     if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false}).addTo(map);
     L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
   }
+  let card;const show=spec=>{card?.close();card=placePopup(node,spec,t);};map.on('unload',()=>card?.close());
   for(const spec of routePins(q,result,t)){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
       .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-6],className:'journey-pin-label '+spec.kind})
-      .bindPopup(pinPopup(spec)).bringToFront();
+      .on('click',()=>show(spec)).bringToFront();
   }
   let selectedStop;
   map.focusRouteStop=spec=>{
     selectedStop?.remove();
-    selectedStop=L.circleMarker(point(spec.point),{radius:8,color:'#256342',fillColor:'white',fillOpacity:1}).addTo(map).bindPopup(pinPopup(spec));
-    map.panTo(point(spec.point));selectedStop.openPopup();
+    selectedStop=L.circleMarker(point(spec.point),{radius:8,color:'#256342',fillColor:'white',fillOpacity:1}).addTo(map);
+    map.panTo(point(spec.point));show(spec);
   };
   map.fitBounds(bounds,{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});
   const arrows=L.layerGroup().addTo(map);

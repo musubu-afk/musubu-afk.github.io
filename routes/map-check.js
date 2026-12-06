@@ -1,5 +1,5 @@
-import {openViewer} from './viewer.js?v=journey-access2';
-import {labels} from './labels.js?v=journey-access2';
+import {openViewer} from './viewer.js?v=journey-live1';
+import {labels} from './labels.js?v=journey-live1';
 const params=new URLSearchParams(location.search),region=params.get('mapcheck');
 if(['nonsan','fukuoka'].includes(region)){
   const start=()=>{

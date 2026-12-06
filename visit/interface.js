@@ -1,11 +1,11 @@
 import {visitProfile} from './catalog.js?v=journey-final1';
 import {parkingSummary,lotFeeKey} from './parking.js?v=journey-final1';
 import {forecast, sky, validCoordinates} from './weather.js';
-import {localTime, scheduleDay, operatingState, recommend} from './planning.js';
-import {translator} from './labels.js?v=journey-final1';
+import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-live1';
+import {translator} from './labels.js?v=journey-live1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=journey-access2';
-import {openViewer} from '../routes/viewer.js?v=journey-access2';
+import {mountRoutes} from '../routes/interface.js?v=journey-live1';
+import {openViewer} from '../routes/viewer.js?v=journey-live1';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();
 
@@ -167,7 +167,7 @@ function drawHours(state,now) {
   }
   const result=recommend(p,state.data,now);
   tip.replaceChildren(icon('tip'),el('strong',t('tip')));
-  if(result.date) tip.append(el('b',result.date.slice(5).replace('-','/')+' '+result.start+'–'+result.end));
+  if(result.date) tip.append(el('b',result.start+'–'+result.end));
   tip.append(el('span',t(result.reason)));
 }
 

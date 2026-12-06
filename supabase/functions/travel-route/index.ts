@@ -47,7 +47,7 @@ Deno.serve(async req=>{
       if(q.region!=='nonsan'||!bus||typeof bus.line!=='string'||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
       try{return respond(await localBus(bus,key,reserve,q.operation==='bus-stops'));}catch(e){
         if(e instanceof TagoError)return respond({ok:false,provider:'tago',reason:e.message,diagnostic:e.diagnostic});
-        return unavailable(e instanceof Error&&['quota','incomplete'].includes(e.message)?e.message:'upstream','tago');
+        return unavailable(e instanceof Error&&['quota','incomplete','provider_auth'].includes(e.message)?e.message:'upstream','tago');
       }
     }
     if(q?.operation==='map-config'){

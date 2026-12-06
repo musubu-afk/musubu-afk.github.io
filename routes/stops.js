@@ -17,7 +17,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
     list.replaceChildren();
     for(const [i,stop] of stops.entries()){
       const role=i===0?t('board'):i===stops.length-1?t('alight'):'';
-      const text=[i?i+'.':null,stop.name,role].filter(Boolean).join(' · ');
+      const text=(i?i+'. ':'')+[stop.name,role].filter(Boolean).join(' · ');
       const item=el('li');
       if(Number.isFinite(stop.lat)&&Number.isFinite(stop.lng)){
         const button=el('button',text);button.type='button';
@@ -37,7 +37,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
       if(!result?.ok||!result.stops?.length){status.textContent=t(({provider_auth:'stopAuth',quota:'stopQuota',upstream:'stopRetry',no_match:'stopNoMatch'})[result?.reason]||'stopUnknown');return;}
       show(result.stops);loaded=true;
       const tagoCount=result.stops.length-1;
-      status.textContent=count!==null&&count!==tagoCount?t('tagoStopCount')+' '+tagoCount+' · Google '+count:'';
+      summary.textContent=lang==='ko'?tagoCount+t('stopMove'):t('stopCount')+' '+tagoCount;status.textContent='';
       const source=row.closest('.travel-card')?.querySelector('.journey-source-body');
       if(source&&!source.querySelector('[data-tago]')){
         const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(' · ',link);

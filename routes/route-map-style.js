@@ -21,9 +21,10 @@ export function routePins(q,route,t){
     {point:q.destination,role:t('arrive'),name:q.destination.name,kind:'end',lines:[t('arrive'),q.destination.address,q.destination.accessNote].filter(Boolean)}
   ];
   for(const pin of pins){
-    if(pin.point.id && !pin.point.edited && /^[a-f0-9-]{36}$/i.test(pin.point.id)){
-      const params=new URLSearchParams({region:q.region,lang:q.lang,place:pin.point.id});
-      pin.detail={href:'?'+params,label:t('details')};
+    const id=pin.point.placeId||(pin.point.edited?null:pin.point.id);
+    if(id && /^[a-f0-9-]{36}$/i.test(id)){
+      const params=new URLSearchParams({region:q.region,lang:q.lang,place:id});
+      pin.placeId=id;pin.detail={href:'?'+params,label:t('details')};
     }
   }
   const legs=route.legs||[];
@@ -74,31 +75,36 @@ export function arrangeLabels(canvas){
     used.push({left:x,right:x+box.width,top:y,bottom:y+box.height});
   }
 }
-export function placePopup(canvas,spec,t,anchor){
-  const box=pinPopup(spec);box.classList.add('journey-place-popup');
-  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label',t('close'));
-  box.prepend(close);
-  if(spec.position==='boarding'){
-    const ride=canvas.closest('dialog')?.querySelector('.journey-detail-pane [data-leg="'+spec.legIndex+'"]');
-    const refresh=ride?.querySelector('[data-arrivals]');
-    if(refresh){
-      const action=document.createElement('button');action.type='button';action.textContent=t('arrivalSearch');
-      action.onclick=()=>{box.remove();ride.scrollIntoView({block:'nearest'});refresh.focus({preventScroll:true});if(!refresh.disabled)refresh.click();};
-      box.append(action);
-    }
+export function placePopup(canvas,spec,t){
+  const el=(tag,cls,text)=>{const item=document.createElement(tag);item.className=cls;if(text)item.textContent=text;return item;};
+  canvas.querySelector('.journey-place-popup')?.remove();
+  const box=el('section','m4-card journey-pin-popup journey-place-popup'),body=el('div','m4-copy');
+  const close=el('button','journey-place-close','×');close.type='button';close.setAttribute('aria-label',t('close'));
+  box.append(close);
+  const place=spec.placeId&&window.MUSUBU_EXPLORE?.places?.find(p=>p.id===spec.placeId);
+  const view=place&&window.MUSUBU_EXPLORE.view(place);
+  const src=place&&window.MUSUBU_MAP_UI_MODEL?.image(place,place.story_key&&document.getElementById('story-'+place.story_key)?.querySelector('.story-photo')?.getAttribute('src'));
+  if(src){const cover=el('img','m4-cover');cover.alt='';cover.src=src;cover.onerror=()=>{cover.remove();box.classList.add('m4-no-photo');};box.append(cover);}else box.classList.add('m4-no-photo');
+  body.append(el('h3','',view?.name||spec.name||spec.role));
+  const category=place&&window.MUSUBU_DISCOVERY?.listCategories().find(([id])=>id===window.MUSUBU_DISCOVERY.group(place));
+  if(category)body.append(el('small','',window.MUSUBU_I18N.t(category[1])));
+  const metric=place&&window.MUSUBU_DISCOVERY?.metrics(place);
+  if(metric?.count)body.append(el('small','','★ '+metric.rating.toFixed(1)+' ('+metric.count+')'));
+  for(const line of spec.lines||[spec.role])if(line)body.append(el('div','',line));
+  let href=spec.detail?.href;
+  if(spec.point.id==='Q623739'||spec.point.placeId==='Q623739'){
+    body.append(el('p','','KTX · 충청남도 논산시 해월로 236-13'));
+    href='https://www.nonsan.go.kr/kor/html/sub05/050707.html';
   }
-  canvas.append(box);
-  const reposition=()=>{
-    const area=canvas.getBoundingClientRect(),p=anchor()?.getBoundingClientRect();
-    if(!p){box.remove();return;}
-    const x=p.left+p.width/2-area.left,y=p.top-area.top;
-    box.style.left=Math.max(4,Math.min(x-box.offsetWidth/2,area.width-box.offsetWidth-4))+'px';
-    box.style.top=Math.max(4,Math.min(y>box.offsetHeight+10?y-box.offsetHeight-8:y+p.height+8,area.height-box.offsetHeight-4))+'px';
-  };
-  close.onclick=()=>box.remove();reposition();
-  return {close:()=>box.remove(),reposition:()=>{if(box.isConnected)reposition();}};
+  if(!href&&['start','end'].includes(spec.kind))href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(spec.point.lat+','+spec.point.lng);
+  const live=spec.position==='boarding'&&canvas.closest('dialog')?.querySelector('.journey-detail-pane [data-leg="'+spec.legIndex+'"] .journey-live-status');
+  const value=el('div','journey-live-status');const sync=()=>{value.textContent=live.textContent;value.dataset.live=live.dataset.live||'false';};
+  if(live){body.append(value);sync();live.addEventListener('arrival-update',sync);}
+  box.append(body);
+  if(href){const actions=el('div','m4-card-actions'),a=el('a','',t('details')+' ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';actions.append(a);box.append(actions);}
+  function dismiss(){if(live)live.removeEventListener('arrival-update',sync);box.remove();}
+  close.onclick=dismiss;canvas.append(box);return {close:dismiss};
 }
-
 export function serviceTime(stamp,q){
   const date=new Date(stamp);if(!stamp||!Number.isFinite(+date))return '';
   const timeZone=q.country==='KR'?'Asia/Seoul':'Asia/Tokyo',day=new Intl.DateTimeFormat('en-CA',{dateStyle:'short',timeZone});

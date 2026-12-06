@@ -32,16 +32,16 @@ test('closures, overrides, daylight, unknowns and 24h sites',()=>{
   assert.equal(scheduleDay(s,date).state,'unknown');
   assert.equal(operatingState(scheduleDay(s,date,fixture().days[0]),'07:19'),'closed');
 });
-test('recommendations respect duration, daylight and tomorrow',()=>{
+test('recommendations respect duration, daylight and the local day',()=>{
   const data=fixture();
   const r=recommend(bridge,data,now);
   assert.deepEqual([r.date,r.start,r.end],[date,'09:15','10:45']);
-  assert.equal(recommend(bridge,data,date+'T16:01').date,dates[1]);
-  assert.equal(recommend(park,data,date+'T23:10').start,'07:30');
+  assert.equal(recommend(bridge,data,date+'T16:01').reason,'noSlot');
+  assert.equal(recommend(park,data,date+'T23:10').reason,'noSlot');
   assert.equal(recommend({...park,type:'night'},data,now).start,'17:15');
   assert.equal(recommend({...park,duration:null},data,now).reason,'insufficient');
   const late={...park,schedule:{rules:[{open:'09:00',close:'20:00',lastEntry:'09:00'}]}};
-  assert.equal(recommend(late,data,now).date,dates[1]);
+  assert.equal(recommend(late,data,now).reason,'noSlot');
 });
 test('no unsafe slots or recommendations with partial coverage',()=>{
   for(const changes of [{code:95},{temp:null},{wind:30},{rain:4},{rainChance:80}]){

@@ -526,5 +526,12 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-pin-label.duration{border-radius:6px;background:white;color:#28553d;border-color:#5fa674}
 .journey-google-pin.alighting>.journey-pin-label{bottom:auto;top:100%}
 
-.travel-canvas .journey-place-popup{position:absolute;z-index:6;background:white;border:1px solid #cbdace;border-radius:9px;box-shadow:0 2px 8px #223d3026;padding:9px 35px 9px 12px;max-width:min(260px,calc(100% - 8px));max-height:calc(100% - 8px);box-sizing:border-box;overflow:auto;font-size:14px;line-height:1.45}
+.travel-canvas .journey-place-popup{bottom:32px;left:8px;width:min(360px,calc(100% - 104px));max-height:calc(100% - 42px);box-sizing:border-box;color:#263b2e;padding-right:32px}
+.travel-canvas .journey-place-popup .m4-card-actions{grid-column:1/-1;display:flex}
+.travel-canvas .journey-place-popup .m4-card-actions a{min-height:32px;padding:4px 12px}
+.journey-live-status[data-live=true]{color:#176d42;font-weight:700}
+.journey-three .journey-timeline .journey-terminal .journey-place-action{padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+
 .travel-canvas .journey-place-popup>button:first-child{position:absolute;right:2px;top:2px;width:30px;height:30px;padding:0;border:0;background:transparent;color:#335743;font-size:20px}
+
+.journey-place-popup .m4-copy>small{display:block}

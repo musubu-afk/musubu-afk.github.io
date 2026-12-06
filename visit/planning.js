@@ -56,7 +56,7 @@ export function recommend(profile, weather, now, duration=profile.duration?.minu
   const today=now.slice(0,10), lookup=new Map(weather.hours.map(h=>[h.time,h]));
   let evaluated=false;
   for(const day of weather.days) {
-    if(day.date<today) continue;
+    if(day.date!==today) continue;
     const hours=scheduleDay(profile.schedule,day.date,day);
     if (hours.state==='confirm'||hours.state==='unknown') continue;
     evaluated=true;

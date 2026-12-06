@@ -1,4 +1,4 @@
-import {routeOutline,routePaths,routePins,placePopup,arrangeLabels,directionMarkers} from './route-map-style.js?v=journey-access2';
+import {routeOutline,routePaths,routePins,placePopup,arrangeLabels,directionMarkers} from './route-map-style.js?v=journey-live1';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -18,6 +18,7 @@ const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng);
 export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,key){
   let active=true,api,map,pin,dot,accuracy,highlighted,info,w=0,h=0,stopWaiting=null;
   const overlays=[],listeners=[],lots=[];
+  const routeMarkers=new Map();
   let focusedStop,arrows=[];
   const host=document.createElement('div');host.className='journey-native-host';
   const controls=mapControls(locate,t,delta=>{if(active&&map)map.setZoom(Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),map.getZoom()+delta)));});
@@ -49,7 +50,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
         if(!path.dotted)line(path.coordinates,routeOutline,width+2);
         line(path.coordinates,path.color,width,path.dotted);
       }
-      for(const spec of routePins(q,r,t))routeMarker(spec);
+      for(const spec of routePins(q,r,t))routeMarkers.set(spec.position?spec.legIndex+'/'+spec.position:spec.kind,routeMarker(spec));
       if(paths.some(path=>!path.dotted)){
         const draw=()=>{
           arrows.forEach(m=>m.setMap(null));
@@ -66,7 +67,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   });
   return {ready,reset,getCenter(){const p=map?.getCenter();return p?{lat:p.lat(),lng:p.lng()}:point||q.destination;},resize(){if(map&&active){const width=host.clientWidth,height=host.clientHeight;if(width>0&&height>0&&(width!==w||height!==h)){w=width;h=height;map.setSize(new api.Size(w,h));}}},center(p,a){if(!map)return;dot?.setMap(null);accuracy?.setMap(null);if(Number.isFinite(a))accuracy=new api.Circle({map,center:ll(p),radius:a,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12});dot=marker(p,'','gps');map.setCenter(ll(p));},
     place(p,drag){if(!map)return;pin?.setMap(null);pin=new api.Marker({map,position:ll(p),draggable:true});listen(pin,'dragend',()=>{const v=pin.getPosition();drag({lat:v.lat(),lng:v.lng()});});},
-    focusStop(spec){if(!map||!active)return;focusedStop?.setMap(null);focusedStop=routeMarker(spec);if(focusedStop){map.panTo(ll(spec.point));openInfo(spec,focusedStop);}},
+    focusStop(spec){if(!map||!active)return;focusedStop?.setMap(null);focusedStop=null;let selected=routeMarkers.get(spec.position?spec.legIndex+'/'+spec.position:spec.kind);if(!selected){focusedStop=routeMarker(spec);selected=focusedStop;}if(selected){map.panTo(ll(spec.point));openInfo(spec,selected);}},
     clearSelection(){pin?.setMap(null);pin=null;},
     highlight(raw){if(!map)return;highlighted?.setMap(null);highlighted=line(raw,'#6FB482',8);fit(coords(raw));},
     clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));},

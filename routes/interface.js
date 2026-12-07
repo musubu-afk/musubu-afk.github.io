@@ -5,14 +5,16 @@ import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
 import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
-import {estimates} from './estimates.js';
+import {estimates} from './estimates.js?v=fukuoka-access2';
 import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=journey-poi1';
+import {openViewer} from './viewer.js?v=fukuoka-access2';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=journey-poi1';
+import {labels} from './labels.js?v=fukuoka-access2';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
-import {stepArrow,turnKind} from './directions.js';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=journey-poi1';
+import {accessTarget} from './access-points.js?v=fukuoka-access1';
+import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
+import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=fukuoka-access2';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -88,7 +90,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   }
   function runAgain(){reopen=true;go.click();}
   function preview(p,row){closePicker();row.after(picker);const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(c);if(!viewer)picker.append(expand);pickMap=mountPointMap(c,{point:p,region,lang,t});expand.onclick=()=>{if(viewer)return;closePicker();viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};}
-  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.names?t('station'):p.id?t('place'):[t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
+  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.names?t('station'):p.id?t('place'):[resultKind(p)?t(resultKind(p)):t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
   const localMatches=query=>choices.filter(p=>matchesQuery(p,query));
   for(const control of [input,destInput]){
     control.onfocus=control.onclick=()=>{if(field!==control){geoVersion++;controller?.abort();}field=control;panel.hidden=false;gps.hidden=field!==input;showMatches(localMatches(field.value));addressSearch.disabled=field.value.trim().length<2;};
@@ -110,7 +112,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
         if(signal.aborted)return;
         if(!data?.ok){status.textContent=t(data?.reason==='quota'?'quota':'unavailable');return;}
-        matches=await window.MUSUBU_GEOCODE_SEARCH(query,region,lang,signal);
+        matches=rankResults(await window.MUSUBU_GEOCODE_SEARCH(query,region,lang,signal));
       }
       if(signal.aborted)return;
       status.textContent=matches.length?'':t('noAddresses');
@@ -149,14 +151,14 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     const end=editedDestination||(destInput.value===destination.name?destination:choices.find(p=>p.name===destInput.value));
     if(!end){field=destInput;destInput.focus();status.textContent=t('pickDestination');return;}
     const target={...end,placeId:end.id,id:place.id,kind:end===destination?undefined:'pin',edited:end!==destination};
-    if(end===destination && place.id==='96403b1b-e074-412f-8f9a-eb3cc8864b97'){
-      const access=parkingInfo?.lots?.find(lot=>lot.address.endsWith('신풍리 824'));
-      if(mode.value==='car' && Number.isFinite(access?.lat)&&Number.isFinite(access?.lng)){
-        Object.assign(target,{kind:'pin',lat:access.lat,lng:access.lng,address:access.address,name:end.name+' · '+access.name});
-      }else if(mode.value!=='car'){
-        // OSM node 9054780178 joins Tapjeongho Suspension Bridge and approach footway 1249360986.
-        Object.assign(target,{kind:'pin',lat:36.1839972,lng:127.1568266,name:end.name+' · '+t('bridgeNorth'),address:null,bridgeAccess:true});
-      }else target.accessNote=t('accessUnverified');
+    if(end===destination){
+      const access=accessTarget(place.id,mode.value,parkingInfo?.lots);
+      if(access?.type==='lot'){
+        const lot=access.lot;
+        Object.assign(target,{kind:'pin',lat:lot.lat,lng:lot.lng,address:lot.address,name:end.name+' · '+lot.name});
+      }else if(access?.type==='point'){
+        Object.assign(target,{kind:'pin',lat:access.lat,lng:access.lng,name:end.name+' · '+t(access.label),address:null,bridgeAccess:access.bridgeAccess===true});
+      }else if(access?.type==='unverified')target.accessNote=t('accessUnverified');
     }
     if(start.lat===end.lat && start.lng===end.lng){status.textContent=t('same');return;}
     stopTracking();geoVersion++;version++;controller?.abort();hidePanel();previousViewer?.pending?.(t(mode.value)+' · '+t('loading'));go.disabled=true;const ticket=version;
@@ -210,7 +212,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'),node('span',info.distance,'journey-metric-distance'));card.append(metrics,node('p',start.name+' → '+target.name,'journey-trip-title'));showResult(card,r,q,t);
         if(info.cost)card.append(node('p',info.cost,'journey-detail-cost'));
         if(q.mode==='car'){
-          const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null)notes.append(node('p',t('taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));card.append(notes);}
+          const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null){notes.append(node('p',t(q.country==='JP'?'taxiBasisJp':'taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));if(b.notice)notes.append(' · ',link('九州運輸局',b.notice));}card.append(notes);}
         }
         if(q.mode==='transit'&&info.routeText)card.append(node('p',info.routeText));
         const liveEntries=[];let walkRequest;const detail=node('details'),steps=node('ol',null,'journey-timeline');detail.append(node('summary',t('steps')),steps);

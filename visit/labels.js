@@ -19,7 +19,7 @@ const labels = {
   insufficient:['운영시간·체류시간·예보가 확인되면 안내해요.','営業時間・滞在時間・予報がそろうとご案内します。','Available when opening hours, visit duration and forecasts are known.'],
   viewLot:['위치 보기 ↗','地図で見る ↗','View location ↗'],planner:['가는 방법 · 길찾기','行き方・ルート検索','Directions · Plan route'],
   access:['교통·주차 안내','交通・駐車場案内','Transport & parking'], address:['주소','所在地','Address'],
-  parking:['주차','駐車場','Parking'], transit:['대중교통','公共交通機関','Public transport'],
+  parking:['주차','駐車場','Parking'],bikeInfo:['자전거','自転車','Cycling'], transit:['대중교통','公共交通機関','Public transport'],
   directions:['가는 방법','行き方','Directions'], externalNote:['이용하실 지도에서 출발지와 이동수단을 선택해 주세요.','地図サービスで出発地と移動手段を選んでください。','Choose your starting point and travel mode in the map service.'],
   google:['Google Maps','Google マップ','Google Maps'],naverApp:['네이버 지도 앱','NAVERマップアプリ','NAVER Map app'],naverWeb:['네이버 지도','NAVERマップ','NAVER Map'],
   naverNote:['네이버 지도 웹에서는 장소 검색 후 길찾기를 선택해 주세요.','NAVERマップのウェブ版では場所を検索してから経路案内を選んでください。','On NAVER Map web, select the place and then Directions.'],

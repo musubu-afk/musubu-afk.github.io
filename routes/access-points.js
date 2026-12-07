@@ -8,9 +8,12 @@ const walkPoints={
 };
 // Places whose representative point is not reachable by car and that have no verified car lot.
 const carUnverified=new Set([TAPJEONGHO]);
+// Bike arrival points: a verified bicycle parking (駐輪場) entrance with a source. None is verified yet (the Ohori Park
+// official access page lists car parking only, checked 2026-12-07), so bike trips keep the representative point and
+// never inherit a car lot or a walking-only point.
+const bikePoints={};
 // Non-car arrival points per mode. Transit trips end on foot, so they share the walking points.
-// A future mode (e.g. bike) gets its own verified table; until then it keeps the representative point.
-const modePoints={walk:walkPoints,transit:walkPoints};
+const modePoints={walk:walkPoints,transit:walkPoints,bike:bikePoints};
 
 // lots: parking lots of the place; a lot flagged carAccess with coordinates is the car destination.
 export function accessTarget(placeId,mode,lots=[]){

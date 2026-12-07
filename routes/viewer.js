@@ -1,13 +1,13 @@
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
 import {placePopup} from './route-map-style.js?v=journey-poi1';
 import {scheduled} from './live-arrivals.js?v=journey-poi1';
-import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
+import {modesFor,modeIcon} from './mode-icons.js?v=bike1';
 import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
 import {googleMap} from './google-map.js?v=journey-poi1';
 import {naverMap} from './naver-map.js?v=journey-poi1';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
 import {makeMap,routeMap} from './map.js?v=journey-poi1';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=navitime-rail3';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=bike1';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
@@ -66,7 +66,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     let folded=false;handle.onclick=()=>{folded=!folded;dlg.classList.toggle('journey-map-focus',folded);handle.textContent=folded?'›':'‹';handle.setAttribute('aria-expanded',String(!folded));handle.setAttribute('aria-label',t(folded?'expandPanel':'collapsePanel'));handle.title=t(folded?'expandPanel':'collapsePanel');requestAnimationFrame(()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();});};
     const controls=el('div');controls.className='journey-controls';
     const select=(label,items,active,fn)=>{const wrapper=el('label',label),select=el('select');items.forEach(([value,text])=>{const opt=el('option',text);opt.value=value;select.append(opt);});select.value=active;select.onchange=()=>fn(select.value);wrapper.append(select);controls.append(wrapper);};
-    const modes=el('div');modes.className='journey-mode-tabs';for(const m of modeKinds){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
+    const modes=el('div');modes.className='journey-mode-tabs';for(const m of modesFor(q.region)){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
     const message=el('p'),confirm=el('button',t('confirmPin'));message.setAttribute('role','status');confirm.hidden=true;
     selectPin=async(latlng,field,name)=>{
       const ticket=++selection,p={lat:latlng.lat,lng:latlng.lng,kind:'pin',name:name||latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5)};

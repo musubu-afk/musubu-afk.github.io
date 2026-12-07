@@ -575,3 +575,25 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-native-host button.journey-poi-marker,.journey-poi-leaflet button.journey-poi-marker{transform:none}
 .travel-canvas button.journey-poi-marker.parking{background:#426eaa;color:white;border-color:white}
 .journey-poi-marker svg{width:15px;height:15px}
+
+/* Fukuoka bike mode: four travel modes in one row. Three fit; car scrolls in from the right. Same colours and buttons. */
+.travel-mode-bar{position:relative;min-width:0}
+.travel-mode-bar.travel-mode-scroll>.travel-modes{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 16px) / 3);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;position:relative;padding-inline-end:2px}
+.travel-mode-bar.travel-mode-scroll>.travel-modes::-webkit-scrollbar{display:none}
+.travel-mode-bar.travel-mode-scroll>.travel-modes>button{scroll-snap-align:start;min-width:0;white-space:nowrap}
+.travel-mode-bar .travel-mode-more{position:absolute;top:50%;right:-6px;translate:0 -50%;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border:1px solid #c3d2c6;background:#fff;color:#216745;font-size:18px;line-height:1;box-shadow:0 1px 4px rgba(24,39,34,.18);z-index:2;cursor:pointer}
+.travel-mode-bar .travel-mode-more[data-direction=back]{right:auto;left:-6px}
+.travel-mode-bar .travel-mode-more[hidden]{display:none}
+.journey-bike-flags{display:block;color:#7a4b00;font-size:.78rem;line-height:1.45}
+.journey-step-caution{color:#7a4b00}
+.journey-bike{display:grid;gap:10px;margin:8px 0}
+.journey-bike section,.journey-bike details{border:1px solid #e1e7e3;border-radius:10px;padding:10px 12px;background:#fff}
+.journey-bike-checks{border-color:#ead8b5!important;background:#fffaf0!important}
+.journey-bike ul,.journey-bike ol{margin:6px 0 0;padding-inline-start:18px}
+.journey-bike li{margin:3px 0;border:0;padding:0;list-style:revert}
+.journey-bike li:before{content:none}
+.journey-bike dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:6px 0}
+.journey-bike dt{font-weight:700}.journey-bike dd{margin:0}
+.journey-bike small{display:block;color:#506256;margin-top:4px}
+.journey-bike-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px}
+.journey-bike p{margin:6px 0 0;font-size:.86rem;line-height:1.55}

@@ -1,4 +1,4 @@
-@import url('../routes/routes.css?v=navitime-rail3');
+@import url('../routes/routes.css?v=bike1');
 .visit-info {
   color:#202922;
   display:grid;
@@ -125,3 +125,6 @@
 /* Accessibility uses a wheelchair pictogram; keep it aligned with other parking labels. */
 .visit-info .visit-lot-accessible.visit-parking-status{display:inline-flex;align-items:center;gap:5px;font-size:12px}
 .visit-info .visit-lot-accessible svg{flex:0 0 15px;width:15px;height:15px}
+/* Cycling information (Fukuoka): shared-bike ports and bicycle parking kept as separate blocks. */
+.visit-bike-block{display:grid;gap:4px;margin:0 0 10px}.visit-bike-block p{margin:0}
+.visit-bike-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}

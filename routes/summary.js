@@ -18,12 +18,12 @@ export function routeInfo(r,q,t){
     // The amount is not known, so it is never added to the taxi or fuel estimate. Shown for Fukuoka only.
     if(r.usesTolls===true&&!number(r.tollFare)&&q.country==='JP')cost.push(t('tollUnknown'));
     money('fuelEstimate',r.fuelCost,currency);}
-  if(q.mode==='transit'){money('fare',r.fare,currency);if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
+  if(q.mode==='transit'){money('fare',r.fare,currency);if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
   const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;
-  const timeNote = q.mode === "transit" && number(duration) ? t("excludesWait") : "";
+  const timeNote = q.mode === "transit" && number(duration) ? t(r.timing === "average" ? "averageTotal" : "excludesWait") : "";
   return {time:timeText(duration,t),timeNote,distance:distanceText(r.distanceM,q.lang),cost:cost.join(' · '),routeText};
 }
 export function routeBadges(routes,index,t){const r=routes[index];return [index===0?t('primaryRoute'):null,...['durationS','distanceM','transfers'].flatMap((key,i)=>routes.length>1&&number(r[key])&&r[key]===Math.min(...routes.map(x=>number(x[key])?x[key]:Infinity))?[t(['fast','short','few'][i])]:[])].filter(Boolean);}

@@ -1,4 +1,4 @@
-import {busQuery,stopDisclosure} from './stops.js?v=journey-poi1';
+import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail1';
 import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-poi1';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-poi1';
 import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
@@ -6,15 +6,15 @@ import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=fukuoka-access2';
+import {calculateRoute,stations} from './service.js?v=navitime-rail1';
+import {openViewer} from './viewer.js?v=navitime-rail1';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=fukuoka-tolls1';
+import {labels} from './labels.js?v=navitime-rail1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget} from './access-points.js?v=fukuoka-access1';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=fukuoka-access2';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=navitime-rail1';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -185,7 +185,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const uniqueRoutes=[r,...(r.alternatives||[])].filter(option=>{
           const key=JSON.stringify(option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
         });
-        const timedRoutes=q.mode==='transit'?uniqueRoutes.map(option=>({...option,travelDurationS:transitTravelSeconds(option.legs)})):uniqueRoutes;
+        // NAVITIME (timing 'average') gives one total average time per route; other providers sum the moving legs.
+        const timedRoutes=q.mode==='transit'?uniqueRoutes.map(option=>({...option,travelDurationS:option.timing==='average'&&Number.isFinite(option.durationS)?option.durationS:transitTravelSeconds(option.legs)})):uniqueRoutes;
         const routes=recommendedOrder(sortedIndices(timedRoutes,durationKey).map(i=>timedRoutes[i]),q);
         let selected=0;const cards=[];
         const resultHeader=node('div',null,'journey-result-header');const count=node('span',null,'journey-result-count');count.append(node('strong',t('foundRoutes')),node('small',routes.length+t('routeCount')));resultHeader.append(count);if(routes.length>1){const sort=node('select');sort.setAttribute('aria-label',t('sort'));for(const [key,label] of [['',t('sort')],[durationKey,t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const opt=node('option',label);opt.value=key;sort.append(opt);}sort.onchange=()=>{for(const i of (sort.value?sortedIndices(routes,sort.value):routes.map((_,i)=>i)))output.insertBefore(cards[i],shared);};resultHeader.append(sort);}output.append(resultHeader);
@@ -342,6 +343,7 @@ function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return mi
 function showResult(output,r,q,t){
   const notes=[q.mode==='car'?t('carNote'):null,q.mode!=='transit'?t('near'):null,r.provider==='fossgis'?t('directionNote'):null,
     r.timing==='average'?t('average'):null,
+    r.provider==='navitime'?t('navitimeList'):null,r.provider==='navitime'?t('timetableCheck'):null,r.provider==='navitime'?t('busNotIncluded'):null,
     r.provider==='odsay'?'powered by www.ODsay.com':r.provider==='navitime'?'© NAVITIME JAPAN':null,
     null];
   if(notes.some(Boolean))output.append(node('small',notes.filter(Boolean).join(' · ')));

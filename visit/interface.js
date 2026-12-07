@@ -4,8 +4,8 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=journey-poi1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=fukuoka-tolls1';
-import {openViewer} from '../routes/viewer.js?v=fukuoka-access2';
+import {mountRoutes} from '../routes/interface.js?v=navitime-rail1';
+import {openViewer} from '../routes/viewer.js?v=navitime-rail1';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();
 

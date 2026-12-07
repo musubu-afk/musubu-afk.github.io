@@ -100,23 +100,54 @@ function koreanOption(path){
   return requireRoute({distanceM:numeric(info.totalDistance),durationS:seconds(info.totalTime),fare,currency:fare===null?null:'KRW',
     transfers:Math.max(0,legs.filter(l=>l.mode!=='walk').length-1),legs,timing:'average'});
 }
-export async function japaneseTransit(q,key) {
+// Japanese rail transit: NAVITIME route_transit via RapidAPI (BASIC plan, verified 2026-12-07).
+// Average travel times only (train_data=average). No timetable, local bus, lang or shape data is used:
+// the response carries no departure/arrival clock time to the client, and nothing is stored or logged.
+const railMoves=new Set(['superexpress_train','sleeper_ultraexpress','ultraexpress_train','express_train','rapid_train','semiexpress_train','local_train']);
+const busMoves=new Set(['shuttle_bus','local_bus','highway_bus']);
+const text=v=>typeof v==='string'&&v.trim()?v.trim():null;
+export function routeProvider({mapping,mode,country,ors}){
+  if(mapping)return 'tago';
+  if(mode==='transit')return country==='JP'?'navitime':'google';
+  return ors?'ors':'fossgis';
+}
+export function navitimeRequest(q,now=Date.now()){
   const host='navitime-route-totalnavi.p.rapidapi.com',url=new URL('https://'+host+'/route_transit');
+  const departure=Math.max(now,Date.parse(q.departureTime)||now);
   url.search=new URLSearchParams({start:[q.origin.lat,q.origin.lng].join(','),goal:[q.destination.lat,q.destination.lng].join(','),
-    datum:'wgs84',coord_unit:'degree',train_data:'average',bus_data:'none',limit:'3',start_time:new Date(Date.parse(q.departureTime)+9*3600000).toISOString().slice(0,19)});
-  const data=await json(url,{headers:{'X-RapidAPI-Key':key,'X-RapidAPI-Host':host}});
-  const routes=(data.items||[]).filter(route=>route.summary?.move).map(japaneseOption);
+    start_time:new Date(departure+9*3600000).toISOString().slice(0,19),datum:'wgs84',coord_unit:'degree',
+    train_data:'average',bus_data:'none',limit:'5',options:'railway_calling_at'}).toString();
+  return {url,host};
+}
+export async function japaneseTransit(q,key) {
+  const {url,host}=navitimeRequest(q);
+  const data=await json(url,{headers:{'x-rapidapi-key':key,'x-rapidapi-host':host}});
+  const routes=(Array.isArray(data?.items)?data.items:[]).map(japaneseOption).filter(Boolean);
   if(!routes.length)throw Error('no_route');
   return {...routes[0],alternatives:routes.slice(1)};
 }
-function japaneseOption(route){
-  const summary=route.summary.move;
-  const sections=route.sections||[];
-  const legs=sections.flatMap((s,i)=>s.type!=='move'?[]:[{mode:s.move==='walk'?'walk':/bus/.test(s.move)?'bus':/train|rail/.test(s.move)?'rail':'transit',
-    boardPoint:stopPoint(sections[i-1]?.coord?.lon,sections[i-1]?.coord?.lat),alightPoint:stopPoint(sections[i+1]?.coord?.lon,sections[i+1]?.coord?.lat),
-    label:s.line_name||s.transport?.links?.[0]?.name||null,board:sections[i-1]?.name||null,alight:sections[i+1]?.name||null,
-    distanceM:numeric(s.distance),durationS:seconds(s.time)}]);
-  const fare=numeric(summary.fare?.unit_0);
-  return requireRoute({distanceM:numeric(summary.distance),durationS:seconds(summary.time),fare,currency:fare===null?null:'JPY',
-    transfers:numeric(summary.transit_count),timing:'average',arrivalAt:summary.to_time||null,legs});
+export function japaneseOption(item){
+  const summary=item?.summary?.move,sections=Array.isArray(item?.sections)?item.sections:[];
+  if(!summary||!sections.length)return null;
+  const point=i=>sections[i]?.type==='point'?sections[i]:null;
+  const legs=[];
+  for(const [i,s] of sections.entries()){
+    if(s?.type!=='move')continue;
+    const mode=s.move==='walk'?'walk':railMoves.has(s.move)?'rail':busMoves.has(s.move)?'bus':'transit';
+    const transport=s.transport||null;
+    // NAVITIME display rule: transport.self_name when present, otherwise line_name. Official Japanese names, untranslated.
+    const label=mode==='walk'?null:text(transport?.self_name)||text(s.line_name);
+    const calling=Array.isArray(transport?.calling_at)?transport.calling_at.map(c=>text(c?.name)).filter(Boolean):null;
+    legs.push({mode,label,board:mode==='walk'?null:text(point(i-1)?.name),alight:mode==='walk'?null:text(point(i+1)?.name),
+      company:text(transport?.company?.name),service:text(transport?.type),headsign:text(transport?.links?.[0]?.destination?.name),
+      stopNames:mode==='walk'?undefined:calling??undefined,stops:mode!=='walk'&&calling?calling.length+1:null,
+      distanceM:numeric(s.distance),durationS:seconds(s.time),geometry:null,boardPoint:null,alightPoint:null});
+  }
+  if(!legs.length)return null;
+  // reference_fare adds the default seat/limited-express charge to the base fare (unit_0).
+  const base=numeric(summary.fare?.unit_0),total=numeric(summary.reference_fare?.lowest_total_ticket)??base;
+  const option=requireRoute({distanceM:numeric(summary.distance),durationS:seconds(summary.time),fare:total,currency:total===null?null:'JPY',
+    fareIncludesCharge:total!==null&&base!==null&&total>base,fareIc:numeric(summary.reference_fare?.lowest_total_ic),
+    transfers:numeric(summary.transit_count),walkM:numeric(summary.walk_distance),timing:'average',legs});
+  return option;
 }

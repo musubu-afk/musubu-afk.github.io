@@ -9,7 +9,7 @@ import {estimates} from './estimates.js?v=fukuoka-access2';
 import {calculateRoute,stations} from './service.js';
 import {openViewer} from './viewer.js?v=fukuoka-access2';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=fukuoka-access2';
+import {labels} from './labels.js?v=fukuoka-tolls1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget} from './access-points.js?v=fukuoka-access1';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';

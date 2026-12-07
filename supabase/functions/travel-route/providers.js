@@ -1,6 +1,6 @@
 const numeric = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const seconds = minutes => numeric(minutes) === null ? null : minutes * 60;
-const base = {fare:null,currency:null,transfers:null,arrivalAt:null,geometry:null,legs:[],timing:'estimate'};
+const base = {fare:null,currency:null,transfers:null,arrivalAt:null,geometry:null,legs:[],timing:'estimate',usesTolls:null};
 const point = p => [p.lng,p.lat];
 const geo = line => line?.type === 'LineString' && line.coordinates?.length >= 2 &&
   line.coordinates.every(p=>Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) ? line.coordinates : null;
@@ -26,6 +26,16 @@ function requireRoute(r) {
   if (!r || numeric(r.distanceM)===null && numeric(r.durationS)===null) throw Error('no_route');
   return {...base,...r};
 }
+// ORS extras.tollways (value 1 = tollway, 0 = none), checked per route. true only on a toll segment,
+// false only when the summary covers the whole route, otherwise null (unknown). No fare is derived from it.
+export function tollUse(extras,routeDistance){
+  const rows=extras?.tollways?.summary;
+  if(!Array.isArray(rows)||!rows.length||numeric(routeDistance)===null||routeDistance<=0)return null;
+  if(rows.some(r=>r?.value===1&&numeric(r.distance)>0))return true;
+  if(rows.some(r=>![0,1].includes(r?.value)||numeric(r.distance)===null))return null;
+  const covered=rows.reduce((sum,r)=>sum+(r.value===0?r.distance:0),0);
+  return Math.abs(covered-routeDistance)<=Math.max(10,routeDistance*0.02)?false:null;
+}
 export async function road(q, provider, key) {
   const points=[q.origin,...(q.via||[]),q.destination].map(point);
   if (provider==='ors') {
@@ -41,7 +51,7 @@ export async function road(q, provider, key) {
       mode:q.mode,label:q.lang==='en'?s.instruction:s.name,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
       geometry:Array.isArray(s.way_points)?geometry.slice(s.way_points[0],s.way_points[1]+1):null
     })));
-    return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs});
+    return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs,usesTolls:q.mode==='car'?tollUse(f.properties.extras,summary.distance):null});
     });
     if(!options.length)throw Error('no_route');
     return {...options[0],alternatives:options.slice(1)};

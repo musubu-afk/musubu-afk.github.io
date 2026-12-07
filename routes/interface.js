@@ -11,8 +11,9 @@ import {openViewer} from './viewer.js?v=navitime-rail3';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
 import {labels} from './labels.js?v=navitime-rail3';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
-import {accessTarget} from './access-points.js?v=fukuoka-access1';
+import {accessTarget,destinationPick} from './access-points.js?v=dest-pick1';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
+import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
 import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=navitime-rail3';
 
@@ -32,6 +33,8 @@ function places(region,lang){
       const v=explorer.view(p);return {id:p.id,lat:p.latitude,lng:p.longitude,name:v.name,address:v.address,
         aliases:placeAliases(p,{content:window.MUSUBU_CONTENT_LOCALES||{},regionLocales:window.MUSUBU_REGION_LOCALES||{}})};})];
 }
+// Provider search results of this page, keyed by region, language and query (memory only).
+const searchCache=new Map();
 export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   if(!coordinate(place)||!window.MUSUBU_PHASE_THREE_MODEL.publicPlace(place)||window.MUSUBU_PHASE_THREE_MODEL.testPlace(place))return;
   const t=labels(lang), region=place.region, destination={id:place.id,name:window.MUSUBU_EXPLORE.view(place).name,lat:place.latitude,lng:place.longitude,address:window.MUSUBU_EXPLORE.view(place).address};
@@ -69,14 +72,14 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
   const arrivalCache=new Map();let stopTracking=()=>{};
   function clear(){stopTracking();version++;controller?.abort();controller=null;if(viewer?.invalidate)viewer.invalidate();else viewer?.close();output.replaceChildren();external.replaceChildren();status.textContent='';go.disabled=!input.value.trim()||!destInput.value.trim();addressSearch.disabled=field.value.trim().length<2;syncActions();}
   function recalculate(field,value){
-    if(field==='origin'){origin=value;input.value=value.name;clear();hidePanel();}else if(field==='destination'){editedDestination={...value,id:place.id,kind:'pin'};destInput.value=value.name;}
+    if(field==='origin'){origin=value;input.value=value.name;clear();hidePanel();}else if(field==='destination'){editedDestination=destinationPick(value,place.id);destInput.value=editedDestination?value.name:destination.name;}
     else {mode.querySelector('[data-mode='+value+']').click();return;}
     parking.hidden=!!editedDestination;reopen=true;go.click();
   }
   function closePicker(){pickMap?.remove();pickMap=null;picker.replaceChildren();pick.setAttribute('aria-expanded','false');}
   function hidePanel(){panel.hidden=true;closePicker();}
   function syncActions(){actionIcon(originAction,input.value?'clear':'locate',input.value?t('clearFrom'):t('location'));actionIcon(destAction,destInput.value?'clear':'search',destInput.value?t('clearTo'):t('to'));}
-  function choose(p){geoVersion++;if(field===input)origin=p;else editedDestination={...p,id:place.id,kind:'pin'};field.value=p.name;clear();hidePanel();}
+  function choose(p){geoVersion++;if(field===input){origin=p;field.value=p.name;}else{editedDestination=destinationPick(p,place.id);field.value=editedDestination?p.name:destination.name;parking.hidden=!!editedDestination;}clear();hidePanel();}
   function empty(target){target.value='';target.dispatchEvent(new Event('input'));target.focus();}
   originAction.onclick=e=>{e.preventDefault();field=input;if(input.value)empty(input);else gps.click();};
   destAction.onclick=e=>{e.preventDefault();empty(destInput);};
@@ -107,12 +110,20 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
       const local=choices.filter(p=>matchesQuery(p,query));
       let matches=local;
       if(!matches.length){
-        const account=window.MUSUBU_ACCOUNT;await account.ensure();
-        if(signal.aborted)return;
-        const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
-        if(signal.aborted)return;
-        if(!data?.ok){status.textContent=t(data?.reason==='quota'?'quota':'unavailable');return;}
-        matches=rankResults(await window.MUSUBU_GEOCODE_SEARCH(query,region,lang,signal));
+        // Same text in the same page asks the provider once (no extra permit or search call).
+        const text=providerQuery(query,region),key=[region,lang,text].join('|');
+        matches=searchCache.get(key);
+        if(!matches){
+          const account=window.MUSUBU_ACCOUNT;await account.ensure();
+          if(signal.aborted)return;
+          const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
+          if(signal.aborted)return;
+          if(!data?.ok){status.textContent=t(data?.reason==='quota'?'quota':'unavailable');return;}
+          matches=rankResults(await window.MUSUBU_GEOCODE_SEARCH(text,region,lang,signal));
+          if(signal.aborted)return;
+          if(searchCache.size>=40)searchCache.delete(searchCache.keys().next().value);
+          searchCache.set(key,matches);
+        }
       }
       if(signal.aborted)return;
       status.textContent=matches.length?'':t('noAddresses');
@@ -148,9 +159,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     const previousViewer=viewer;
     const name=input.value.trim();
     const start=origin||choices.find(p=>p.name===name||p.address===name)||{name};
-    const end=editedDestination||(destInput.value===destination.name?destination:choices.find(p=>p.name===destInput.value));
+    const typed=destInput.value===destination.name?null:choices.find(p=>p.name===destInput.value);
+    const end=editedDestination||(destInput.value===destination.name?destination:typed&&(destinationPick(typed,place.id)||destination));
     if(!end){field=destInput;destInput.focus();status.textContent=t('pickDestination');return;}
-    const target={...end,placeId:end.id,id:place.id,kind:end===destination?undefined:'pin',edited:end!==destination};
+    // The card's own place keeps its id; another pick links only the registered place it names.
+    const target={...end,placeId:end===destination?place.id:end.registeredId,id:place.id,kind:end===destination?undefined:'pin',edited:end!==destination};
     if(end===destination){
       const access=accessTarget(place.id,mode.value,parkingInfo?.lots);
       if(access?.type==='lot'){

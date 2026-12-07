@@ -8,6 +8,9 @@ const walkPoints={
 };
 // Places whose representative point is not reachable by car and that have no verified car lot.
 const carUnverified=new Set([TAPJEONGHO]);
+// Non-car arrival points per mode. Transit trips end on foot, so they share the walking points.
+// A future mode (e.g. bike) gets its own verified table; until then it keeps the representative point.
+const modePoints={walk:walkPoints,transit:walkPoints};
 
 // lots: parking lots of the place; a lot flagged carAccess with coordinates is the car destination.
 export function accessTarget(placeId,mode,lots=[]){
@@ -16,6 +19,21 @@ export function accessTarget(placeId,mode,lots=[]){
     if(lot)return {type:'lot',lot};
     return carUnverified.has(placeId)?{type:'unverified'}:null;
   }
-  const point=walkPoints[placeId];
+  const point=modePoints[mode]?.[placeId];
   return point?{type:'point',...point}:null;
+}
+
+// A destination picked again from the journey search is the card's own place only when the
+// pick carries that registered place id. A nearby, same-named or provider result is a different
+// destination even if it looks the same, so it never inherits the place's access points.
+export function isHomePlace(pick,homeId){
+  return !!pick&&typeof homeId==='string'&&homeId!==''&&pick.registeredId===homeId;
+}
+// Journey destination for a pick: null means "the card's place" (mode access points apply),
+// otherwise an edited destination that keeps the card id for the server check and remembers
+// which registered place (if any) was chosen.
+export function destinationPick(pick,homeId){
+  const registeredId=typeof pick?.id==='string'?pick.id:null;
+  if(isHomePlace({registeredId},homeId))return null;
+  return {...pick,registeredId,id:homeId,kind:'pin'};
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {accessTarget} from './access-points.js';
+import {accessTarget,destinationPick,isHomePlace} from './access-points.js';
 import {rankResults,resultKind} from './search-rank.js';
 import {turnKind,turnShape} from './directions.js';
 import {parkingProfile} from '../visit/parking.js';
@@ -32,6 +32,46 @@ test('places without verified access points keep their representative coordinate
   assert.ok(lots.every(l=>!Number.isFinite(l.lat)),'Yufuin lot coordinates are unverified');
   assert.equal(accessTarget(YUFUIN,'car',lots),null);
   assert.equal(accessTarget('unknown','walk',[]),null);
+});
+
+test('re-picking the same registered place restores the card destination and its car lot', () => {
+  // The journey list entry for Ohori Park carries its registered id and the park's representative point.
+  const ohoriChoice={id:OHORI,lat:33.5862,lng:130.3765,name:'오호리공원',aliases:['大濠公園','Ohori Park']};
+  assert.equal(destinationPick(ohoriChoice,OHORI),null,'same id → the card place, not an edited pin');
+  const lots=parkingProfile(OHORI).lots;
+  // With the card place restored, each mode resolves its own access point again.
+  assert.equal(accessTarget(OHORI,'car',lots).type,'lot');
+  assert.equal(accessTarget(OHORI,'walk',lots),null);
+  assert.equal(accessTarget(OHORI,'transit',lots),null);
+  // Switching car → walk → car does not change what the pick resolved to.
+  for(const mode of ['car','walk','car'])assert.equal(destinationPick(ohoriChoice,OHORI),null,mode);
+});
+
+test('a different place stays a different destination even when it is close or has the same name', () => {
+  const yufuin={id:YUFUIN,lat:33.26,lng:131.35,name:'유후인'};
+  const other=destinationPick(yufuin,OHORI);
+  assert.equal(other.registeredId,YUFUIN,'remembers which registered place was chosen');
+  assert.equal(other.id,OHORI,'keeps the card id for the server-side place check');
+  assert.equal(other.kind,'pin');
+  // Same name and nearly the same point but no registered id (address search / bus stop) → not the park.
+  const lookalike={name:'오호리공원',lat:33.58621,lng:130.37651,placeId:'geoapify-xyz',category:'public_transport.bus'};
+  const pin=destinationPick(lookalike,OHORI);
+  assert.equal(pin.registeredId,null);
+  assert.equal(pin.kind,'pin');
+  assert.equal(isHomePlace(pin,OHORI),false);
+  // A station id never matches a place UUID.
+  assert.equal(destinationPick({id:'Q137752767',name:'하카타역',lat:33.59,lng:130.42},OHORI).registeredId,'Q137752767');
+  assert.equal(isHomePlace({registeredId:''},''),false);
+  assert.equal(isHomePlace(null,OHORI),false);
+});
+
+test('Tapjeongho re-pick keeps the lot for cars and the bridge for walking and transit', () => {
+  const lots=parkingProfile(TAP).lots;
+  assert.equal(destinationPick({id:TAP,name:'탑정호',lat:36.18,lng:127.16},TAP),null);
+  assert.equal(accessTarget(TAP,'car',lots).type,'lot');
+  assert.equal(accessTarget(TAP,'walk',lots).label,'bridgeNorth');
+  // A mode without a verified table (future bike) keeps the representative point, never the car lot.
+  assert.equal(accessTarget(TAP,'bike',lots),null);
 });
 
 test('ORS depart, keep and roundabout steps get a direction instead of a generic segment', () => {
@@ -78,3 +118,17 @@ test('Fukuoka taxi fare follows the official city block, not a downtown rectangl
   assert.equal(estimates(q,line([130.4207,33.5902],[130.4446,33.6712])).taxiFare,4400);
   assert.equal(estimates(q,line([130.4207,33.5902])).basis.area,undefined,'polygon is not exposed in the basis');
 });
+
+test('typed names in any language reach the same provider query; other text is unchanged', async () => {
+  const {providerQuery,searchAliases}=await import('./search-aliases.js');
+  for(const q of ['후쿠오카타워','후쿠오카 타워','福岡タワー','Fukuoka Tower','fukuoka tower'])assert.equal(providerQuery(q,'fukuoka'),'福岡タワー',q);
+  for(const q of ['규슈산업대학교','규슈 산업대학','九州産業大学','Kyushu Sangyo University'])assert.equal(providerQuery(q,'fukuoka'),'九州産業大学',q);
+  for(const q of ['텐진','덴진','天神','Tenjin'])assert.equal(providerQuery(q,'fukuoka'),'天神',q);
+  // Only whole names map; partial or longer text and other regions are sent as typed.
+  assert.equal(providerQuery('텐진 호르몬','fukuoka'),'텐진 호르몬');
+  assert.equal(providerQuery('후쿠오카','fukuoka'),'후쿠오카');
+  assert.equal(providerQuery('후쿠오카타워','nonsan'),'후쿠오카타워');
+  assert.equal(providerQuery('  ','fukuoka'),'  ');
+  for(const a of searchAliases)assert.match(a.source,/^https:\/\//,'every alias names its source');
+});
+

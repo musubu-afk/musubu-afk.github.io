@@ -4,7 +4,7 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=journey-poi1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=navitime-rail3';
+import {mountRoutes} from '../routes/interface.js?v=dest-search1';
 import {openViewer} from '../routes/viewer.js?v=navitime-rail3';
 import {labels as routeLabels} from '../routes/labels.js?v=journey-final1';
 const cleanupRoutes=new WeakMap();

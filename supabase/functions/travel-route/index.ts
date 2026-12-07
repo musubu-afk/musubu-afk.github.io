@@ -1,7 +1,7 @@
 import {localBus,coverage,TagoError} from './tago.js';
 import {googleTransit} from './google.js';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.8';
-import {road,japaneseTransit,routeProvider} from './providers.js';
+import {road,japaneseTransit,routeProvider,registeredGoal} from './providers.js';
 import {verifiedStops,arrivals} from './arrivals.js';
 const site='https://musubu-afk.github.io';
 const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -75,7 +75,8 @@ Deno.serve(async req=>{
     const ors=Deno.env.get('ORS_API_KEY');
     const mapping=q.arrivalId && q.mode==='transit' && q.country==='KR'?verifiedStops.get(q.arrivalId):null;
     if(q.arrivalId!==undefined&&!mapping)return unavailable('unsupported','tago');
-    const provider=routeProvider({mapping,mode:q.mode,country:q.country,ors});
+    const provider=routeProvider({mapping,mode:q.mode,country:q.country,ors,jpTransit:Deno.env.get('JP_TRANSIT_PROVIDER')});
+    if(provider==='off')return unavailable('not_configured','navitime');
     const key=provider==='tago'?Deno.env.get('TAGO_API_KEY'):provider==='google'?Deno.env.get('GOOGLE_ROUTES_API_KEY'):provider==='navitime'?Deno.env.get('NAVITIME_RAPIDAPI_KEY'):ors;
     if(provider!=='fossgis'&&!key)return unavailable('not_configured',provider);
     // The community server logs routing URLs. Require explicit per-search consent before forwarding a GPS origin.
@@ -85,14 +86,23 @@ Deno.serve(async req=>{
     if(readError)return unavailable('unavailable');
     if(!place||place.is_example||(!(q.destination.kind==='pin')&&(place.latitude!==q.destination.lat||place.longitude!==q.destination.lng))||
       !['official','resident'].includes(place.kind))return unavailable('destination');
-    // NAVITIME terms art. 4: one endpoint must come from MUSUBU's own place data. Moved pins farther than 300 m are refused.
-    if(provider==='navitime'&&Math.hypot((q.destination.lat-place.latitude)*111000,(q.destination.lng-place.longitude)*93000)>300)return unavailable('destination',provider);
+    // NAVITIME terms art. 4: the goal is the official place's stored coordinate, read here by ID (resident and example
+    // places excluded). A destination moved more than 300 m from it is not that place, so no call is made.
+    const goal=provider==='navitime'?registeredGoal(place,q.destination):null;
+    if(provider==='navitime'&&!goal)return unavailable('destination',provider);
     const reservation=await db.rpc('reserve_travel_route',{p_provider:provider,p_actor:user.id});
     if(reservation.error)return unavailable('unavailable',provider);
-    if(reservation.data!==true)return unavailable('quota',provider);
+    if(reservation.data!==true){
+      // Tell the visitor's own 24 h cap apart from the shared limits (both refuse the call; the wording differs).
+      if(provider==='navitime'){
+        const used=await db.rpc('navitime_visitor_searches',{p_actor:user.id});
+        if(!used.error&&used.data>=6)return unavailable('visitor_quota',provider);
+      }
+      return unavailable('quota',provider);
+    }
     try{
       if(mapping)return respond(await arrivals(mapping,key));
-      const result=provider==='google'?await googleTransit(q,key):provider==='navitime'?await japaneseTransit(q,key):await road(q,provider,key);
+      const result=provider==='google'?await googleTransit(q,key):provider==='navitime'?await japaneseTransit(q,key,goal):await road(q,provider,key);
       return respond({...result,provider,ok:true,queriedAt:new Date().toISOString()});
     }catch(e){return unavailable(e instanceof Error&&['quota','no_route','provider_auth'].includes(e.message)?e.message:'upstream',provider);}
   }catch{return unavailable('unavailable');}

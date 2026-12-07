@@ -106,26 +106,43 @@ function koreanOption(path){
 const railMoves=new Set(['superexpress_train','sleeper_ultraexpress','ultraexpress_train','express_train','rapid_train','semiexpress_train','local_train']);
 const busMoves=new Set(['shuttle_bus','local_bus','highway_bus']);
 const text=v=>typeof v==='string'&&v.trim()?v.trim():null;
-export function routeProvider({mapping,mode,country,ors}){
+// jpTransit: Edge env JP_TRANSIT_PROVIDER. Unset or 'navitime' = NAVITIME, 'google' = previous Google Routes, 'off' = external links only.
+export function routeProvider({mapping,mode,country,ors,jpTransit}){
   if(mapping)return 'tago';
-  if(mode==='transit')return country==='JP'?'navitime':'google';
+  if(mode==='transit'){
+    if(country!=='JP')return 'google';
+    const choice=(jpTransit||'navitime').trim().toLowerCase();
+    return choice==='google'?'google':choice==='off'?'off':'navitime';
+  }
   return ors?'ors':'fossgis';
 }
-export function navitimeRequest(q,now=Date.now()){
+// NAVITIME terms art. 4: the goal sent is always the coordinate stored in MUSUBU's place table (an official place),
+// never a coordinate taken from the request. A request whose destination is moved away from that place is refused.
+export function registeredGoal(place,destination,maxM=300){
+  if(!place||place.kind!=='official'||place.is_example!==false||!Number.isFinite(place.latitude)||!Number.isFinite(place.longitude))return null;
+  const offM=Math.hypot((destination.lat-place.latitude)*111000,(destination.lng-place.longitude)*111000*Math.cos(place.latitude*Math.PI/180));
+  return offM<=maxM?{lat:place.latitude,lng:place.longitude}:null;
+}
+export function navitimeRequest(q,goal,now=Date.now()){
   const host='navitime-route-totalnavi.p.rapidapi.com',url=new URL('https://'+host+'/route_transit');
   const departure=Math.max(now,Date.parse(q.departureTime)||now);
-  url.search=new URLSearchParams({start:[q.origin.lat,q.origin.lng].join(','),goal:[q.destination.lat,q.destination.lng].join(','),
+  url.search=new URLSearchParams({start:[q.origin.lat,q.origin.lng].join(','),goal:[goal.lat,goal.lng].join(','),
     start_time:new Date(departure+9*3600000).toISOString().slice(0,19),datum:'wgs84',coord_unit:'degree',
     train_data:'average',bus_data:'none',limit:'5',options:'railway_calling_at'}).toString();
   return {url,host};
 }
-export async function japaneseTransit(q,key) {
-  const {url,host}=navitimeRequest(q);
+export async function japaneseTransit(q,key,goal) {
+  if(!goal)throw Error('destination');
+  const {url,host}=navitimeRequest(q,goal);
   const data=await json(url,{headers:{'x-rapidapi-key':key,'x-rapidapi-host':host}});
   const routes=(Array.isArray(data?.items)?data.items:[]).map(japaneseOption).filter(Boolean);
   if(!routes.length)throw Error('no_route');
-  return {...routes[0],alternatives:routes.slice(1)};
+  // Rail routes first; routes that only walk are kept as clearly marked walking alternatives.
+  const ordered=[...routes.filter(r=>!r.walkOnly),...routes.filter(r=>r.walkOnly)];
+  return {...ordered[0],alternatives:ordered.slice(1)};
 }
+const name=v=>text(v)||text(v?.name);
+const stamp=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?([+-]\d\d:?\d\d|Z)?$/.test(v)?v:null;
 export function japaneseOption(item){
   const summary=item?.summary?.move,sections=Array.isArray(item?.sections)?item.sections:[];
   if(!summary||!sections.length)return null;
@@ -137,17 +154,21 @@ export function japaneseOption(item){
     const transport=s.transport||null;
     // NAVITIME display rule: transport.self_name when present, otherwise line_name. Official Japanese names, untranslated.
     const label=mode==='walk'?null:text(transport?.self_name)||text(s.line_name);
-    const calling=Array.isArray(transport?.calling_at)?transport.calling_at.map(c=>text(c?.name)).filter(Boolean):null;
+    const calling=Array.isArray(transport?.calling_at)?transport.calling_at.map(name).filter(Boolean):null;
     legs.push({mode,label,board:mode==='walk'?null:text(point(i-1)?.name),alight:mode==='walk'?null:text(point(i+1)?.name),
-      company:text(transport?.company?.name),service:text(transport?.type),headsign:text(transport?.links?.[0]?.destination?.name),
+      company:name(transport?.company),service:text(transport?.type),headsign:name(transport?.links?.[0]?.destination),
       stopNames:mode==='walk'?undefined:calling??undefined,stops:mode!=='walk'&&calling?calling.length+1:null,
-      distanceM:numeric(s.distance),durationS:seconds(s.time),geometry:null,boardPoint:null,alightPoint:null});
+      distanceM:numeric(s.distance),durationS:seconds(s.time),transferS:numeric(s.transfer_seconds),
+      startAt:stamp(s.from_time),endAt:stamp(s.to_time),geometry:null,boardPoint:null,alightPoint:null});
   }
   if(!legs.length)return null;
-  // reference_fare adds the default seat/limited-express charge to the base fare (unit_0).
-  const base=numeric(summary.fare?.unit_0),total=numeric(summary.reference_fare?.lowest_total_ticket)??base;
-  const option=requireRoute({distanceM:numeric(summary.distance),durationS:seconds(summary.time),fare:total,currency:total===null?null:'JPY',
-    fareIncludesCharge:total!==null&&base!==null&&total>base,fareIc:numeric(summary.reference_fare?.lowest_total_ic),
-    transfers:numeric(summary.transit_count),walkM:numeric(summary.walk_distance),timing:'average',legs});
-  return option;
+  const walkOnly=legs.every(l=>l.mode==='walk');
+  // reference_fare adds the default seat/limited-express charge to the base fare (unit_0). A missing or zero fare
+  // on a route that rides a train is unknown, never shown as 0 yen.
+  const positive=v=>numeric(v)>0?v:null;
+  const base=positive(summary.fare?.unit_0),total=walkOnly?null:positive(summary.reference_fare?.lowest_total_ticket)??base;
+  return requireRoute({distanceM:numeric(summary.distance),durationS:seconds(summary.time),fare:total,currency:total===null?null:'JPY',
+    fareIncludesCharge:total!==null&&base!==null&&total>base,fareIc:walkOnly?null:positive(summary.reference_fare?.lowest_total_ic),
+    transfers:numeric(summary.transit_count),walkM:numeric(summary.walk_distance),timing:'average',walkOnly,
+    startAt:stamp(summary.from_time),endAt:stamp(summary.to_time),legs});
 }

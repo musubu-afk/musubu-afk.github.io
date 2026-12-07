@@ -1,9 +1,11 @@
--- PROPOSAL, NOT APPLIED. Requires separate approval before running on the production project.
 -- NAVITIME (RapidAPI BASIC, 500 requests per month from the purchase date, hard limit) for Fukuoka rail transit.
--- Keeps the existing provider limits (navitime: 32 per 24 h, 400 per rolling 31 days, 8 per minute; a rolling
--- 31-day window covers any billing month) and adds a per-visitor cap so one visitor cannot use the day's share:
---   navitime: at most 6 searches per visitor per 24 hours.
--- Everything else is identical to the function deployed on 2026-12-07.
+-- Approved limits (2026-12-07): 400 per rolling 31 days, 32 per 24 h, 8 per minute, 1 per second overall,
+-- 6 per visitor (anonymous auth user) per 24 h. A rolling 31-day window covers any billing month.
+-- Changes against the production definition of 2026-12-07, NAVITIME only:
+--   + navitime: at most 6 per visitor per 24 h
+--   + navitime: at most 1 per second across all visitors (before: 1 per second per visitor only)
+--   + public.navitime_visitor_searches(uuid): read-only count used by the Edge Function to word the refusal.
+-- ORS, Google, TAGO, Geoapify (geocode), FOSSGIS and ODsay limits, the advisory locks and the grants are unchanged.
 create or replace function public.reserve_travel_route(p_provider text, p_actor uuid)
  returns boolean
  language plpgsql
@@ -33,9 +35,23 @@ begin
      and count(*) filter(where actor=p_actor and requested_at > clock_time-interval '1 minute') < 8
      and (p_provider='tago' or count(*) filter(where actor=p_actor and requested_at > clock_time-interval '1 second') = 0)
      and (p_provider <> 'fossgis' or count(*) filter(where requested_at > clock_time-interval '3 seconds') = 0)
+     and (p_provider <> 'navitime' or count(*) filter(where requested_at > clock_time-interval '1 second') = 0)
   into allowed from musubu_routing.reservations where provider=p_provider;
   if allowed then insert into musubu_routing.reservations values(p_provider,clock_time,p_actor); end if;
   return allowed;
 end $function$;
 revoke all on function public.reserve_travel_route(text,uuid) from public, anon, authenticated;
 grant execute on function public.reserve_travel_route(text,uuid) to service_role;
+
+create or replace function public.navitime_visitor_searches(p_actor uuid)
+ returns integer
+ language sql
+ stable
+ security invoker
+ set search_path to ''
+as $function$
+  select count(*)::integer from musubu_routing.reservations
+  where provider='navitime' and actor=p_actor and requested_at > pg_catalog.clock_timestamp()-interval '24 hours';
+$function$;
+revoke all on function public.navitime_visitor_searches(uuid) from public, anon, authenticated;
+grant execute on function public.navitime_visitor_searches(uuid) to service_role;

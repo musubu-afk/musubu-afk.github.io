@@ -23,7 +23,7 @@ test('absent Korean fares and non-geometry stop sequences remain unknown',async 
 });
 test('NAVITIME Basic uses averages, original labels, no route shapes',async t=>{
   const f=fixture(t,{items:[{summary:{move:{time:18,transit_count:1,fare:{unit_0:300}}},sections:[{type:'point',name:'A'},{type:'move',move:'local_train',line_name:'テスト'},{type:'point',name:'B'}]}]});
-  const r=await japaneseTransit(q,'test');assert.equal(r.timing,'average');assert.equal(r.legs[0].label,'テスト');assert.equal(r.currency,'JPY');
+  const r=await japaneseTransit(q,'test',{lat:33.5864,lng:130.3764});assert.equal(r.timing,'average');assert.equal(r.legs[0].label,'テスト');assert.equal(r.currency,'JPY');
   assert.equal(r.geometry,null);assert.equal(f.mock.calls[0].arguments[0].searchParams.get('bus_data'),'none');
 });
 test('TAGO only reports measured arrivals with both exact identifiers',async t=>{

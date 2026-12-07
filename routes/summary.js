@@ -25,8 +25,12 @@ export function averageSegments(r){
   for(const [i,leg] of legs.entries()){
     out.push({type:'leg',leg,seconds:leg.durationS});known+=number(leg.durationS)?leg.durationS:0;
     const next=legs[i+1];if(!next)continue;
-    const gap=timed?(at(next.startAt)-at(leg.endAt))/1000:(number(leg.transferS)?leg.transferS:0);
-    if(gap>=60){out.push({type:number(leg.transferS)&&leg.transferS>0?'transfer':'other',seconds:gap});known+=gap;}
+    const transfer=number(leg.transferS)?leg.transferS:0;
+    const gap=timed?(at(next.startAt)-at(leg.endAt))/1000:transfer;
+    // The transfer part is at most NAVITIME's transfer_seconds; the rest of the gap stays "other".
+    const shown=Math.min(transfer,Math.max(0,gap));
+    if(shown>=60){out.push({type:'transfer',seconds:shown});known+=shown;}
+    if(gap-shown>=60){out.push({type:'other',seconds:gap-shown});known+=gap-shown;}
   }
   const rest=number(r.durationS)?r.durationS-known:0;
   if(rest>=60)out.push({type:'other',seconds:rest});
@@ -42,7 +46,7 @@ export function routeInfo(r,q,t){
     // The amount is not known, so it is never added to the taxi or fuel estimate. Shown for Fukuoka only.
     if(r.usesTolls===true&&!number(r.tollFare)&&q.country==='JP')cost.push(t('tollUnknown'));
     money('fuelEstimate',r.fuelCost,currency);}
-  if(q.mode==='transit'){money('fare',r.fare,currency);if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
+  if(q.mode==='transit'){money('fare',r.fare,currency);if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers)&&r.walkOnly!==true)cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');

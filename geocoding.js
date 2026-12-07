@@ -15,7 +15,7 @@
   const response=await fetch(url,{signal,credentials:'omit'});if(!response.ok)throw Error('search');
   return ((await response.json()).results||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({lat:p.lat,lng:p.lon,name:p.name||p.address_line1||p.formatted,address:p.formatted||p.address_line1||'',
    // Ranking hints only; callers that ignore them keep the provider order.
-   importance:p.rank?.importance??null,confidence:p.rank?.confidence??null,distance:p.distance??null,category:p.category||null,resultType:p.result_type||null}));
+   importance:p.rank?.importance??null,confidence:p.rank?.confidence??null,distance:p.distance??null,category:p.category||null,resultType:p.result_type||null,placeId:p.place_id||null}));
  };
  // Return only displayed fields and keep precise device locations out of the address cache.
  window.MUSUBU_JOURNEY_LOOKUP=async (operation,point,region,lang,signal)=>{

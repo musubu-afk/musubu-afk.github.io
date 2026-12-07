@@ -1,4 +1,4 @@
-import {estimates} from './estimates.js';
+import {estimates} from './estimates.js?v=fukuoka-access2';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 export function timeText(seconds,t){if(!number(seconds))return '—';const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 export function distanceText(m,lang){return number(m)?new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(m/1000)+' km':'—';}
@@ -13,7 +13,11 @@ export function routeInfo(r,q,t){
   const legs=r.legs||[],cost=[],roads=[],names=new Set();
   function money(label,amount,currency){if(!number(amount)||!currency)return;try{cost.push(t(label)+' '+new Intl.NumberFormat(q.lang,{style:'currency',currency}).format(amount));}catch{}}
   const currency=r.currency||(q.country==='JP'?'JPY':'KRW');
-  if(q.mode==='car'){money('taxiEstimate',r.taxiFare,currency);money('toll',r.tollFare,currency);money('fuelEstimate',r.fuelCost,currency);}
+  if(q.mode==='car'){money('taxiEstimate',r.taxiFare,currency);money('toll',r.tollFare,currency);
+    // usesTolls comes from the routing provider: true = toll road on the route, false = none, null/absent = unknown.
+    // The amount is not known, so it is never added to the taxi or fuel estimate. Shown for Fukuoka only.
+    if(r.usesTolls===true&&!number(r.tollFare)&&q.country==='JP')cost.push(t('tollUnknown'));
+    money('fuelEstimate',r.fuelCost,currency);}
   if(q.mode==='transit'){money('fare',r.fare,currency);if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}

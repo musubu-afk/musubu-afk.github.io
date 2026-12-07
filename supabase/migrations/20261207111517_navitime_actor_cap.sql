@@ -1,3 +1,4 @@
+-- Applied to production on 2026-12-07 (recorded version 20261207111517).
 -- NAVITIME (RapidAPI BASIC, 500 requests per month from the purchase date, hard limit) for Fukuoka rail transit.
 -- Approved limits (2026-12-07): 400 per rolling 31 days, 32 per 24 h, 8 per minute, 1 per second overall,
 -- 6 per visitor (anonymous auth user) per 24 h. A rolling 31-day window covers any billing month.

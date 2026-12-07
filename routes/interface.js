@@ -1,4 +1,4 @@
-import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail2';
+import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail3';
 import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-poi1';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-poi1';
 import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
@@ -6,15 +6,15 @@ import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js?v=navitime-rail2';
-import {openViewer} from './viewer.js?v=navitime-rail2';
+import {calculateRoute,stations} from './service.js?v=navitime-rail3';
+import {openViewer} from './viewer.js?v=navitime-rail3';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=navitime-rail2';
+import {labels} from './labels.js?v=navitime-rail3';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget} from './access-points.js?v=fukuoka-access1';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=navitime-rail2';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=navitime-rail3';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -228,7 +228,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         steps.append(terminal(pins[0],'journey-terminal journey-depart'));
         const stopPins=q.mode==='transit'?routePins(q,r,t):[];
         // Time between steps, only for NAVITIME average routes, keyed by the step it follows (or 'end').
-        const gaps=new Map();if(r.timing==='average'){let after=-1;for(const part of averageSegments(r)){if(part.leg){after=r.legs.indexOf(part.leg);continue;}gaps.set(after===r.legs.length-1?'end':after,part);}}
+        const gaps=new Map();if(r.timing==='average'){let after=-1;for(const part of averageSegments(r)){if(part.leg){after=r.legs.indexOf(part.leg);continue;}const at=after===r.legs.length-1?'end':after;gaps.set(at,[...(gaps.get(at)||[]),part]);}}
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');
           const cleanLabel=typeof leg.label==='string'&&!/^\s*[-–—]*\s*$/.test(leg.label)?leg.label.trim():'';
@@ -298,10 +298,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
               alight.append(node('small',t('alight'),'journey-step-metrics'));steps.append(alight);
             }
           }else steps.append(item);
-          const gap=gaps.get(legIndex);
-          if(gap){const row=node('li',null,'journey-gap-step');row.append(node('strong',t(gap.type==='transfer'?'transferTime':'otherTime')+' '+formatDuration(gap.seconds,t)));if(gap.type==='other')row.append(node('small',t('otherTimeNote'),'journey-step-metrics'));steps.append(row);}
+          for(const gap of gaps.get(legIndex)||[])steps.append(gapRow(gap));
         }
-        if(gaps.get('end')){const gap=gaps.get('end'),row=node('li',null,'journey-gap-step');row.append(node('strong',t('otherTime')+' '+formatDuration(gap.seconds,t)),node('small',t('otherTimeNote'),'journey-step-metrics'));steps.append(row);}
+        for(const gap of gaps.get('end')||[])steps.append(gapRow(gap));
+        function gapRow(gap){const row=node('li',null,'journey-gap-step');row.append(node('strong',t(gap.type==='transfer'?'transferTime':'otherTime')+' '+formatDuration(gap.seconds,t)));if(gap.type==='other')row.append(node('small',t('otherTimeNote'),'journey-step-metrics'));return row;}
         steps.append(terminal(pins[1],'journey-terminal'));card.append(detail);
         const source=node('div',null,'journey-route-credit journey-source-body');
         if(r.provider==='google'){

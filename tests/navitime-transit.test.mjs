@@ -135,9 +135,20 @@ test('total time vs steps: gaps come only from NAVITIME times or transfer_second
   const parts=averageSegments({timing:'average',durationS:1800,legs});
   assert.deepEqual(parts.map(p=>[p.type,p.seconds]),[['leg',180],['other',120],['leg',600],['leg',780],['other',120]]);
   assert.equal(parts.reduce((n,p)=>n+p.seconds,0),1800,'the parts add up to the total');
+  // Live shape (2026-12-07, Kyusan → Ohori): 6 min transfer_seconds but 10 min between the trains → transfer 6 + other 4.
+  const transfer=averageSegments({timing:'average',durationS:3840,legs:[{mode:'walk',durationS:420,startAt:at(20,24),endAt:at(20,31)},
+    {mode:'rail',durationS:840,transferS:360,startAt:at(20,41),endAt:at(20,55)},{mode:'rail',durationS:600,startAt:at(21,5),endAt:at(21,15)},
+    {mode:'walk',durationS:780,startAt:at(21,15),endAt:at(21,28)}]});
+  assert.deepEqual(transfer.map(p=>[p.type,p.seconds]),[['leg',420],['other',600],['leg',840],['transfer',360],['other',240],['leg',600],['leg',780]]);
+  assert.equal(transfer.reduce((n,p)=>n+p.seconds,0),3840);
   // Without times, transfer_seconds marks the transfer; nothing is labelled as waiting.
   const noTimes=averageSegments({timing:'average',durationS:3840,legs:[{mode:'walk',durationS:420},{mode:'rail',durationS:840,transferS:360},{mode:'rail',durationS:600},{mode:'walk',durationS:780}]});
   assert.deepEqual(noTimes.map(p=>[p.type,p.seconds]),[['leg',420],['leg',840],['transfer',360],['leg',600],['leg',780],['other',840]]);
   // Other providers are untouched.
   assert.deepEqual(averageSegments({legs:[{mode:'bus',durationS:60}]}).map(p=>p.type),['leg']);
+});
+
+test('a walking-only route shows no transfer count', () => {
+  const info=routeInfo({timing:'average',walkOnly:true,durationS:2520,distanceM:3212,transfers:0,fare:null,legs:[{mode:'walk',durationS:2520}],provider:'navitime',travelDurationS:2520},q,labels('ko'));
+  assert.doesNotMatch(info.cost,/환승/);assert.match(info.cost,/도보 42분/);
 });

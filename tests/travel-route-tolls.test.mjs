@@ -17,3 +17,13 @@ test('toll notice is shown only for a confirmed toll road in Fukuoka and never a
   const nb={...base,geometry:[[127.10,36.20],[127.15,36.18]]};
   assert.equal(routeInfo({...nb,usesTolls:true},kr,tk).cost,routeInfo(nb,kr,tk).cost);
 });
+
+test('Fukuoka taxi basis states upper fare, excluded tolls/low-speed/waiting and operator/traffic variance in ko/ja/en', () => {
+  const expected={ko:[/보통차 상한운임/,/유료도로 통행료/,/저속·대기/,/택시 회사와 교통 상황/],
+    ja:[/普通車上限運賃/,/有料道路の通行料/,/低速・待機/,/事業者や交通状況/],
+    en:[/upper fare for ordinary cars/,/toll-road charges/,/low-speed, waiting/,/operator and traffic/]};
+  for(const [lang,patterns] of Object.entries(expected)){
+    const text=labels(lang)('taxiBasisJp');
+    for(const p of patterns)assert.match(text,p,lang);
+  }
+});

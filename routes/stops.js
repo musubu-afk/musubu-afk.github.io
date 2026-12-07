@@ -10,7 +10,8 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
   const row=el('li');row.className='journey-stop-disclosure';
   const stopCount=n=>lang==='ko'?n+t('stopMove'):t('stopCount')+' '+n;
   // Google's count can differ from the verified TAGO boarding-to-alighting sequence.
-  const panel=el('details'),summary=el('summary',lookup||count===null?t('routeStops'):stopCount(count));
+  const listLabel=leg.mode==='rail'&&names.length?t('routeStations'):t('routeStops');
+  const panel=el('details'),summary=el('summary',lookup||count===null||leg.mode==='rail'&&names.length?listLabel:stopCount(count));
   const status=el('small');status.setAttribute('role','status');
   const list=el('ol');list.className='journey-stop-list';panel.append(summary,status,list);row.append(panel);
   const knownStops=[leg.board,...names,leg.alight].filter(Boolean).map((name,order)=>({name,order}));

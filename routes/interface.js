@@ -1,4 +1,4 @@
-import {busQuery,stopDisclosure} from './stops.js?v=journey-poi1';
+import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail2';
 import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-poi1';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-poi1';
 import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
@@ -6,15 +6,15 @@ import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modeKinds,modeIcon} from './mode-icons.js?v=journey-poi1';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js';
-import {openViewer} from './viewer.js?v=fukuoka-access2';
+import {calculateRoute,stations} from './service.js?v=navitime-rail2';
+import {openViewer} from './viewer.js?v=navitime-rail2';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=fukuoka-tolls1';
+import {labels} from './labels.js?v=navitime-rail2';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget} from './access-points.js?v=fukuoka-access1';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds} from './summary.js?v=fukuoka-access2';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=navitime-rail2';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -185,8 +185,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const uniqueRoutes=[r,...(r.alternatives||[])].filter(option=>{
           const key=JSON.stringify(option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
         });
-        const timedRoutes=q.mode==='transit'?uniqueRoutes.map(option=>({...option,travelDurationS:transitTravelSeconds(option.legs)})):uniqueRoutes;
-        const routes=recommendedOrder(sortedIndices(timedRoutes,durationKey).map(i=>timedRoutes[i]),q);
+        // NAVITIME (timing 'average') gives one total average time per route; other providers sum the moving legs.
+        const timedRoutes=q.mode==='transit'?uniqueRoutes.map(option=>({...option,travelDurationS:option.timing==='average'&&Number.isFinite(option.durationS)?option.durationS:transitTravelSeconds(option.legs)})):uniqueRoutes;
+        const ordered=recommendedOrder(sortedIndices(timedRoutes,durationKey).map(i=>timedRoutes[i]),q);
+        // NAVITIME may add routes that only walk. They stay as marked alternatives after the rail routes.
+        const routes=[...ordered.filter(o=>o.walkOnly!==true),...ordered.filter(o=>o.walkOnly===true)];
         let selected=0;const cards=[];
         const resultHeader=node('div',null,'journey-result-header');const count=node('span',null,'journey-result-count');count.append(node('strong',t('foundRoutes')),node('small',routes.length+t('routeCount')));resultHeader.append(count);if(routes.length>1){const sort=node('select');sort.setAttribute('aria-label',t('sort'));for(const [key,label] of [['',t('sort')],[durationKey,t('fast')],['distanceM',t('short')],...(q.mode==='transit'?[['transfers',t('few')]]:[])]){const opt=node('option',label);opt.value=key;sort.append(opt);}sort.onchange=()=>{for(const i of (sort.value?sortedIndices(routes,sort.value):routes.map((_,i)=>i)))output.insertBefore(cards[i],shared);};resultHeader.append(sort);}output.append(resultHeader);
         const shared=button(t('full')+' ↗');shared.className='journey-open-all';
@@ -200,15 +203,16 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
 
         summary.className='journey-summary-card';summary.setAttribute('aria-pressed','false');
-        const top=node('span',null,'journey-summary-top');top.append(node('span',index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));summary.append(top);
+        const top=node('span',null,'journey-summary-top');top.append(node('span',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));summary.append(top);
         const line=node('span',null,'journey-summary-line');line.append(node('strong',info.time),node('span',info.distance),node('span',t('details')+' ›','journey-chevron'));summary.append(line);
-        if(q.mode==='transit'){const strip=node('span',null,'journey-gauge');for(const leg of r.legs){const seg=node('span',Number.isFinite(leg.durationS)?formatDuration(leg.durationS,t):t(leg.mode));seg.title=t(leg.mode);seg.dataset.mode=leg.mode;seg.style.flexGrow=String(leg.durationS||1);strip.append(seg);}summary.append(strip);}
+        if(q.mode==='transit'){const strip=node('span',null,'journey-gauge');for(const part of averageSegments(r)){const leg=part.leg,secs=part.seconds,kind=leg?leg.mode:part.type,name=leg?t(leg.mode):t(part.type==='transfer'?'transferTime':'otherTime');const seg=node('span',Number.isFinite(secs)?formatDuration(secs,t):name);seg.title=part.type==='other'?name+' · '+t('otherTimeNote'):name;seg.dataset.mode=kind;seg.style.flexGrow=String(secs||1);strip.append(seg);}summary.append(strip);}
+        if(r.timing==='average')summary.append(node('small',t('averageCard'),'journey-option-extra'));
         const firstRide=r.legs.find(l=>l.mode!=='walk');
         if(q.mode==='transit'&&firstRide?.departAt)summary.append(node('small',scheduled(firstRide,q),'journey-option-extra'));
         if(info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText)summary.append(node('span',info.routeText,'journey-summary-roads'));
         summary.onclick=()=>openers[index]?.();cards.push(summary);output.append(summary);
         const card=node('article',null,'travel-card journey-detail-source');card.hidden=true;output.append(card);
-        const heading=node('strong',index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative'));card.append(heading);
+        const heading=node('strong',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative'));card.append(heading);
         const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'),node('span',info.distance,'journey-metric-distance'));card.append(metrics,node('p',start.name+' → '+target.name,'journey-trip-title'));showResult(card,r,q,t);
         if(info.cost)card.append(node('p',info.cost,'journey-detail-cost'));
         if(q.mode==='car'){
@@ -223,6 +227,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         }
         steps.append(terminal(pins[0],'journey-terminal journey-depart'));
         const stopPins=q.mode==='transit'?routePins(q,r,t):[];
+        // Time between steps, only for NAVITIME average routes, keyed by the step it follows (or 'end').
+        const gaps=new Map();if(r.timing==='average'){let after=-1;for(const part of averageSegments(r)){if(part.leg){after=r.legs.indexOf(part.leg);continue;}gaps.set(after===r.legs.length-1?'end':after,part);}}
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||(q.mode==='walk'&&leg.mode==='walk');
           const cleanLabel=typeof leg.label==='string'&&!/^\s*[-–—]*\s*$/.test(leg.label)?leg.label.trim():'';
@@ -272,9 +278,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
             }else notice.hidden=false;
           }
           if(transitSegment){
-            const live=node('small',scheduled(leg,q),'journey-live-status');item.querySelector('.journey-step-metrics')?.after(live);
-            if(!live.parentNode)item.append(live);
-            liveEntries.push({leg,element:live});
+            if(r.timing!=='average'){
+              const live=node('small',scheduled(leg,q),'journey-live-status');item.querySelector('.journey-step-metrics')?.after(live);
+              if(!live.parentNode)item.append(live);
+              liveEntries.push({leg,element:live});
+            }
             steps.append(item);
             const bus=busQuery(leg);
             const lookup=r.provider==='google'&&region==='nonsan'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight?()=>loadStops(bus):null;
@@ -290,7 +298,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
               alight.append(node('small',t('alight'),'journey-step-metrics'));steps.append(alight);
             }
           }else steps.append(item);
+          const gap=gaps.get(legIndex);
+          if(gap){const row=node('li',null,'journey-gap-step');row.append(node('strong',t(gap.type==='transfer'?'transferTime':'otherTime')+' '+formatDuration(gap.seconds,t)));if(gap.type==='other')row.append(node('small',t('otherTimeNote'),'journey-step-metrics'));steps.append(row);}
         }
+        if(gaps.get('end')){const gap=gaps.get('end'),row=node('li',null,'journey-gap-step');row.append(node('strong',t('otherTime')+' '+formatDuration(gap.seconds,t)),node('small',t('otherTimeNote'),'journey-step-metrics'));steps.append(row);}
         steps.append(terminal(pins[1],'journey-terminal'));card.append(detail);
         const source=node('div',null,'journey-route-credit journey-source-body');
         if(r.provider==='google'){
@@ -316,7 +327,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         openers.push(expand);
         }
       }else {
-        status.textContent=t(['not_configured','provider_auth','quota','address','private_origin','no_route'].includes(r.reason)?r.reason:'unavailable');
+        status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route'].includes(r.reason)?r.reason:'unavailable');
         if(q.mode==='car'&&Number.isFinite(start.lat)){
           const nearby=button(t('parkingMap'));output.append(nearby);
           nearby.onclick=()=>{
@@ -342,6 +353,7 @@ function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return mi
 function showResult(output,r,q,t){
   const notes=[q.mode==='car'?t('carNote'):null,q.mode!=='transit'?t('near'):null,r.provider==='fossgis'?t('directionNote'):null,
     r.timing==='average'?t('average'):null,
+    r.provider==='navitime'?t('navitimeList'):null,r.provider==='navitime'?t('timetableCheck'):null,r.provider==='navitime'?t('busNotIncluded'):null,
     r.provider==='odsay'?'powered by www.ODsay.com':r.provider==='navitime'?'© NAVITIME JAPAN':null,
     null];
   if(notes.some(Boolean))output.append(node('small',notes.filter(Boolean).join(' · ')));

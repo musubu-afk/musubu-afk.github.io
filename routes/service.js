@@ -11,7 +11,10 @@ export function externalLinks(q){
   google.search=new URLSearchParams({api:'1',origin:coordinate(origin),destination:coordinate(destination),
     travelmode:{transit:'transit',car:'driving',walk:'walking'}[mode]});
   const links=[{label:'Google Maps',url:google.href}];
-  if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'});
+  // Rail is searched in MUSUBU (NAVITIME); buses and actual timetables stay with the operators and Google Maps.
+  // Only official top pages: no operator URL scheme that accepts origin/destination was verified.
+  if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'},
+    {label:'福岡市地下鉄',url:'https://subway.city.fukuoka.lg.jp/'},{label:'JR九州',url:'https://www.jrkyushu.co.jp/'});
   if(q.country==='KR' && Number.isFinite(origin.lat)) {
     const naver=new URL('nmap://route/'+{transit:'public',car:'car',walk:'walk'}[mode]);
     naver.search=new URLSearchParams({slat:origin.lat,slng:origin.lng,sname:origin.name||'',dlat:destination.lat,

@@ -8,22 +8,46 @@ export function transitTravelSeconds(legs) {
   if (!movement?.length || movement.some(leg => !number(leg.durationS))) return null;
   return movement.reduce((seconds, leg) => seconds + leg.durationS, 0);
 }
+// Yen is written the same way in every language: ¥1,030 (no JP¥ in Korean, no full-width ￥ in Japanese).
+export function moneyText(amount,currency,lang){
+  if(currency==='JPY')return '¥'+new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(amount);
+  return new Intl.NumberFormat(lang,{style:'currency',currency}).format(amount);
+}
+// NAVITIME gives one total average time per route plus per-step times. The steps can add up to less than the total.
+// Gaps come only from NAVITIME data: a step's transfer_seconds, or the time between one step's end and the next
+// step's start (from_time/to_time). Whatever is still unexplained is shown as "other", never as waiting.
+export function averageSegments(r){
+  const legs=r.legs||[],out=[];
+  if(r.timing!=='average'||!legs.length)return legs.map(leg=>({type:'leg',leg,seconds:leg.durationS}));
+  const at=v=>typeof v==='string'?Date.parse(v):NaN;
+  const timed=legs.every(l=>Number.isFinite(at(l.startAt))&&Number.isFinite(at(l.endAt)));
+  let known=0;
+  for(const [i,leg] of legs.entries()){
+    out.push({type:'leg',leg,seconds:leg.durationS});known+=number(leg.durationS)?leg.durationS:0;
+    const next=legs[i+1];if(!next)continue;
+    const gap=timed?(at(next.startAt)-at(leg.endAt))/1000:(number(leg.transferS)?leg.transferS:0);
+    if(gap>=60){out.push({type:number(leg.transferS)&&leg.transferS>0?'transfer':'other',seconds:gap});known+=gap;}
+  }
+  const rest=number(r.durationS)?r.durationS-known:0;
+  if(rest>=60)out.push({type:'other',seconds:rest});
+  return out;
+}
 export function routeInfo(r,q,t){
   r={...r,...estimates(q,r)};
   const legs=r.legs||[],cost=[],roads=[],names=new Set();
-  function money(label,amount,currency){if(!number(amount)||!currency)return;try{cost.push(t(label)+' '+new Intl.NumberFormat(q.lang,{style:'currency',currency}).format(amount));}catch{}}
+  function money(label,amount,currency){if(!number(amount)||!currency)return;try{cost.push(t(label)+' '+moneyText(amount,currency,q.lang));}catch{}}
   const currency=r.currency||(q.country==='JP'?'JPY':'KRW');
   if(q.mode==='car'){money('taxiEstimate',r.taxiFare,currency);money('toll',r.tollFare,currency);
     // usesTolls comes from the routing provider: true = toll road on the route, false = none, null/absent = unknown.
     // The amount is not known, so it is never added to the taxi or fuel estimate. Shown for Fukuoka only.
     if(r.usesTolls===true&&!number(r.tollFare)&&q.country==='JP')cost.push(t('tollUnknown'));
     money('fuelEstimate',r.fuelCost,currency);}
-  if(q.mode==='transit'){money('fare',r.fare,currency);if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
+  if(q.mode==='transit'){money('fare',r.fare,currency);if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers))cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
   const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;
-  const timeNote = q.mode === "transit" && number(duration) ? t("excludesWait") : "";
+  const timeNote = q.mode === "transit" && number(duration) ? t(r.timing === "average" ? "averageTotal" : "excludesWait") : "";
   return {time:timeText(duration,t),timeNote,distance:distanceText(r.distanceM,q.lang),cost:cost.join(' · '),routeText};
 }
 export function routeBadges(routes,index,t){const r=routes[index];return [index===0?t('primaryRoute'):null,...['durationS','distanceM','transfers'].flatMap((key,i)=>routes.length>1&&number(r[key])&&r[key]===Math.min(...routes.map(x=>number(x[key])?x[key]:Infinity))?[t(['fast','short','few'][i])]:[])].filter(Boolean);}

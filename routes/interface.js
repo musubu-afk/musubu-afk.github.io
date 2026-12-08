@@ -7,16 +7,17 @@ import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js?v=bike2';
-import {openViewer} from './viewer.js?v=opt5';
+import {calculateRoute,stations} from './service.js?v=sub1';
+import {SUBWAY_SOURCES} from './fukuoka-subway.js?v=sub1';
+import {openViewer} from './viewer.js?v=sub1';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=opt5';
+import {labels} from './labels.js?v=sub1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=opt5';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=sub1';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 
 function node(tag,text,cls){
@@ -230,7 +231,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(provider==='naver')loadNaverMaps(config.naverClientId).catch(()=>{});
         if(provider==='google')loadGoogleMaps().catch(()=>{});
       }
-      const ask=()=>routeCache.fetch(q,signal=>calculateRoute(q,{signal}),{signal:controller.signal,refresh});
+      const walk=(w,signal)=>routeCache.fetch(w,s=>calculateRoute(w,{signal:s}),{signal}).then(x=>x.r);
+      const ask=()=>routeCache.fetch(q,signal=>calculateRoute(q,{signal,walk}),{signal:controller.signal,refresh});
       let got=reuse?{r:reuse.r,cached:false,labelLang:reuse.labelLang}:await ask();
       if(ticket!==version)return;
       if(got.r.reason==='private_origin'&&window.confirm(t('allowGPS'))){q.allowLoggedOrigin=true;got=await ask();if(ticket!==version)return;}
@@ -281,6 +283,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(r.timing==='average')summary.append(node('small',t('averageCard'),'journey-option-extra'));
         const firstRide=r.legs.find(l=>l.mode!=='walk');
         if(q.mode==='transit'&&firstRide?.departAt)summary.append(node('small',scheduled(firstRide,q),'journey-option-extra'));
+        if(r.provider==='fukuoka-subway')summary.append(node('small',subwayBreakdown(r,t),'journey-option-extra'));
         if(info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText)summary.append(node('span',info.routeText,'journey-summary-roads'));
         const cautions=q.mode==='bike'?bikeCautions(r):[];
         if(cautions.length)summary.append(node('span','⚠ '+cautions.map(c=>t('step_'+c.key)+(c.metres?' '+metresText(c.metres):'')).join(' · '),'journey-bike-flags'));
@@ -319,7 +322,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const distance=Number.isFinite(leg.distanceM)?(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'):'';
           const shortLabel=transitSegment?cleanLabel.split(/[（(]/)[0].trim():cleanLabel;
           const title=road?(instruction||[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad'))
-            :transitSegment&&shortLabel?(lang==='ko'&&leg.mode==='bus'&&/^\d+$/.test(shortLabel)?shortLabel+'번 '+t('bus'):[shortLabel,t(leg.mode)].join(' ')):[t(leg.mode),duration].filter(Boolean).join(' ');
+            :transitSegment&&shortLabel?(lang==='ko'&&leg.mode==='bus'&&/^\d+$/.test(shortLabel)?shortLabel+'번 '+t('bus'):[shortLabel,t(leg.mode)].join(' ')):leg.role==='transfer'?[t('transferWalk'),leg.transferAt,duration].filter(Boolean).join(' · '):[t(leg.mode),duration].filter(Boolean).join(' ');
           if(road)item.classList.add('journey-road-step');
           if(transitSegment){item.classList.add('journey-ride');item.dataset.leg=String(legIndex);}
           if(leg.geometry?.length&&!(legIndex===r.legs.length-1&&missingApproach(q,leg))){const step=button(title);step.className='travel-step-control';step.onclick=()=>{const board=stopPins.find(pin=>pin.legIndex===legIndex&&pin.position==='boarding');if(board)viewer?.focusStop(board);else viewer?.highlight(leg.geometry);};item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
@@ -327,7 +330,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           if(icon){item.classList.add('journey-has-icon');item.prepend(icon);}
           if(transitSegment&&leg.board)item.append(node('small',leg.board+' · '+t('board'),'journey-step-metrics'));
           const walkTarget=q.mode==='transit'&&leg.mode==='walk'?(r.legs.slice(legIndex+1).find(next=>next.mode!=='walk')?.board||target.name):'';
-          const parts=[walkTarget,distance,(road||transitSegment)&&duration].filter(Boolean);
+          const parts=[leg.role==='transfer'?'':walkTarget,distance,(road||transitSegment)&&duration,leg.mode==='walk'&&leg.estimated&&leg.role!=='transfer'?t('walkUnconfirmed'):'',transitSegment&&leg.headsign?'→ '+leg.headsign:'',leg.through?t('throughTrain'):''].filter(Boolean);
           if(parts.length)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
           if(leg.mode==='bike'&&leg.cautions?.length)item.append(node('small','⚠ '+leg.cautions.map(c=>t(c==='footway'&&leg.push?'step_push':'step_'+c)).join(' · '),'journey-step-caution'));
           if(missingApproach(q,leg)&&legIndex===r.legs.length-1){
@@ -391,6 +394,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           }
           if(q.destination.bridgeAccess)source.append(link('© OpenStreetMap','https://www.openstreetmap.org/node/9054780178'));
           source.append(link(t('terms'),'https://maps.google.com/help/terms_maps/'),link(t('privacyLink'),'https://policies.google.com/privacy'));
+        }else if(r.provider==='fukuoka-subway'){
+          for(const s of SUBWAY_SOURCES)source.append(link(s.label,s.url));
+          if(r.legs.some(l=>l.confirmedBy==='ors'))source.append(link('© openrouteservice · HeiGIT','https://openrouteservice.org/'),link('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'));
         }else if(r.provider==='fossgis'||r.provider==='ors'){
           const provider=r.provider==='fossgis'?'OSRM · FOSSGIS':'© openrouteservice · HeiGIT';
           source.append(link(provider,r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/'),
@@ -407,7 +413,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         openers.push(expand);
         }
       }else {
-        status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route','bike_underground'].includes(r.reason)?r.reason:'unavailable')+
+        status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route','bike_underground','subway_none','subway_walk','subway_no_route'].includes(r.reason)?r.reason:'unavailable')+
           (r.reason==='bike_underground'&&underground.names.length?' ('+underground.names.join(', ')+')':'');
         if(r.reason==='bike_underground')output.append(node('p',t('bikeUndergroundHelp'),'journey-bike-blocked'));
         if(q.mode==='car'&&Number.isFinite(start.lat)){
@@ -450,6 +456,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   }
   return dispose;
 }
+function subwayBreakdown(r,t){
+  return [t('rideTime')+' '+formatDuration(r.rideS,t),r.waitS>=60?t('waitTime')+' '+formatDuration(r.waitS,t):'',
+    r.transfers?t('transfers')+' '+r.transfers+t('times'):'',t('stationTime')+' '+formatDuration(r.stationS,t)].filter(Boolean).join(' · ');
+}
 function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 function showResult(output,r,q,t){
   const notes=[q.mode==='car'?t('carNote'):null,q.mode==='bike'?t('bikeRouteNote'):null,q.mode!=='transit'?t('near'):null,r.provider==='fossgis'?t('directionNote'):null,
@@ -457,6 +467,14 @@ function showResult(output,r,q,t){
     r.provider==='navitime'?t('navitimeList'):null,r.provider==='navitime'?t('timetableCheck'):null,r.provider==='navitime'?t('busNotIncluded'):null,
     r.provider==='odsay'?'powered by www.ODsay.com':r.provider==='navitime'?'© NAVITIME JAPAN':null,
     null];
+  if(r.provider==='fukuoka-subway'){
+    const box=node('div',null,'journey-subway-notes');
+    for(const key of ['subwayBasis','subwayNoLive','subwayScope','subwayExternal'])box.append(node('small',t(key)));
+    box.append(node('small',t('day_'+r.dayType)+' · '+t('subwayTimetable')),node('small',t('subwayEstimate')));
+    for(const w of new Set((r.warnings||[]).map(w=>w.split(':')[0])))box.append(node('small','⚠ '+t('warn_'+w)));
+    if(r.walkFaster)box.append(node('small','ⓘ '+t('walkFaster')));
+    output.append(box);
+  }
   if(notes.some(Boolean))output.append(node('small',notes.filter(Boolean).join(' · ')));
 
 }

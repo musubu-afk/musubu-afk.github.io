@@ -4,9 +4,9 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=journey-poi1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=opt6';
-import {openViewer} from '../routes/viewer.js?v=opt5';
-import {labels as routeLabels} from '../routes/labels.js?v=opt5';
+import {mountRoutes} from '../routes/interface.js?v=sub1';
+import {openViewer} from '../routes/viewer.js?v=sub1';
+import {labels as routeLabels} from '../routes/labels.js?v=sub1';
 import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=opt5';
 const cleanupRoutes=new WeakMap();
 // Route planner state handed from the old detail to the new one during a language change (same place only).

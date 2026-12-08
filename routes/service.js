@@ -1,3 +1,4 @@
+import {subwayRoute} from './subway-route.js?v=sub1';
 export const stations = [
   {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station']},
   {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station']},
@@ -11,7 +12,7 @@ export function externalLinks(q){
   google.search=new URLSearchParams({api:'1',origin:coordinate(origin),destination:coordinate(destination),
     travelmode:{transit:'transit',car:'driving',walk:'walking',bike:'bicycling'}[mode]});
   const links=[{label:'Google Maps',url:google.href}];
-  // Rail is searched in MUSUBU (NAVITIME); buses and actual timetables stay with the operators and Google Maps.
+  // The Fukuoka City Subway is searched in MUSUBU; JR, Nishitetsu and buses stay with the operators and Google Maps.
   // Only official top pages: no operator URL scheme that accepts origin/destination was verified.
   if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'},
     {label:'福岡市地下鉄',url:'https://subway.city.fukuoka.lg.jp/'},{label:'JR九州',url:'https://www.jrkyushu.co.jp/'});
@@ -27,10 +28,15 @@ export function externalLinks(q){
   return links;
 }
 // Geometry uses GeoJSON [longitude,latitude]; distances in metres, durations in seconds.
-export async function calculateRoute(q,{account=window.MUSUBU_ACCOUNT,signal}={}) {
+export async function calculateRoute(q,{account=window.MUSUBU_ACCOUNT,signal,walk}={}) {
   const fallback={ok:false,provider:null,distanceM:null,durationS:null,fare:null,currency:null,transfers:null,
     arrivalAt:null,geometry:null,legs:[],queriedAt:null,timing:null,externalLinks:externalLinks(q)};
   if(!Number.isFinite(q.origin.lat))return {...fallback,reason:'address'};
+  // Fukuoka transit: official subway timetable in the browser; ORS confirms only the walking parts.
+  if(q.region==='fukuoka'&&q.mode==='transit'){
+    try{return {...fallback,...await subwayRoute(q,{signal,walk:walk||((w,s)=>calculateRoute(w,{account,signal:s}))})};}
+    catch(e){if(signal?.aborted)throw e;return {...fallback,reason:'unavailable'};}
+  }
   try{
     await account.ensure();
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');

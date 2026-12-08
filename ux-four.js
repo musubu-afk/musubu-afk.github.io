@@ -75,7 +75,9 @@
   document.addEventListener('musubu:browse-view',menuLayout);menuLayout();
   qr.addEventListener('click',e=>{if(!['story','new','discover','coupon','bookmarks'].includes(document.body.dataset.browseView))return;const popup=window.open(qr.href,'musubu-qr','popup,width=560,height=720');if(popup)e.preventDefault();});
   function labels(){
-   const name=window.MUSUBU_MAP_CONFIG.regions[R.current][I.lang==='ja'?'name_ja':'name_ko'];
+   const region=window.MUSUBU_MAP_CONFIG.regions[R.current];
+   // English uses the existing English region name (locale-data.js), not the Korean one.
+   const name=I.lang==='ja'?region.name_ja:I.lang==='en'?(window.MUSUBU_REGION_LOCALES?.en?.[R.current]||region.name_ko):region.name_ko;
    trigger.replaceChildren(window.MUSUBU_PHASE_ONE.icon('globe'));
    const text=document.createElement('span');text.textContent=name+' · '+(I.lang==='ja'?'日本語':I.lang==='ko'?'한국어':'English')+' ▾';trigger.append(text);trigger.setAttribute('aria-label',I.t('uxSettings'));qr.setAttribute('aria-label',I.t('qrButton'));I.apply(dialog);I.apply(menu);menuLabels();menu.setAttribute('aria-label',I.t('phaseMenu'));menuTrigger.setAttribute('aria-label',I.t('phaseMenu'));
   }

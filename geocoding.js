@@ -18,7 +18,12 @@
    importance:p.rank?.importance??null,confidence:p.rank?.confidence??null,distance:p.distance??null,category:p.category||null,resultType:p.result_type||null,placeId:p.place_id||null}));
  };
  // Return only displayed fields and keep precise device locations out of the address cache.
+ // Parking near a destination (never a device location): reused in this page for 10 minutes, so reopening the
+ // map or the viewer does not spend another address permit and provider call. Memory only.
+ const parkingCache=new Map(),parkingTtl=600000;
  window.MUSUBU_JOURNEY_LOOKUP=async (operation,point,region,lang,signal)=>{
+   const parkingKey=operation==='parking'?[region,lang,point.lat.toFixed(5),point.lng.toFixed(5)].join('|'):null,kept=parkingKey&&parkingCache.get(parkingKey);
+   if(kept&&Date.now()-kept.at<parkingTtl)return kept.results.map(r=>({...r}));
    const account=window.MUSUBU_ACCOUNT;await account.ensure();
    const {data}=await account.db.functions.invoke('travel-route',{body:{operation:'address-permit',region},signal});
    if(!data?.ok)throw Error(data?.reason||'unavailable');
@@ -29,7 +34,10 @@
    const res=await fetch(url,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'origin'});if(!res.ok)throw Error('lookup');
    const body=await res.json();
    if(!parking)return body.results?.[0]?.formatted||null;
-   return (body.features||[]).map(f=>f.properties).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({lat:p.lat,lng:p.lon,name:p.name||null,address:p.formatted,distance:p.distance}));
+   const results=(body.features||[]).map(f=>f.properties).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).map(p=>({lat:p.lat,lng:p.lon,name:p.name||null,address:p.formatted,distance:p.distance}));
+   if(parkingCache.size>=20)parkingCache.delete(parkingCache.keys().next().value);
+   parkingCache.set(parkingKey,{at:Date.now(),results});
+   return results.map(r=>({...r}));
  };
  const join=p=>[...new Set([p.state,p.county,p.city,p.district,p.suburb,p.quarter,p.street,p.housenumber].filter(Boolean))].join(' ')||p.formatted;
  window.MUSUBU_GEOCODE=async(point,lang,signal)=>{

@@ -95,7 +95,7 @@ export async function road(q, provider, key) {
     if (!summary || !geometry) throw Error('no_route');
     const steps=(f.properties.segments||[]).flatMap(seg=>seg.steps||[]);
     const legs=steps.map(s=>({
-      mode:q.mode,label:q.lang==='en'?s.instruction:s.name,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
+      mode:q.mode,label:q.lang==='en'?s.instruction:s.name,street:s.name??null,instruction:s.instruction??null,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
       geometry:Array.isArray(s.way_points)?geometry.slice(s.way_points[0],s.way_points[1]+1):null
     }));
     const bike=q.mode==='bike'?bikeDetails(f.properties.extras,legs,steps.map(s=>s.way_points),geometry):null;

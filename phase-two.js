@@ -209,7 +209,7 @@ class Detail {
   const player=this.players.get('story-'+p.story_key)||window.MUSUBU_STORY_AUDIO?.get(p);
   if(this.audioSlot.firstChild!==player){this.audioSlot.querySelector('audio')?.pause();this.audioSlot.replaceChildren(...(player?[player]:[]));}
   this.audioSlot.hidden=!player;
-  const editLabel=I.lang==='ja'?'スポット情報を編集':'장소 정보 수정';
+  const editLabel=t('p2ManageEdit');
   this.edit.querySelector('span').textContent=editLabel;
   this.edit.setAttribute('aria-label',editLabel);
  }

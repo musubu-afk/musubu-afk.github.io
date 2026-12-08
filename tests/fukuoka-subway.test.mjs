@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {planSubway,dayType,fare,metres,ESTIMATE,SUBWAY_SOURCES,code} from '../routes/fukuoka-subway.js';
+import {planSubway,dayType,fare,metres,ESTIMATE,SUBWAY_SOURCES,code,relabel} from '../routes/fukuoka-subway.js';
 import {subwayRoute} from '../routes/subway-route.js';
 import {labels} from '../routes/labels.js';
 
@@ -159,13 +159,25 @@ test('English uses the official English station and line names', () => {
   assert.equal(b.board,'Hakata (N18)');assert.equal(b.alight,'Fukuoka University (N06)');assert.equal(b.label,'Nanakuma Line');
 });
 
+test('a found route is relabelled in another language without a new search', () => {
+  const ja=plan('airport','fukudai','2026-12-09T10:00:00+09:00').options[0];
+  const en=relabel(data,{...ja,alternatives:[ja]},'en');
+  const [a,b]=rails(en);
+  assert.equal(a.board,'Fukuoka Airport (K13)');assert.equal(a.label,'Airport Line');assert.equal(b.alight,'Fukuoka University (N06)');
+  assert.equal(b.headsign,'Hashimoto');assert.ok(b.stopNames.includes('Nanakuma'));
+  assert.equal(en.legs.find(l=>l.role==='transfer').transferAt,'Hakata');
+  assert.equal(rails(en.alternatives[0])[0].board,'Fukuoka Airport (K13)');
+  assert.equal(a.departAt,rails(ja)[0].departAt);
+  const back=relabel(data,en,'ko');assert.equal(rails(back)[0].board,'福岡空港 (K13)');
+});
+
 const fakeWalk=calls=>async(w)=>{calls.push(w);return {ok:true,provider:'ors',durationS:420,distanceM:520,geometry:[[w.origin.lng,w.origin.lat],[130.4,33.59],[w.destination.lng,w.destination.lat]]};};
 const q={region:'fukuoka',country:'JP',mode:'transit',lang:'ja',departureTime:'2026-12-09T10:00:00+09:00',
   origin:{...P.hakata,name:'博多駅',kind:'search'},destination:{...P.ohori,id:'5a3e1d2c-0000-4000-8000-000000000001',name:'大濠公園'}};
 
 test('subwayRoute confirms only the two walking parts of the recommended option with ORS', async () => {
   const calls=[];
-  const r=await subwayRoute(q,{walk:fakeWalk(calls),load:async()=>data});
+  const r=await subwayRoute(q,{walk:fakeWalk(calls),load:async()=>data,gap:0});
   assert.equal(calls.length,2);
   assert.ok(calls.every(c=>c.mode==='walk'));
   assert.equal(calls[0].destination.kind,'pin');assert.equal(calls[0].destination.id,q.destination.id);
@@ -179,7 +191,7 @@ test('if a confirmed walk changes the best station, that station is confirmed to
   const calls=[];
   // The first walk to 博多 station is reported as very long, so another boarding station becomes best.
   const walk=async w=>{calls.push(w);const far=calls.length===1;return {ok:true,provider:'ors',durationS:far?2400:400,distanceM:far?3000:500,geometry:[[w.origin.lng,w.origin.lat],[w.destination.lng,w.destination.lat]]};};
-  const r=await subwayRoute(q,{walk,load:async()=>data});
+  const r=await subwayRoute(q,{walk,load:async()=>data,gap:0});
   assert.ok(calls.length>2&&calls.length<=4);
   const access=r.legs.find(l=>l.role==='access');
   assert.notEqual(access.station,data.stations.findIndex(s=>s.ja==='博多'));
@@ -187,8 +199,14 @@ test('if a confirmed walk changes the best station, that station is confirmed to
   assert.ok(Number.isFinite(r.distanceM));
 });
 
+test('walking requests are spaced so the per-visitor one-per-second limit is respected', async () => {
+  const starts=[];
+  await subwayRoute(q,{walk:async w=>{starts.push(Date.now());return {ok:true,provider:'ors',durationS:300,distanceM:300,geometry:[[w.origin.lng,w.origin.lat],[w.destination.lng,w.destination.lat]]};},load:async()=>data,gap:150});
+  assert.equal(starts.length,2);assert.ok(starts[1]-starts[0]>=140);
+});
+
 test('when ORS is unavailable the walking parts stay estimates without a line', async () => {
-  const r=await subwayRoute(q,{walk:async()=>({ok:false,reason:'quota'}),load:async()=>data});
+  const r=await subwayRoute(q,{walk:async()=>({ok:false,reason:'quota'}),load:async()=>data,gap:0});
   assert.ok(r.ok);assert.equal(r.walkUnconfirmed,true);
   assert.ok(r.legs.filter(l=>l.mode==='walk').every(l=>l.geometry===null&&l.estimated));
 });

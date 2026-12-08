@@ -2,15 +2,15 @@ import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail3';
 import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=journey-poi1';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=journey-poi1';
 import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
-import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
+import {loadGoogleMaps} from './google-map.js?v=sub1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
 import {estimates} from './estimates.js?v=fukuoka-access2';
 import {calculateRoute,stations} from './service.js?v=sub1';
-import {SUBWAY_SOURCES} from './fukuoka-subway.js?v=sub1';
+import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=sub1';
 import {openViewer} from './viewer.js?v=sub1';
-import {mountPointMap} from './point-map.js?v=journey-poi1';
+import {mountPointMap} from './point-map.js?v=sub1';
 import {labels} from './labels.js?v=sub1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
@@ -240,6 +240,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       // The full-screen view was closed while loading: show the result in the card instead of dropping it.
       if(previousViewer&&viewer!==previousViewer)previousViewer=null;
       let r=got.r;const labelLang=got.labelLang||q.lang;
+      // Subway results are relabelled locally in the new language (official names; no search is repeated).
+      if(r.ok&&r.provider==='fukuoka-subway'&&labelLang!==q.lang){r=relabel(await loadSubway(),r,q.lang);if(ticket!==version)return;}
       last={key:routeKey(q),q,r,labelLang,cached:got.cached};
       output.replaceChildren();external.replaceChildren();
       // Bike: routes through an underground pedestrian way are not recommended (see bike.js).

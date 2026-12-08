@@ -6,7 +6,7 @@ import {loadSubway,planSubway,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=sub1'
 const reasons={no_subway_nearby:'subway_none',walk_closer:'subway_walk',no_route:'subway_no_route',invalid:'invalid'};
 const stationPoint=(data,station,lang)=>{const s=data.stations[station];return {lat:s.lat,lng:s.lng,name:lang==='en'?s.en:s.ja,kind:'pin'};};
 
-export async function subwayRoute(q,{walk,signal,load=loadSubway}={}){
+export async function subwayRoute(q,{walk,signal,load=loadSubway,gap=1100}={}){
   const data=await load();
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const request={origin:q.origin,destination:q.destination,departAt:Date.parse(q.departureTime),lang:q.lang};
@@ -17,16 +17,24 @@ export async function subwayRoute(q,{walk,signal,load=loadSubway}={}){
   const placeId=q.destination.placeId||q.destination.id;
   const done={access:new Map(),egress:new Map()};
   const usable=r=>r?.ok===true&&r.provider==='ors'&&Array.isArray(r.geometry)&&r.geometry.length>=2&&Number.isFinite(r.durationS);
-  const ask=w=>walk?walk(w,signal).catch(e=>{if(signal?.aborted)throw e;return null;}):Promise.resolve(null);
+  // The server allows one routing request per visitor per second, so walking requests go one at a time.
+  let lastStart=-Infinity;
+  const pause=ms=>new Promise((resolve,reject)=>{if(ms<=0)return resolve();const id=setTimeout(resolve,ms);
+    signal?.addEventListener('abort',()=>{clearTimeout(id);reject(new DOMException('Aborted','AbortError'));},{once:true});});
+  const ask=async w=>{
+    if(!walk)return null;
+    await pause(lastStart+gap-Date.now());lastStart=Date.now();
+    return walk(w,signal).catch(e=>{if(signal?.aborted)throw e;return null;});
+  };
   for(let round=0;round<2;round++){
     const first=plan.options[0];
     const access=first.legs.find(l=>l.role==='access'),egress=first.legs.find(l=>l.role==='egress');
     const jobs=[];
     // Walking to the boarding station keeps the visitor's destination place as the permitted place (kind 'pin').
-    if(!done.access.has(access.station))jobs.push(ask({...q,mode:'walk',destination:{...stationPoint(data,access.station,q.lang),id:placeId}}).then(r=>done.access.set(access.station,r)));
-    if(!done.egress.has(egress.station))jobs.push(ask({...q,mode:'walk',origin:stationPoint(data,egress.station,q.lang)}).then(r=>done.egress.set(egress.station,r)));
+    if(!done.access.has(access.station))jobs.push(()=>ask({...q,mode:'walk',destination:{...stationPoint(data,access.station,q.lang),id:placeId}}).then(r=>done.access.set(access.station,r)));
+    if(!done.egress.has(egress.station))jobs.push(()=>ask({...q,mode:'walk',origin:stationPoint(data,egress.station,q.lang)}).then(r=>done.egress.set(egress.station,r)));
     if(!jobs.length)break;
-    await Promise.all(jobs);
+    for(const job of jobs)await job();
     const pick=m=>Object.fromEntries([...m].filter(([,r])=>usable(r)).map(([station,r])=>[station,r.durationS]));
     const override={access:pick(done.access),egress:pick(done.egress)};
     if(!Object.keys(override.access).length&&!Object.keys(override.egress).length)break;

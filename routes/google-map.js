@@ -103,7 +103,10 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     canvas.replaceChildren(host,controls);
     if(!map){map=new gm.Map(host,{center:point||q.destination,zoom:14,mapTypeControl:false,streetViewControl:false,fullscreenControl:false,gestureHandling:'greedy'});cache.set(slot,{host,map,loaded:false});}
     map.setOptions({zoomControl:false,cameraControl:false});
-    map.controls[gm.ControlPosition.RIGHT_BOTTOM].push(fitButton);
+    // The map is reused between views: drop the previous view's fit button before adding this one.
+    const corner=map.controls[gm.ControlPosition.RIGHT_BOTTOM];
+    for(let i=corner.getLength()-1;i>=0;i--)if(corner.getAt(i)?.classList?.contains('travel-fit'))corner.removeAt(i);
+    corner.push(fitButton);
     gm.event.trigger(map,'resize');
     if(point)marker({point,name:point.name,kind:'end'});
     else {

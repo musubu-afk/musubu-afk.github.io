@@ -205,7 +205,8 @@ function ride(data, day, trips, r, lang) {
     arriveAt: new Date(midnight + t.arr[r.alightHop] * 1000).toISOString(),
     departS: t.dep[r.boardHop], arriveS: t.arr[r.alightHop],
     stops: r.alightHop - r.boardHop,
-    stopNames: t.s.slice(r.boardHop + 1, r.alightHop).map(name),
+    stopNames: t.s.slice(r.boardHop + 1, r.alightHop).map(name), stopStations: t.s.slice(r.boardHop + 1, r.alightHop),
+    headsignJa: t.headsign,
     durationS: t.arr[r.alightHop] - t.dep[r.boardHop],
     distanceM: pathLength(geometry), geometry,
     agencies: [{ name: lang === 'en' ? 'Fukuoka City Subway' : '福岡市地下鉄', uri: 'https://subway.city.fukuoka.lg.jp/' }],
@@ -325,6 +326,25 @@ export function planSubway(data, { origin, destination, departAt, lang = 'ja', o
   const directWalk = walkEstimate(origin, destination);
   const picked = kept.slice(0, maxOptions).map(o => ({ ...o, walkFaster: directWalk <= o.durationS }));
   return { ok: true, options: picked, directWalkS: directWalk };
+}
+
+// Station and line names in another language for a result already found (no new search, no provider call).
+export function relabel(data, route, lang) {
+  const name = s => lang === 'en' ? data.stations[s].en : data.stations[s].ja;
+  const line = l => lang === 'en' ? data.lines[l].en : data.lines[l].ja;
+  const legs = (route.legs || []).map(leg => {
+    if (leg.mode === 'rail' && Number.isInteger(leg.boardStation)) {
+      const head = data.stations.find(s => s.ja === leg.headsignJa);
+      const stops = Array.isArray(leg.stopStations) ? leg.stopStations.map(name) : leg.stopNames;
+      return { ...leg, label: leg.lines.map(line).join(' → '), board: `${name(leg.boardStation)} (${code(data, leg.boardStation, leg.lines[0])})`,
+        alight: `${name(leg.alightStation)} (${code(data, leg.alightStation, leg.lines.at(-1))})`, stopNames: stops,
+        headsign: lang === 'en' && head ? head.en : leg.headsignJa ?? leg.headsign,
+        agencies: [{ name: lang === 'en' ? 'Fukuoka City Subway' : '福岡市地下鉄', uri: 'https://subway.city.fukuoka.lg.jp/' }] };
+    }
+    if (leg.role === 'transfer' && Number.isInteger(leg.station)) return { ...leg, transferAt: name(leg.station) };
+    return leg;
+  });
+  return { ...route, legs, ...(route.alternatives ? { alternatives: route.alternatives.map(a => relabel(data, a, lang)) } : {}) };
 }
 
 // Shared attribution for every subway result (CC BY 4.0 requires source and an edit note).

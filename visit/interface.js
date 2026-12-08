@@ -4,11 +4,19 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=journey-poi1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=bike2';
-import {openViewer} from '../routes/viewer.js?v=bike2';
-import {labels as routeLabels} from '../routes/labels.js?v=bike2';
-import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=bike2';
+import {mountRoutes} from '../routes/interface.js?v=opt5';
+import {openViewer} from '../routes/viewer.js?v=opt5';
+import {labels as routeLabels} from '../routes/labels.js?v=opt5';
+import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=opt5';
 const cleanupRoutes=new WeakMap();
+// Route planner state handed from the old detail to the new one during a language change (same place only).
+// Other listeners may redraw the detail in the same change, so every redraw in that window carries it on.
+let carry=null,carrying=false;
+function keepRoute(){
+  const access=active?.root.querySelector('.visit-access'),planner=access?.querySelector('.visit-route-launch');
+  const snap=access&&cleanupRoutes.get(access)?.snapshot?.();
+  if(snap)carry={...snap,accessOpen:!!access.open,plannerOpen:!!planner?.open};
+}
 
 const dialog=document.getElementById('placeDialog');
 const mobile=matchMedia('(max-width:600px)');
@@ -129,7 +137,9 @@ function accessPanel(place,p,t,lang){
   if(list.childElementCount)body.append(list);
   const maps=mapLinks({region:place.region,name:p.name||view.name||place.name,address,lat:place.latitude,lng:place.longitude});
   const planner=disclosure(t('planner'),'access');planner.box.classList.add('visit-route-launch');
-  const dispose=mountRoutes(planner.box,place,lang,list,{summary:parking?parkingSummary(parking).map(t).join(' · '):p.parking?.[lang],lots:mappedLots});
+  const restore=carry?.placeId===place.id?carry:null;
+  const dispose=mountRoutes(planner.box,place,lang,list,{summary:parking?parkingSummary(parking).map(t).join(' · '):p.parking?.[lang],lots:mappedLots},restore);
+  if(restore&&dispose){access.box.open=restore.accessOpen;planner.box.open=restore.plannerOpen;}
   if(dispose){body.append(planner.box);cleanupRoutes.set(access.box,dispose);}else if(maps.length){
     const directions=el('section',null,'visit-external'),buttons=el('div',null,'visit-external-buttons');
     directions.append(el('h4',t('directions')),el('p',t('externalNote'),'visit-access-note'));
@@ -244,6 +254,7 @@ function show(place) {
   if(!dialog.open || !place)return;
   const selectedLang=window.MUSUBU_I18N.lang;
   const lang=['ko','ja'].includes(selectedLang)?selectedLang:'en';
+  if(carrying)keepRoute();
   unmount();
   if(place.is_example || place.is_demo)return;
   if(window.MUSUBU_PHASE_THREE_MODEL.business(place)){
@@ -251,7 +262,7 @@ function show(place) {
     if(!model.publicPlace(place)||model.testPlace(place))return;
     const root=el('section',null,'visit-info');
     root.append(accessPanel(place,{name:window.MUSUBU_EXPLORE.view(place).name},translator(lang),lang));
-    dialog.querySelector('.detail-audio').after(root);active={root};return;
+    dialog.querySelector('.detail-audio').after(root);active={root,lang,placeId:place.id};return;
   }
   const p=visitProfile(place);
   if(!p.timezone)return;
@@ -271,14 +282,22 @@ function show(place) {
   weather.box.append(caption,track,dots,credit);
   root.append(hours,access,weather.box);
   dialog.querySelector('.detail-audio').after(root);
-  const s={root,p,t,lang,info,heading,tip,badge,caption,track,dots,data:null,page:0,upcoming:[]};
+  const s={root,p,t,lang,placeId:place.id,info,heading,tip,badge,caption,track,dots,data:null,page:0,upcoming:[]};
   active=s;
   window.MUSUBU_SWIPE.bind(track,delta=>{s.page+=delta;drawPage(s);},{enabled:()=>s.dots.childElementCount>1});
   refresh(s);
   timer=setInterval(()=>{if(!document.hidden && dialog.open)refresh(s);},60000);
 }
 document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>show(e.detail.place)));
-document.addEventListener('musubu:languagechange',()=>queueMicrotask(()=>show(window.MUSUBU_EXPLORE.selected)));
+document.addEventListener('musubu:languagechange',()=>{
+  // Keep the searched route, mode and open panels; the new language redraws them without a new route request.
+  carrying=true;keepRoute();
+  queueMicrotask(()=>{
+    const place=window.MUSUBU_EXPLORE.selected,selectedLang=window.MUSUBU_I18N.lang,lang=['ko','ja'].includes(selectedLang)?selectedLang:'en';
+    if(!(active&&active.lang===lang&&active.placeId===place?.id))show(place);
+  });
+  setTimeout(()=>{carrying=false;carry=null;},0);
+});
 window.MUSUBU_OPEN_INTERNAL_DIRECTIONS=place=>{
   const X=window.MUSUBU_EXPLORE;if(!place||!X||place.is_example||place.is_demo)return false;
   if(!dialog.open||X.selected?.id!==place.id){X.choose(place);X.openDetail();}

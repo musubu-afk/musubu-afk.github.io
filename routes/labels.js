@@ -1,4 +1,6 @@
 const copy={
+ startPrompt:['출발지를 선택하고 경로를 찾아보세요.','出発地を選択してルートを検索してください。','Choose a starting point to search for directions.'],
+ reusedRoute:['5분 이내 같은 조건의 경로를 다시 보여줍니다.','5分以内に検索した同じ条件のルートを再表示しています。','Showing the same route searched within the last 5 minutes.'],refreshRoute:['새로 검색','再検索','Search again'],
  bike:['자전거','自転車','Bike'],moreModes:['이동수단 더 보기','他の移動手段','More travel modes'],
  rentalEstimate:['예상 대여료','レンタル料金の目安','Estimated rental fee'],bikeStandard:['일반 자전거','一般自転車','Standard bike'],bikeElectric:['전동 보조 자전거','電動アシスト自転車','E-assist bike'],
  rentalBasisTitle:['예상 대여료 계산 기준','レンタル料金目安の算出条件','How the rental fee is estimated'],

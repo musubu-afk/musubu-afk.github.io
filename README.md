@@ -140,6 +140,13 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 운임은 공식 운임표의 구간(1~6구) 금액만 쓴다. 天神↔天神南 도보 환승 경로는 만들지 않는다(별도 승차로 운임 합산 규칙).
 - 출처 표시: 福岡市交通局, BODIK, 国土数値情報(加工). 화면 하단 출처 영역에 링크한다.
 
+### 공항 연결버스·JR/니시테츠 안내 (2026-12-08, 7단계)
+
+- 국제선 터미널(`lm-fukuoka-airport-international`, 지점은 국제선 1층 연결버스 승차장 쪽 출입문 A3)과 국내선 터미널을 따로 검색한다. 「후쿠오카공항·福岡空港·Fukuoka Airport」는 두 곳을 모두 보여 주고, 「국제선/国際線/international」은 국제선만 보여 준다.
+- `routes/airport-shuttle.js`: 福岡空港 공식 「国内線・国際線連絡バス」 시간표(https://www.fukuoka-airport.jp/access/bus2.html, 2024-12-03 시행)의 6시·19~23시 발차 시각, 7~19시 5~6분 간격. 무료(0엔). 승차 약 10분과 국내선 터미널 안 이동 3분은 공식 수치가 없는 MUSUBU 추정치다. 경로 형상이 없으므로 지도에 선을 그리지 않고 승·하차 지점만 표시한다.
+- `routes/subway-route.js`: 출발지나 도착지가 국제선 터미널(300 m 이내)이면 연결버스 + 국내선 터미널 출발/도착 지하철 경로를 만든다. 반대쪽이 국내선 터미널·福岡空港駅(400 m 이내)이면 연결버스만 쓴다. 시간표가 바뀌면 `DEPARTURES`와 `SHUTTLE_SOURCE.checked`, `labels.js`의 `shuttleBasis`, `?v=` 버전을 함께 바꾼다.
+- `routes/rail-hint.js`, `routes/data/fukuoka-rail-stations.json`(`tools/rail/build_fukuoka_rail_stations.py`로 N02-25 역 데이터에서 생성): 출발지·도착지에서 직선 1 km 이내의 JR 규슈(재래선)·니시테츠 역을 안내만 한다. JR·니시테츠 시간표·운임은 이용 조건이 확인된 공개 데이터가 없어 계산하지 않는다. Google 지도 링크(출발·도착 좌표 전달)는 「JR·버스 포함」으로 표시한다.
+
 ### 테스트와 배포
 
 1. `node --test tests/*.test.mjs routes/*.test.mjs`로 자동 테스트를 실행한다.

@@ -40,3 +40,11 @@ export function destinationPick(pick,homeId){
   if(isHomePlace({registeredId},homeId))return null;
   return {...pick,registeredId,id:homeId,kind:'pin'};
 }
+// An edited destination saved across a language change. Its id is the card's id (kept for the server
+// check), so it is matched again by registeredId: a registered place gets its name in the new language
+// with the same coordinates, any other pick (a search result) is kept as it was.
+export function restoredDestination(saved,choices,homeId){
+  if(!saved)return null;
+  const registered=typeof saved.registeredId==='string'&&(choices||[]).find(c=>c.id===saved.registeredId);
+  return registered&&destinationPick(registered,homeId)||saved;
+}

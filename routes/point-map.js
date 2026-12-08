@@ -1,4 +1,4 @@
-import {googleMap} from './google-map.js?v=journey-poi1';
+import {googleMap} from './google-map.js?v=sub1';
 import {naverMap} from './naver-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {makeMap} from './map.js?v=journey-poi1';

@@ -49,7 +49,9 @@ export function routeInfo(r,q,t){
     money('fuelEstimate',r.fuelCost,currency);}
   // Shared-bike rental estimate: its own item, never mixed with taxi or fuel estimates. Yen, upper estimate.
   if(q.mode==='bike'&&q.country==='JP'&&inRentalArea(q)){const fee=rentalEstimate(r.durationS);if(fee)cost.push(t('rentalEstimate')+' '+t('bikeStandard')+' '+moneyText(fee.standard,'JPY',q.lang)+' · '+t('bikeElectric')+' '+moneyText(fee.electric,'JPY',q.lang));}
-  if(q.mode==='transit'){money('fare',r.fare,currency);if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers)&&r.walkOnly!==true)cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
+  if(q.mode==='transit'&&r.provider==='fukuoka-subway'){money('subwayFare',r.fare,currency);if(number(r.childFare))cost.push(t('childFare')+' '+moneyText(r.childFare,currency,q.lang));}
+  else if(q.mode==='transit'){money('fare',r.fare,currency);}
+  if(q.mode==='transit'){if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers)&&r.walkOnly!==true)cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+l.durationS,0),t));}
   if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');

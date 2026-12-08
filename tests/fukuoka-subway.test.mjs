@@ -187,6 +187,14 @@ test('subwayRoute confirms only the two walking parts of the recommended option 
   assert.equal(r.walkUnconfirmed,false);
 });
 
+test('an edited destination still sends the card place id the server checks, not the edited place id', async () => {
+  const calls=[];
+  const edited={...q,destination:{...q.destination,placeId:'Q137752767',kind:'pin',edited:true}};
+  await subwayRoute(edited,{walk:fakeWalk(calls),load:async()=>data,gap:0});
+  assert.equal(calls[0].destination.id,q.destination.id);
+  assert.notEqual(calls[0].destination.id,'Q137752767');
+});
+
 test('if a confirmed walk changes the best station, that station is confirmed too (at most four walks)', async () => {
   const calls=[];
   // The first walk to 博多 station is reported as very long, so another boarding station becomes best.

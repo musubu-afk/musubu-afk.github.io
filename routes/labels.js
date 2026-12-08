@@ -97,6 +97,7 @@ const copy={
  eta:['예상 이동시간','移動時間の目安','Estimated travel time'],distance:['이동거리','移動距離','Distance'],fare:['예상 교통비','運賃の目安','Estimated fare'],
  transfers:['환승','乗換','Transfers'],minute:['분','分',' min'],carNote:['실시간 정체 미반영','渋滞情報は含みません','Without live traffic'],
  average:['평균 소요시간 기준 · 실시간·시간표 미반영','平均所要時間の目安・リアルタイム情報と時刻表は未反映','Average travel estimate, without live arrivals or timetables'],
+ landmark:['주요 장소','主要スポット','Landmark'],
  subwayBasis:['후쿠오카시 지하철 공식 시간표 기반','福岡市地下鉄の公式時刻表に基づく検索','Based on the official Fukuoka City Subway timetable'],
  subwayNoLive:['실시간 운행정보는 반영되지 않습니다.','リアルタイムの運行情報は反映されていません。','Live service information is not reflected.'],
  subwayScope:['JR·시내버스 등 일부 교통수단은 검색 범위에 포함되지 않습니다.','JR・路線バスなど一部の交通機関は検索対象に含まれていません。','Some services, such as JR and local buses, are not included in this search.'],

@@ -324,6 +324,8 @@ export function planSubway(data, { origin, destination, departAt, lang = 'ja', o
     Date.parse(x.arrivalAt) <= Date.parse(o.arrivalAt) && x.transfers <= o.transfers &&
     (Date.parse(x.leaveAt) > Date.parse(o.leaveAt) || Date.parse(x.arrivalAt) < Date.parse(o.arrivalAt) || x.transfers < o.transfers)));
   const directWalk = walkEstimate(origin, destination);
+  // A short trip that is quicker on foot than by any subway option is answered with "walk" instead.
+  if (kept.length && metres(origin, destination) < 1500 && directWalk <= kept[0].durationS) return { ok: false, reason: 'walk_closer', directWalkS: directWalk };
   const picked = kept.slice(0, maxOptions).map(o => ({ ...o, walkFaster: directWalk <= o.durationS }));
   return { ok: true, options: picked, directWalkS: directWalk };
 }

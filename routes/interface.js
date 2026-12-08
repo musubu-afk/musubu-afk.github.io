@@ -9,6 +9,7 @@ import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnd
 import {estimates} from './estimates.js?v=fukuoka-access2';
 import {calculateRoute,stations} from './service.js?v=sub1';
 import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=sub1';
+import {landmarks,rankLocal} from './landmarks.js?v=sub1';
 import {openViewer} from './viewer.js?v=sub1';
 import {mountPointMap} from './point-map.js?v=sub1';
 import {labels} from './labels.js?v=sub1';
@@ -31,7 +32,9 @@ function link(text,url){const a=node('a',text);a.href=url;a.target='_blank';a.re
 function coordinate(p){return Number.isFinite(p.latitude)&&Number.isFinite(p.longitude);}
 function places(region,lang){
   const explorer=window.MUSUBU_EXPLORE,model=window.MUSUBU_PHASE_THREE_MODEL;
-  return [...stations.filter(s=>s.region===region).map(s=>({...s,name:s.names[{ko:0,ja:1,en:2}[lang]]})),
+  const named=s=>({...s,name:s.names[{ko:0,ja:1,en:2}[lang]]});
+  // Verified landmarks first: a typed hotel or campus name is answered locally, never by a guessed search result.
+  return [...landmarks.filter(s=>s.region===region).map(s=>({...named(s),landmark:true})),...stations.filter(s=>s.region===region).map(named),
     ...explorer.places.filter(p=>p.region===region&&model.publicPlace(p)&&!model.testPlace(p)&&coordinate(p)).map(p=>{
       const v=explorer.view(p);return {id:p.id,lat:p.latitude,lng:p.longitude,name:v.name,address:v.address,
         aliases:placeAliases(p,{content:window.MUSUBU_CONTENT_LOCALES||{},regionLocales:window.MUSUBU_REGION_LOCALES||{}})};})];
@@ -115,8 +118,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   }
   function runAgain(){reopen=true;go.click();}
   function preview(p,row){closePicker();row.after(picker);const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(c);if(!viewer)picker.append(expand);pickMap=mountPointMap(c,{point:p,region,lang,t});expand.onclick=()=>{if(viewer)return;closePicker();viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};}
-  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.names?t('station'):p.id?t('place'):[resultKind(p)?t(resultKind(p)):t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
-  const localMatches=query=>choices.filter(p=>matchesQuery(p,query));
+  function showMatches(matches){closePicker();panel.insertBefore(picker,matchesBox);matchesBox.replaceChildren();for(const p of matches){const row=node('div',null,'travel-match'),select=button(p.name),peek=button(t('preview'));select.append(node('small',p.landmark?[t('landmark'),p.address].join(' · '):p.names?t('station'):p.id?t('place'):[resultKind(p)?t(resultKind(p)):t('addressType'),p.address].filter(Boolean).join(' · ')));select.onclick=()=>choose(p);peek.onclick=()=>preview(p,row);row.append(select,peek);matchesBox.append(row);}}
+  const localMatches=query=>rankLocal(choices.filter(p=>matchesQuery(p,query)),query);
   for(const control of [input,destInput]){
     control.onfocus=control.onclick=()=>{if(field!==control){geoVersion++;controller?.abort();}field=control;panel.hidden=false;gps.hidden=field!==input;showMatches(localMatches(field.value));addressSearch.disabled=field.value.trim().length<2;};
     control.oninput=e=>{field=control;geoVersion++;if(field===input)origin=null;else editedDestination=null;clear();panel.hidden=false;if(!e.isComposing)showMatches(localMatches(field.value));};
@@ -129,7 +132,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     clear();const ticket=version;controller=new AbortController();const {signal}=controller;
     addressSearch.disabled=true;status.textContent=t('loading');
     try{
-      const local=choices.filter(p=>matchesQuery(p,query));
+      const local=rankLocal(choices.filter(p=>matchesQuery(p,query)),query);
       let matches=local;
       if(!matches.length){
         // Same text in the same page asks the provider once (no extra permit or search call).

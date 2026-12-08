@@ -35,9 +35,21 @@ export const landmarks=[
     sources:['BODIK 福岡市地下鉄駅一覧 天神南駅','N02-25 七隈線 天神南 (33.588275,130.402112)']},
   {id:'lm-fukuoka-airport-domestic',region:'fukuoka',type:'airport',lat:33.598304,lng:130.447073,
     names:['후쿠오카 공항 국내선 터미널','福岡空港 国内線旅客ターミナル','Fukuoka Airport Domestic Terminal'],
-    aliases:['후쿠오카공항 국내선','후쿠오카 공항 국내선','국내선','福岡空港国内線','国内線','fukuoka airport domestic'],
+    aliases:['후쿠오카공항 국내선 터미널','후쿠오카공항 국내선','후쿠오카 공항 국내선','국내선','국내선 터미널','福岡空港国内線ターミナル','福岡空港国内線','国内線ターミナル','国内線',
+      'fukuoka airport domestic','fukuoka airport domestic terminal','후쿠오카공항','福岡空港','fukuoka airport'],
     address:'福岡県福岡市博多区大字下臼井',point:'building',official:'https://www.fukuoka-airport.jp/',
     sources:['OSM way 849071715 福岡空港国内線ターミナル (centroid)','BODIK 福岡空港駅 (33.597105,130.447871, 140 m, station under the terminal)']},
+  // The international terminal is a separate building about 1.5 km south of the domestic terminal and has no subway
+  // station: the free inter-terminal shuttle (airport-shuttle.js) links it to the domestic terminal / 福岡空港駅.
+  // The point is the landside shuttle stop in front of the building (where arrivals leave and the shuttle departs).
+  {id:'lm-fukuoka-airport-international',region:'fukuoka',type:'airport',lat:33.586222,lng:130.44289,
+    names:['후쿠오카 공항 국제선 터미널','福岡空港 国際線旅客ターミナル','Fukuoka Airport International Terminal'],
+    aliases:['후쿠오카공항 국제선 터미널','후쿠오카공항 국제선','후쿠오카 공항 국제선','국제선','국제선 터미널','福岡空港国際線ターミナル','福岡空港国際線',
+      '国際線ターミナル','国際線','fukuoka airport international','fukuoka airport international terminal','후쿠오카공항','福岡空港','fukuoka airport'],
+    address:'福岡県福岡市博多区大字青木739',point:'entrance',official:'https://www.fukuoka-airport.jp/access/bus2.html',
+    sources:['OSM way 164790583 福岡空港 国際線ターミナル (building centroid 33.585062,130.444706)',
+      'Wikidata Q142138484 福岡空港国際線旅客ターミナルビル (33.585131,130.444174, 812-0851 福岡市博多区大字青木739)',
+      'Point: OSM node 12712686602 "Door A3 for transfer bus to Domestic Terminal and Fukuoka Subway" (landside, 210 m from the centroid)']},
   {id:'lm-fukuoka-tower',region:'fukuoka',type:'landmark',lat:33.593332,lng:130.351512,
     names:['후쿠오카 타워','福岡タワー','Fukuoka Tower'],aliases:['후쿠오카타워','fukuoka tower'],
     address:'福岡県福岡市早良区百道浜2-3-26',point:'building',official:'https://www.fukuokatower.co.jp/',

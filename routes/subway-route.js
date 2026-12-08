@@ -1,12 +1,14 @@
 // Fukuoka transit in MUSUBU: the subway timetable search runs in the browser (fukuoka-subway.js); only the
 // walking parts of the recommended option are confirmed with openrouteservice (at most two walking requests).
 // NAVITIME is not called: this works whatever JP_TRANSIT_PROVIDER is set to.
-import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=sub1';
+import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=air1';
+import {nextShuttle,RIDE_S,TERMINAL_S,SHUTTLE_SOURCE} from './airport-shuttle.js?v=air1';
+import {landmarks} from './landmarks.js?v=air1';
 
 const reasons={no_subway_nearby:'subway_none',walk_closer:'subway_walk',no_route:'subway_no_route',invalid:'invalid'};
 const stationPoint=(data,station,lang)=>{const s=data.stations[station];return {lat:s.lat,lng:s.lng,name:lang==='en'?s.en:s.ja,kind:'pin'};};
 
-export async function subwayRoute(q,{walk,signal,load=loadSubway,gap=1100}={}){
+async function subwayCore(q,{walk,signal,load=loadSubway,gap=1100}={}){
   const data=await load();
   if(signal?.aborted)throw new DOMException('Aborted','AbortError');
   const request={origin:q.origin,destination:q.destination,departAt:Date.parse(q.departureTime),lang:q.lang};
@@ -61,4 +63,72 @@ export async function subwayRoute(q,{walk,signal,load=loadSubway,gap=1100}={}){
   const unconfirmed=options[0].legs.some(l=>l.mode==='walk'&&l.role!=='transfer'&&l.estimated);
   return {...options[0],ok:true,alternatives:options.slice(1),walkUnconfirmed:unconfirmed,directWalkS:plan.directWalkS,
     queriedAt:new Date().toISOString()};
+}
+
+// Fukuoka Airport: the international terminal has no subway station. A trip that starts or ends there uses the free
+// inter-terminal shuttle (official departure times, estimated riding time) between it and the domestic terminal,
+// where 福岡空港駅 is. The subway part is planned from / to the domestic terminal as usual. The shuttle has no line on
+// the map (no official route shape): only its boarding and alighting points are shown.
+const INTL=landmarks.find(l=>l.id==='lm-fukuoka-airport-international');
+const DOM=landmarks.find(l=>l.id==='lm-fukuoka-airport-domestic');
+const near=(p,place,m)=>!!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&metres(p,place)<m;
+const is=(p,place,m)=>!!p&&(p.id===place.id||p.placeId===place.id||p.registeredId===place.id||near(p,place,m));
+export const atIntl=p=>is(p,INTL,300);
+export const atDomestic=p=>is(p,DOM,400);
+const name=(place,lang)=>place.names[{ko:0,ja:1,en:2}[lang]??1];
+// Shown with t('shuttle'): "국내선·국제선 무료 연결버스", "国内線・国際線 無料連絡バス", "Inter-terminal free shuttle".
+const SHUTTLE_LABEL={ko:'국내선·국제선',ja:'国内線・国際線',en:'Inter-terminal'};
+function shuttleLeg(from,ready,lang){
+  const s=nextShuttle(from,ready);
+  const [a,b]=from==='international'?[INTL,DOM]:[DOM,INTL];
+  // Names in every language travel with the leg, so a language switch relabels it without a new search.
+  const i18n=Object.fromEntries(['ko','ja','en'].map(l=>[l,{label:SHUTTLE_LABEL[l],board:name(a,l),alight:name(b,l)}]));
+  return {mode:'shuttle',role:'shuttle',...(i18n[lang]||i18n.ja),i18n,boardPoint:[a.lng,a.lat],alightPoint:[b.lng,b.lat],
+    departAt:new Date(s.departAt).toISOString(),arriveAt:new Date(s.arriveAt).toISOString(),
+    durationS:RIDE_S,distanceM:null,geometry:null,fare:0,estimated:true,interval:s.interval,nextDay:!!s.nextDay,
+    agencies:[{name:lang==='en'?'Fukuoka Airport':'福岡空港',uri:SHUTTLE_SOURCE.url}]};
+}
+// Walking inside the domestic terminal to its shuttle stop: an estimate, no route shape.
+const terminalWalk=()=>({mode:'walk',role:'terminal',durationS:TERMINAL_S,walkS:TERMINAL_S,distanceM:null,geometry:null,estimated:true});
+function finish(option,legs,start,end){
+  // rideS counts time on board, so the shuttle ride is added to the subway's.
+  return {...option,legs,rideS:(Number.isFinite(option.rideS)?option.rideS:0)+RIDE_S,leaveAt:new Date(start).toISOString(),arrivalAt:new Date(end).toISOString(),durationS:Math.round((end-start)/1000),
+    distanceM:null,shuttle:true,walkFaster:false,key:(option.key||'')+'|shuttle'};
+}
+function shuttleOnly(q,from){
+  const leave=Date.parse(q.departureTime);
+  const before=from==='domestic'?[terminalWalk()]:[];
+  const leg=shuttleLeg(from,leave+before.length*TERMINAL_S*1000,q.lang);
+  return finish({ok:true,provider:SUBWAY_PROVIDER,timing:'schedule',fare:0,childFare:0,currency:'JPY',transfers:0,
+    alternatives:[],walkUnconfirmed:false,warnings:[],shuttleOnly:true,queriedAt:new Date().toISOString()},[...before,leg],leave,Date.parse(leg.arriveAt));
+}
+// With the shuttle in front, later trains on the same stations look the same to the visitor: keep the first of each.
+function distinct(options){
+  const seen=new Set();
+  return options.filter(o=>{const k=o.legs.filter(l=>l.mode==='rail').map(l=>l.board+'>'+l.alight).join('|');if(seen.has(k))return false;seen.add(k);return true;});
+}
+export async function subwayRoute(q,opts={}){
+  const fromIntl=atIntl(q.origin),toIntl=atIntl(q.destination);
+  if(!fromIntl&&!toIntl)return subwayCore(q,opts);
+  if(fromIntl&&toIntl)return {ok:false,provider:SUBWAY_PROVIDER,reason:'subway_walk'};
+  if(fromIntl&&atDomestic(q.destination))return shuttleOnly(q,'international');
+  if(toIntl&&atDomestic(q.origin))return shuttleOnly(q,'domestic');
+  const domPoint={lat:DOM.lat,lng:DOM.lng,name:name(DOM,q.lang),kind:'pin'};
+  const leave=Date.parse(q.departureTime);
+  if(fromIntl){
+    // The search point is the international shuttle stop itself, so the next bus after the requested time is taken.
+    const leg=shuttleLeg('international',leave,q.lang);
+    const inner=await subwayCore({...q,origin:domPoint,departureTime:leg.arriveAt},opts);
+    if(!inner.ok)return {...inner,airportShuttle:'international'};
+    const [main,...alts]=distinct([inner,...(inner.alternatives||[])]).map(o=>finish(o,[leg,...o.legs],leave,Date.parse(o.arrivalAt)));
+    return {...main,alternatives:alts,walkUnconfirmed:inner.walkUnconfirmed,ok:true};
+  }
+  // To the international terminal: subway to the domestic terminal, a short walk to its shuttle stop, then the next bus.
+  const inner=await subwayCore({...q,destination:{...domPoint,id:q.destination.id}},opts);
+  if(!inner.ok)return {...inner,airportShuttle:'domestic'};
+  const [main,...alts]=distinct([inner,...(inner.alternatives||[])]).map(o=>{
+    const leg=shuttleLeg('domestic',Date.parse(o.arrivalAt)+TERMINAL_S*1000,q.lang);
+    return finish(o,[...o.legs,terminalWalk(),leg],Date.parse(o.leaveAt),Date.parse(leg.arriveAt));
+  });
+  return {...main,alternatives:alts,walkUnconfirmed:inner.walkUnconfirmed,ok:true};
 }

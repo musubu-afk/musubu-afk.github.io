@@ -1,4 +1,4 @@
-import {subwayRoute} from './subway-route.js?v=sub3';
+import {subwayRoute} from './subway-route.js?v=air1';
 export const stations = [
   {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station']},
   {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station']},
@@ -11,7 +11,8 @@ export function externalLinks(q){
   const google=new URL('https://www.google.com/maps/dir/');
   google.search=new URLSearchParams({api:'1',origin:coordinate(origin),destination:coordinate(destination),
     travelmode:{transit:'transit',car:'driving',walk:'walking',bike:'bicycling'}[mode]});
-  const links=[{label:'Google Maps',url:google.href}];
+  // In Fukuoka the Google Maps link is where JR, Nishitetsu and buses are searched: its label says so.
+  const links=[{label:'Google Maps',labelKey:q.country==='JP'&&mode==='transit'?'googleTransitAll':undefined,url:google.href}];
   // The Fukuoka City Subway is searched in MUSUBU; JR, Nishitetsu and buses stay with the operators and Google Maps.
   // Only official top pages: no operator URL scheme that accepts origin/destination was verified.
   if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'},

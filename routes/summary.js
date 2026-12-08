@@ -3,7 +3,7 @@ import {rentalEstimate,inRentalArea} from './bike.js?v=opt5';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 export function timeText(seconds,t){if(!number(seconds))return '—';const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 export function distanceText(m,lang){return number(m)?new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(m/1000)+' km':'—';}
-const travelModes = new Set(['walk', 'bus', 'rail', 'transit']);
+const travelModes = new Set(['walk', 'bus', 'rail', 'transit', 'shuttle']);
 export function transitTravelSeconds(legs) {
   const movement = legs?.filter(leg => travelModes.has(leg.mode));
   if (!movement?.length || movement.some(leg => !number(leg.durationS))) return null;

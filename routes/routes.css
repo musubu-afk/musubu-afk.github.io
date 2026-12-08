@@ -249,7 +249,7 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-summary-card[aria-pressed=true] .journey-summary-top,.journey-view-options button[aria-pressed=true] .journey-option-heading{color:#256341}
 .journey-summary-card:not([aria-pressed=true]) .journey-summary-top{color:#526458}
 .journey-summary-card:first-of-type .journey-summary-top{color:#256341}
-.journey-gauge [data-mode=walk]{background:#dcebd8;color:#385543}.journey-gauge [data-mode=bus],.journey-gauge [data-mode=rail]{background:#4277d5;color:white}.journey-gauge [data-mode=transfer],.journey-gauge [data-mode=other]{background:#eceae4;color:#4d4a42}.journey-gap-step{color:#5c5a52}
+.journey-gauge [data-mode=walk]{background:#dcebd8;color:#385543}.journey-gauge [data-mode=bus],.journey-gauge [data-mode=rail]{background:#4277d5;color:white}.journey-gauge [data-mode=shuttle]{background:#e7f0fb;color:#24477f}.journey-gauge [data-mode=transfer],.journey-gauge [data-mode=other]{background:#eceae4;color:#4d4a42}.journey-gap-step{color:#5c5a52}
 .route-planner .travel-search-panel{padding:8px;border-radius:8px}
 .travel-match{margin:0;padding:6px 0;border-bottom:1px solid #e2e8e2;gap:6px}
 .route-planner .travel-match button:first-child{border:0;background:transparent;padding:5px;min-width:0}

@@ -2,11 +2,11 @@
 // Route geometry, time and distance come only from ORS cycling-regular (travel-route Edge function).
 import {fukuokaTaxiArea,insideRing} from './taxi-areas.js?v=fukuoka-access2';
 
-// チャリチャリ (Charichari) official homepage fee table, checked 2026-12-07: ベーシック 6.5 円/分, 電動アシスト 20.5 円/分.
+// チャリチャリ (Charichari) official homepage fee table, first checked 2026-12-07 and rechecked 2026-12-08: ベーシック 6.5 円/分, 電動アシスト 20.5 円/分.
 // The homepage and terms (第17条, revised 2024-07-26) publish no billing unit or rounding rule, so the estimate assumes
 // every started minute is billed and rounds yen up: an upper estimate, never a quoted price.
 export const charichari={
-  standardYenPerMinute:6.5,electricYenPerMinute:20.5,checked:'2026-12-07',
+  standardYenPerMinute:6.5,electricYenPerMinute:20.5,checked:'2026-12-08',
   site:'https://charichari.bike/',map:'https://charichari.bike/map?region=FUK',terms:'https://charichari.bike/tos',
   // Fukuoka service area as listed on the homepage (展開エリア).
   areas:['福岡市','粕屋町','志免町','那珂川市','春日市','糸島市']

@@ -1,7 +1,7 @@
 import {localBus,coverage,TagoError} from './tago.js';
 import {googleTransit} from './google.js';
 import {createClient} from 'npm:@supabase/supabase-js@2.49.8';
-import {road,japaneseTransit,routeProvider,registeredGoal} from './providers.js';
+import {road,japaneseTransit,routeProvider,registeredGoal,validMode} from './providers.js';
 import {verifiedStops,arrivals} from './arrivals.js';
 const site='https://musubu-afk.github.io';
 const headers={'Access-Control-Allow-Origin':site,'Access-Control-Allow-Methods':'POST, OPTIONS',
@@ -64,7 +64,7 @@ Deno.serve(async req=>{
       return slot.data===true?respond({ok:true}):unavailable('quota','geoapify');
     }
     if(!q||!['nonsan','fukuoka'].includes(q.region)||q.country!==(q.region==='nonsan'?'KR':'JP')||
-      !['transit','car','walk'].includes(q.mode)||!['ko','ja','en'].includes(q.lang)||
+      !validMode(q.mode,q.region)||!['ko','ja','en'].includes(q.lang)||
       typeof q.departureTime!=='string'||!Number.isFinite(Date.parse(q.departureTime))||
       !inRegion(q.origin,q.region)||!inRegion(q.destination,q.region)||
       !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(q.destination.id||'')||

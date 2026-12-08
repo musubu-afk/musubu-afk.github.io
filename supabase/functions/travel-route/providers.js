@@ -1,3 +1,4 @@
+import {undergroundSegments} from './underground.js';
 const numeric = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const seconds = minutes => numeric(minutes) === null ? null : minutes * 60;
 const base = {fare:null,currency:null,transfers:null,arrivalAt:null,geometry:null,legs:[],timing:'estimate',usesTolls:null};
@@ -36,22 +37,70 @@ export function tollUse(extras,routeDistance){
   const covered=rows.reduce((sum,r)=>sum+(r.value===0?r.distance:0),0);
   return Math.abs(covered-routeDistance)<=Math.max(10,routeDistance*0.02)?false:null;
 }
+const metresBetween=(a,b)=>Math.hypot((b[0]-a[0])*111320*Math.cos(a[1]*Math.PI/180),(b[1]-a[1])*110574);
+// Travel modes accepted per region. Bike exists only in Fukuoka (Nonsan keeps transit, car and walk).
+export function validMode(mode,region){return ['transit','car','walk'].includes(mode)||mode==='bike'&&region==='fukuoka';}
+// ORS profile per travel mode. Each mode has its own profile: a car or walking route is never returned as a bike route.
+export function orsProfile(mode){return ({car:'driving-car',walk:'foot-walking',bike:'cycling-regular'})[mode]||null;}
+// ORS request body. Bike: no stairs, plus way type, steepness and way category (steps, ferry, ford) for route cautions.
+export function orsBody(q,points){
+  const near=points.length===2&&Math.hypot((points[0][0]-points[1][0])*90,(points[0][1]-points[1][1])*111)<65;
+  const extra=q.mode==='car'?{extra_info:['tollways'],...(q.avoidTolls?{options:{avoid_features:['tollways']}}:{})}:
+    q.mode==='bike'?{extra_info:['waytype','steepness','waycategory'],options:{avoid_features:['steps']}}:{};
+  return {coordinates:points,...extra,language:'en',radiuses:points.map(()=>250),instructions:true,...(near?{alternative_routes:{target_count:2}}:{})};
+}
+// ORS way types (extras.waytype values). 7 = footway (incl. pedestrian streets and crossings in OSM), 8 = steps.
+const wayTypes={1:'stateRoad',2:'road',3:'street',4:'path',5:'track',6:'cycleway',7:'footway',8:'steps',9:'ferry',10:'construction'};
+// Route cautions for a bike route, from ORS extras only (OSM tags as processed by ORS). Distances in metres.
+// A footway is not assumed closed to bicycles (Japanese sidewalks may allow them by sign) nor assumed open.
+export function bikeDetails(extras,legs,ways=[],geometry=null){
+  const sum=rows=>Array.isArray(rows)?rows:[];
+  const metres={};
+  for(const r of sum(extras?.waytype?.summary)){const name=wayTypes[r?.value]||'unknown';if(numeric(r?.distance)!==null)metres[name]=(metres[name]||0)+r.distance;}
+  // Steepness classes ±3 to ±5 are grades of 7 % or more (ORS extra_info documentation).
+  let steepM=0;for(const r of sum(extras?.steepness?.summary))if(Math.abs(r?.value)>=3&&numeric(r?.distance)!==null)steepM+=r.distance;
+  // Way category bit field: 2 steps, 8 ferry, 128 ford.
+  const ranges=sum(extras?.waytype?.values),cats=sum(extras?.waycategory?.values);
+  const flagged=(list,test)=>list.filter(v=>Array.isArray(v)&&v.length===3&&test(v[2]));
+  const caution=[...flagged(ranges,v=>v===7).map(v=>[v[0],v[1],'footway']),...flagged(ranges,v=>v===8).map(v=>[v[0],v[1],'steps']),
+    ...flagged(ranges,v=>v===1).map(v=>[v[0],v[1],'stateRoad']),...flagged(cats,v=>(v&2)===2).map(v=>[v[0],v[1],'steps']),
+    ...flagged(cats,v=>(v&8)===8||(v&128)===128).map(v=>[v[0],v[1],'water'])];
+  // Underground pedestrian ways (OSM tunnel/layer, see underground.js). ORS does not read those tags.
+  const under=undergroundSegments(geometry);
+  for(const u of under)caution.push([u.from,u.to,'underground']);
+  const undergroundM=Math.round(under.reduce((m,u)=>m+metresBetween(geometry[u.from],geometry[u.to]),0)*10)/10;
+  const marked=legs.map((leg,i)=>{
+    const [a,b]=ways[i]||[];if(!Number.isInteger(a)||!Number.isInteger(b))return leg;
+    const kinds=[...new Set(caution.filter(([from,to])=>from<b&&to>a).map(c=>c[2]))];
+    // ORS gives footways without a bicycle permission a walking speed (pushing the bike). Read from ORS time and distance.
+    const kmh=leg.distanceM>0&&leg.durationS>0?leg.distanceM/leg.durationS*3.6:null;
+    const push=kinds.includes('footway')&&kmh!==null&&kmh<=8;
+    return kinds.length?{...leg,cautions:kinds,...(push?{push:true}:{})}:leg;
+  });
+  return {legs:marked,bike:{wayTypesM:metres,footwayM:metres.footway||0,stepsM:metres.steps||0,stateRoadM:metres.stateRoad||0,
+    cyclewayM:metres.cycleway||0,steepM,undergroundM,undergroundNames:[...new Set(under.map(u=>u.name).filter(Boolean))],
+    pushM:Math.round(marked.reduce((m,l)=>m+(l.push?l.distanceM:0),0)*10)/10,checked:Array.isArray(extras?.waytype?.summary)}};
+}
 export async function road(q, provider, key) {
   const points=[q.origin,...(q.via||[]),q.destination].map(point);
   if (provider==='ors') {
-    const profile=q.mode==='walk'?'foot-walking':'driving-car';
+    const profile=orsProfile(q.mode);
+    if(!profile)throw Error('no_route');
     const data=await json('https://api.heigit.org/openrouteservice/v2/directions/'+profile+'/geojson',{
       method:'POST',headers:{Authorization:key,'Content-Type':'application/json'},
-      body:JSON.stringify({coordinates:points,...(q.mode==='car'?{extra_info:['tollways'],...(q.avoidTolls?{options:{avoid_features:['tollways']}}:{})}:{}),language:'en',radiuses:points.map(()=>250),instructions:true,...(points.length===2&&Math.hypot((points[0][0]-points[1][0])*90,(points[0][1]-points[1][1])*111)<65?{alternative_routes:{target_count:2}}:{})})
+      body:JSON.stringify(orsBody(q,points))
     });
     const options=(data.features||[]).map(f=>{
     const summary=f?.properties?.summary, geometry=geo(f?.geometry);
     if (!summary || !geometry) throw Error('no_route');
-    const legs=(f.properties.segments||[]).flatMap(seg=>(seg.steps||[]).map(s=>({
+    const steps=(f.properties.segments||[]).flatMap(seg=>seg.steps||[]);
+    const legs=steps.map(s=>({
       mode:q.mode,label:q.lang==='en'?s.instruction:s.name,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
       geometry:Array.isArray(s.way_points)?geometry.slice(s.way_points[0],s.way_points[1]+1):null
-    })));
-    return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs,usesTolls:q.mode==='car'?tollUse(f.properties.extras,summary.distance):null});
+    }));
+    const bike=q.mode==='bike'?bikeDetails(f.properties.extras,legs,steps.map(s=>s.way_points),geometry):null;
+    return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs:bike?bike.legs:legs,
+      usesTolls:q.mode==='car'?tollUse(f.properties.extras,summary.distance):null,...(bike?{bike:bike.bike,profile}:{})});
     });
     if(!options.length)throw Error('no_route');
     return {...options[0],alternatives:options.slice(1)};
@@ -109,6 +158,8 @@ const text=v=>typeof v==='string'&&v.trim()?v.trim():null;
 // jpTransit: Edge env JP_TRANSIT_PROVIDER. Unset or 'navitime' = NAVITIME, 'google' = previous Google Routes, 'off' = external links only.
 export function routeProvider({mapping,mode,country,ors,jpTransit}){
   if(mapping)return 'tago';
+  // Bike routes come only from ORS cycling profiles (no FOSSGIS fallback). Without the key the mode is unavailable.
+  if(mode==='bike')return 'ors';
   if(mode==='transit'){
     if(country!=='JP')return 'google';
     const choice=(jpTransit||'navitime').trim().toLowerCase();

@@ -4,10 +4,10 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=journey-poi1';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=bike1';
-import {openViewer} from '../routes/viewer.js?v=bike1';
-import {labels as routeLabels} from '../routes/labels.js?v=bike1';
-import {charichari,bikeParking,bikeRuleSources,inRentalArea} from '../routes/bike.js?v=bike1';
+import {mountRoutes} from '../routes/interface.js?v=bike2';
+import {openViewer} from '../routes/viewer.js?v=bike2';
+import {labels as routeLabels} from '../routes/labels.js?v=bike2';
+import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=bike2';
 const cleanupRoutes=new WeakMap();
 
 const dialog=document.getElementById('placeDialog');
@@ -121,6 +121,7 @@ function accessPanel(place,p,t,lang){
     const known=bikeParking[place.id],park=el('div',null,'visit-bike-block');park.append(el('strong',rt('bikeParking')));
     if(known?.lots?.length)for(const lot of known.lots)park.append(el('p',lot.name?.[lang]||lot.name?.en||'',''));else park.append(el('p',rt('bikeParkingNone'),'visit-access-note'));
     if(known?.source)park.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
+    if(known?.city)park.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
     const rules=el('div',null,'visit-bike-links');rules.append(link(rt('safety')+' · '+bikeRuleSources[0].label+' ↗',bikeRuleSources[0].url));
     value.append(share,park,el('p',rt('bikePortVsParking'),'visit-access-note'),rules);
   });

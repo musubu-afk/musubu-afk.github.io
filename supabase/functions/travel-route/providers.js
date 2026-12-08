@@ -1,3 +1,4 @@
+import {undergroundSegments} from './underground.js';
 const numeric = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const seconds = minutes => numeric(minutes) === null ? null : minutes * 60;
 const base = {fare:null,currency:null,transfers:null,arrivalAt:null,geometry:null,legs:[],timing:'estimate',usesTolls:null};
@@ -36,6 +37,7 @@ export function tollUse(extras,routeDistance){
   const covered=rows.reduce((sum,r)=>sum+(r.value===0?r.distance:0),0);
   return Math.abs(covered-routeDistance)<=Math.max(10,routeDistance*0.02)?false:null;
 }
+const metresBetween=(a,b)=>Math.hypot((b[0]-a[0])*111320*Math.cos(a[1]*Math.PI/180),(b[1]-a[1])*110574);
 // Travel modes accepted per region. Bike exists only in Fukuoka (Nonsan keeps transit, car and walk).
 export function validMode(mode,region){return ['transit','car','walk'].includes(mode)||mode==='bike'&&region==='fukuoka';}
 // ORS profile per travel mode. Each mode has its own profile: a car or walking route is never returned as a bike route.
@@ -51,7 +53,7 @@ export function orsBody(q,points){
 const wayTypes={1:'stateRoad',2:'road',3:'street',4:'path',5:'track',6:'cycleway',7:'footway',8:'steps',9:'ferry',10:'construction'};
 // Route cautions for a bike route, from ORS extras only (OSM tags as processed by ORS). Distances in metres.
 // A footway is not assumed closed to bicycles (Japanese sidewalks may allow them by sign) nor assumed open.
-export function bikeDetails(extras,legs,ways=[]){
+export function bikeDetails(extras,legs,ways=[],geometry=null){
   const sum=rows=>Array.isArray(rows)?rows:[];
   const metres={};
   for(const r of sum(extras?.waytype?.summary)){const name=wayTypes[r?.value]||'unknown';if(numeric(r?.distance)!==null)metres[name]=(metres[name]||0)+r.distance;}
@@ -63,13 +65,21 @@ export function bikeDetails(extras,legs,ways=[]){
   const caution=[...flagged(ranges,v=>v===7).map(v=>[v[0],v[1],'footway']),...flagged(ranges,v=>v===8).map(v=>[v[0],v[1],'steps']),
     ...flagged(ranges,v=>v===1).map(v=>[v[0],v[1],'stateRoad']),...flagged(cats,v=>(v&2)===2).map(v=>[v[0],v[1],'steps']),
     ...flagged(cats,v=>(v&8)===8||(v&128)===128).map(v=>[v[0],v[1],'water'])];
+  // Underground pedestrian ways (OSM tunnel/layer, see underground.js). ORS does not read those tags.
+  const under=undergroundSegments(geometry);
+  for(const u of under)caution.push([u.from,u.to,'underground']);
+  const undergroundM=Math.round(under.reduce((m,u)=>m+metresBetween(geometry[u.from],geometry[u.to]),0)*10)/10;
   const marked=legs.map((leg,i)=>{
     const [a,b]=ways[i]||[];if(!Number.isInteger(a)||!Number.isInteger(b))return leg;
     const kinds=[...new Set(caution.filter(([from,to])=>from<b&&to>a).map(c=>c[2]))];
-    return kinds.length?{...leg,cautions:kinds}:leg;
+    // ORS gives footways without a bicycle permission a walking speed (pushing the bike). Read from ORS time and distance.
+    const kmh=leg.distanceM>0&&leg.durationS>0?leg.distanceM/leg.durationS*3.6:null;
+    const push=kinds.includes('footway')&&kmh!==null&&kmh<=8;
+    return kinds.length?{...leg,cautions:kinds,...(push?{push:true}:{})}:leg;
   });
   return {legs:marked,bike:{wayTypesM:metres,footwayM:metres.footway||0,stepsM:metres.steps||0,stateRoadM:metres.stateRoad||0,
-    cyclewayM:metres.cycleway||0,steepM,checked:Array.isArray(extras?.waytype?.summary)}};
+    cyclewayM:metres.cycleway||0,steepM,undergroundM,undergroundNames:[...new Set(under.map(u=>u.name).filter(Boolean))],
+    pushM:Math.round(marked.reduce((m,l)=>m+(l.push?l.distanceM:0),0)*10)/10,checked:Array.isArray(extras?.waytype?.summary)}};
 }
 export async function road(q, provider, key) {
   const points=[q.origin,...(q.via||[]),q.destination].map(point);
@@ -88,7 +98,7 @@ export async function road(q, provider, key) {
       mode:q.mode,label:q.lang==='en'?s.instruction:s.name,turn:s.type,distanceM:numeric(s.distance),durationS:numeric(s.duration),
       geometry:Array.isArray(s.way_points)?geometry.slice(s.way_points[0],s.way_points[1]+1):null
     }));
-    const bike=q.mode==='bike'?bikeDetails(f.properties.extras,legs,steps.map(s=>s.way_points)):null;
+    const bike=q.mode==='bike'?bikeDetails(f.properties.extras,legs,steps.map(s=>s.way_points),geometry):null;
     return requireRoute({distanceM:summary.distance,durationS:summary.duration,geometry,legs:bike?bike.legs:legs,
       usesTolls:q.mode==='car'?tollUse(f.properties.extras,summary.distance):null,...(bike?{bike:bike.bike,profile}:{})});
     });

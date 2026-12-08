@@ -81,3 +81,35 @@ test('ko/ja/en labels exist for every bike string', () => {
   for(const lang of ['ko','ja','en'])assert.doesNotMatch(labels(lang)('bikeRouteNote')+labels(lang)('bikeRules'),/가장 안전|最も安全|safest/i);
   assert.ok(bikeRuleSources.some(s=>s.url.startsWith('https://www.npa.go.jp/')));
 });
+
+import {splitUnderground,isUnderground,cityBicycleParking} from './bike.js';
+const under=(m,names=[])=>({distanceM:1,bike:{undergroundM:m,undergroundNames:names}});
+
+test('routes through underground passages are left out; none left -> no recommendation', () => {
+  const all=splitUnderground([under(374.8,['天神地下街','きらめき通り地下通路']),under(120,['天神地下街'])]);
+  assert.equal(all.kept.length,0);assert.equal(all.excluded.length,2);
+  assert.deepEqual(all.names,['天神地下街','きらめき通り地下通路']);
+  const mixed=splitUnderground([under(50,['天神地下街']),under(0),{distanceM:3}]);
+  assert.equal(mixed.kept.length,2,'surface routes and routes without bike data stay');
+  assert.equal(isUnderground({}),false);assert.equal(isUnderground(under(0)),false);
+});
+
+test('cautions: underground first, push shown separately from the footway total', () => {
+  const r={bike:{undergroundM:374.8,stepsM:0,footwayM:651.6,pushM:649.7,stateRoadM:0,steepM:270.3},legs:[]};
+  assert.deepEqual(bikeCautions(r).map(c=>c.key),['underground','push','steep'],'651.6 - 649.7 m: rounding, not a ridden footway');
+  const ridden=bikeCautions({bike:{footwayM:1550.1,pushM:97.8},legs:[]});
+  assert.deepEqual(ridden.map(c=>[c.key,Math.round(c.metres)]),[['footway',1452],['push',98]]);
+});
+
+test('safety rules keep the required points and the fee text is MUSUBU\'s own estimate, not a maximum', () => {
+  const ja=labels('ja');
+  for(const k of ['左側','歩道','信号','一時停止','ライト','飲酒','ヘルメット','2026年4月1日','反則金'])assert.match(ja('bikeRules'),new RegExp(k));
+  for(const lang of ['ko','ja','en']){const t=labels(lang);
+    assert.doesNotMatch(t('rentalBasis'),/상한 추정|上限の目安|upper estimate/);
+    assert.match(t('rentalBasis'),/MUSUBU/);
+    for(const k of ['bike_underground','bikeUndergroundHelp','bikeUndergroundExcluded','caution_underground','caution_push','bikeEngine','step_underground','step_push','cityParking'])assert.notEqual(t(k),k,lang+' '+k);
+    assert.doesNotMatch(t('bikeNone')+t('bikeEngine')+t('caution_underground'),/가장 안전|最も安全|safest/i);
+  }
+  assert.equal(bikeParking[OHORI].city,true);
+  assert.match(cityBicycleParking.url,/^https:\/\/www\.city\.fukuoka\.lg\.jp\//);
+});

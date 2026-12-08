@@ -30,17 +30,32 @@ export function rentalEstimate(durationS){
   return {minutes,standard:Math.ceil(minutes*charichari.standardYenPerMinute),electric:Math.ceil(minutes*charichari.electricYenPerMinute)};
 }
 // Route cautions from the ORS extras summarised by the Edge function (metres). Order: strongest first.
+// 'push': footway legs that ORS itself timed at walking speed (no bicycle permission in OSM).
 export function bikeCautions(r){
   const b=r?.bike;if(!b)return [];
   const out=[];
   const add=(key,m)=>{if(typeof m==='number'&&m>=1)out.push({key,metres:m});};
-  add('steps',b.stepsM);add('footway',b.footwayM);add('stateRoad',b.stateRoadM);add('steep',b.steepM);
+  add('underground',b.undergroundM);add('steps',b.stepsM);
+  // Footways ORS timed at riding speed (the rest of the footway total); push sections are listed on their own.
+  const ridden=typeof b.pushM==='number'?b.footwayM-b.pushM:b.footwayM;add('footway',typeof b.pushM==='number'&&ridden<10?0:ridden); // under 10 m: step vs extras rounding
+  add('push',b.pushM);add('stateRoad',b.stateRoadM);add('steep',b.steepM);
   if(r.legs?.some(l=>l.cautions?.includes('water')))out.push({key:'water',metres:null});
   return out;
 }
 export function metresText(m){return m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';}
 // Bicycle parking (駐輪場) per place: only facts from an official source. Ohori Park: the official access page lists
 // car parking only. An empty entry is shown as "not confirmed", never as "none".
+// city: Fukuoka City's official page on municipal bicycle parking (fees, link to the city parking map), for places
+// inside Fukuoka City. It lists no lot at Ohori Park; it is shown as a general reference, not as a lot at the place.
+// Rechecked 2026-12-08: the Ohori Park official access page still lists car parking only.
+export const cityBicycleParking={url:'https://www.city.fukuoka.lg.jp/doro-gesuido/cycle/hp/parking.html',checked:'2026-12-08'};
 export const bikeParking={
-  'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{lots:[],source:'https://www.ohorikouen.jp/access/',checked:'2026-12-07'}
+  'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{lots:[],source:'https://www.ohorikouen.jp/access/',checked:'2026-12-08',city:true}
 };
+// A bike route through an underground pedestrian way (OSM tunnel/layer, found by the Edge function) is never
+// recommended: ORS ignores those tags, and riding there is not confirmed as allowed. Such routes are left out.
+export const isUnderground=r=>typeof r?.bike?.undergroundM==='number'&&r.bike.undergroundM>0;
+export function splitUnderground(options){
+  const kept=options.filter(o=>!isUnderground(o)),excluded=options.filter(isUnderground);
+  return {kept,excluded,names:[...new Set(excluded.flatMap(o=>o.bike.undergroundNames||[]))]};
+}

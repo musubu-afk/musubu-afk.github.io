@@ -86,9 +86,59 @@ test('provider errors and empty results are not replaced by another mode', async
 
 test('bikeDetails tolerates missing or malformed extras', () => {
   const legs=[{mode:'bike'}];
-  assert.deepEqual(bikeDetails(undefined,legs,[[0,1]]).bike,{wayTypesM:{},footwayM:0,stepsM:0,stateRoadM:0,cyclewayM:0,steepM:0,checked:false});
+  assert.deepEqual(bikeDetails(undefined,legs,[[0,1]]).bike,{wayTypesM:{},footwayM:0,stepsM:0,stateRoadM:0,cyclewayM:0,steepM:0,undergroundM:0,undergroundNames:[],pushM:0,checked:false});
   assert.deepEqual(bikeDetails({waytype:{values:[[0,1]],summary:'x'}},legs,[[0,1]]).legs,legs);
   const steps=bikeDetails({waytype:{values:[[0,1,8]],summary:[{value:8,distance:12}]},waycategory:{values:[[0,1,2]]}},legs,[[0,1]]);
   assert.deepEqual(steps.legs[0].cautions,['steps']);
   assert.equal(steps.bike.stepsM,12);
+});
+
+// Underground pedestrian ways: geometry along 天神地下街 (OSM way 210342323) as ORS would return it.
+import {undergroundWays,undergroundSegments} from '../supabase/functions/travel-route/underground.js';
+const wayLine=id=>{const flat=undergroundWays.find(w=>w[0]===id)[2],pts=[];for(let i=0;i<flat.length;i+=2)pts.push([flat[i],flat[i+1]]);return pts;};
+
+test('underground data: OSM-sourced, bicycle-permitted ways left out, Tenjin passages present', () => {
+  const names=new Set(undergroundWays.map(w=>w[1]));
+  assert.ok(names.has('天神地下街'));assert.ok(names.has('きらめき通り地下通路'));
+  assert.ok(undergroundWays.length>50);
+  assert.ok(undergroundWays.every(w=>Number.isInteger(w[0])&&w[2].length>=4&&w[2].length%2===0));
+});
+
+test('segments on an underground way are found; a parallel line 15 m away and a surface route are not', () => {
+  const line=wayLine(210342323);
+  const hits=undergroundSegments(line);
+  assert.equal(hits.length,line.length-1);
+  assert.equal(hits[0].name,'天神地下街');
+  // 渡辺通り, the street above the mall (OSM ways 366459037 and 42762533, 2026-12-08): riding it is not flagged.
+  const street=[[130.3991983,33.5903847],[130.3990775,33.5906751],[130.3990659,33.5907047],[130.398912,33.5911173],[130.3989053,33.5911347],
+    [130.3988213,33.5913537],[130.3987524,33.5915213],[130.398743,33.5915442],[130.3984914,33.5921601],[130.3984142,33.5922432],[130.3982646,33.5923276]];
+  assert.equal(undergroundSegments(street).length,0);
+  assert.deepEqual(undergroundSegments([[130.4206,33.59],[130.41,33.589]]),[]);
+  assert.deepEqual(undergroundSegments([[131.35,33.26],[131.36,33.27]]),[],'outside the covered area');
+  assert.deepEqual(undergroundSegments(null),[]);
+});
+
+test('a route through 天神地下街 is flagged (metres, names, leg caution); walking-speed footways are marked push', async () => {
+  const line=wayLine(210342323),n=line.length,rest=[[130.3985,33.5905],[130.39,33.592],[130.3515,33.5933]];
+  const geometry=[...line,...rest];
+  const body={type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'LineString',coordinates:geometry},
+    properties:{summary:{distance:5600,duration:1380},segments:[{steps:[
+      {distance:200,duration:120,type:11,name:'天神地下街',instruction:'Head south on 天神地下街',way_points:[0,n-1]},
+      {distance:5400,duration:1260,type:1,name:'-',instruction:'Turn right',way_points:[n-1,geometry.length-1]}]}],
+    extras:{waytype:{values:[[0,n-1,7],[n-1,geometry.length-1,2]],summary:[{value:7,distance:200},{value:2,distance:5400}]}}}}]};
+  const {result}=await withResponse(body,()=>road(q('bike'),'ors','k'));
+  assert.ok(result.bike.undergroundM>100);
+  assert.deepEqual(result.bike.undergroundNames,['天神地下街']);
+  assert.deepEqual(result.legs[0].cautions.sort(),['footway','underground']);
+  assert.equal(result.legs[0].push,true,'6 km/h on a footway = pushing (ORS timing)');
+  assert.equal(result.legs[1].cautions,undefined);
+  assert.equal(result.bike.pushM,200);
+});
+
+test('car and walk responses never get bike or underground fields', async () => {
+  const line=wayLine(210342323);
+  const body={type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'LineString',coordinates:line},
+    properties:{summary:{distance:200,duration:150},segments:[{steps:[{distance:200,duration:150,type:11,name:'x',instruction:'x',way_points:[0,line.length-1]}]}]}}]};
+  for(const mode of ['walk','car']){const {result}=await withResponse(body,()=>road(q(mode),'ors','k'));
+    assert.equal(result.bike,undefined);assert.ok(result.legs.every(l=>!l.cautions));}
 });

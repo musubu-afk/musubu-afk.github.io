@@ -4,19 +4,19 @@ import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=jou
 import {loadNaverMaps} from './naver-map.js?v=journey-poi1';
 import {loadGoogleMaps} from './google-map.js?v=journey-poi1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
-import {modesFor,modeIcon} from './mode-icons.js?v=bike1';
-import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText} from './bike.js?v=bike1';
+import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
+import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=bike2';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js?v=bike1';
-import {openViewer} from './viewer.js?v=bike1';
+import {calculateRoute,stations} from './service.js?v=bike2';
+import {openViewer} from './viewer.js?v=bike2';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
-import {labels} from './labels.js?v=bike1';
+import {labels} from './labels.js?v=bike2';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
-import {accessTarget,destinationPick} from './access-points.js?v=bike1';
+import {accessTarget,destinationPick} from './access-points.js?v=bike2';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=bike1';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=bike2';
 
 function node(tag,text,cls){
   const el=document.createElement(tag);
@@ -174,7 +174,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
     const found=bikeCautions(r);
     for(const c of found)list.append(node('li',(c.metres?metresText(c.metres)+' · ':'')+t('caution_'+c.key)));
     if(!found.length)list.append(node('li',t('bikeNone')));
-    checks.append(list);box.append(checks);
+    checks.append(list,node('small',t('bikeRouteNote'),'journey-bike-note'),node('small',t('bikeEngine'),'journey-bike-note'));box.append(checks);
     const fee=node('details',null,'journey-bike-fee');fee.append(node('summary',t('rentalBasisTitle')));
     if(inRentalArea(q))fee.append(node('p',t('rentalBasis')),node('p',t('rentalNote')),node('p',t('rentalArea')));else fee.append(node('p',t('rentalOutside')),node('p',t('rentalArea')));
     fee.append(link('チャリチャリ · '+charichari.checked,charichari.site));box.append(fee);
@@ -223,6 +223,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
       if(r.reason==='private_origin'&&window.confirm(t('allowGPS'))){q.allowLoggedOrigin=true;r=await calculateRoute(q,{signal:controller.signal});if(ticket!==version)return;}
       if(ticket!==version||previousViewer&&viewer!==previousViewer)return;
       output.replaceChildren();external.replaceChildren();
+      // Bike: routes through an underground pedestrian way are not recommended (see bike.js).
+      let underground=null;
+      if(r.ok&&q.mode==='bike'){underground=splitUnderground([r,...(r.alternatives||[])]);
+        if(!underground.kept.length)r={...r,ok:false,reason:'bike_underground'};
+        else if(underground.excluded.length)r={...r,...underground.kept[0],alternatives:underground.kept.slice(1)};}
       if(r.ok){
         status.textContent='';
         const seen=new Set(),openers=[],startLive=[];
@@ -262,7 +267,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         const heading=node('strong',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative'));card.append(heading);
         const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'),node('span',info.distance,'journey-metric-distance'));card.append(metrics,node('p',start.name+' → '+target.name,'journey-trip-title'));showResult(card,r,q,t);
         if(info.cost)card.append(node('p',info.cost,'journey-detail-cost'));
-        if(q.mode==='bike')bikeSections(card,r,q);
+        if(q.mode==='bike'){bikeSections(card,r,q);if(underground?.excluded.length)card.querySelector('.journey-bike-checks')?.append(node('small',t('bikeUndergroundExcluded').replace('{n}',underground.excluded.length)+(underground.names.length?' ('+underground.names.join(', ')+')':''),'journey-bike-note'));}
         if(q.mode==='car'){
           const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null){notes.append(node('p',t(q.country==='JP'?'taxiBasisJp':'taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));if(b.notice)notes.append(' · ',link('九州運輸局',b.notice));}card.append(notes);}
         }
@@ -298,7 +303,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
           const walkTarget=q.mode==='transit'&&leg.mode==='walk'?(r.legs.slice(legIndex+1).find(next=>next.mode!=='walk')?.board||target.name):'';
           const parts=[walkTarget,distance,(road||transitSegment)&&duration].filter(Boolean);
           if(parts.length)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
-          if(leg.mode==='bike'&&leg.cautions?.length)item.append(node('small','⚠ '+leg.cautions.map(c=>t('step_'+c)).join(' · '),'journey-step-caution'));
+          if(leg.mode==='bike'&&leg.cautions?.length)item.append(node('small','⚠ '+leg.cautions.map(c=>t(c==='footway'&&leg.push?'step_push':'step_'+c)).join(' · '),'journey-step-caution'));
           if(missingApproach(q,leg)&&legIndex===r.legs.length-1){
             const notice=node('small','ⓘ '+t('noShape'),'journey-step-metrics');notice.hidden=true;
             item.append(notice);
@@ -376,7 +381,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null){
         openers.push(expand);
         }
       }else {
-        status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route'].includes(r.reason)?r.reason:'unavailable');
+        status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route','bike_underground'].includes(r.reason)?r.reason:'unavailable')+
+          (r.reason==='bike_underground'&&underground.names.length?' ('+underground.names.join(', ')+')':'');
+        if(r.reason==='bike_underground')output.append(node('p',t('bikeUndergroundHelp'),'journey-bike-blocked'));
         if(q.mode==='car'&&Number.isFinite(start.lat)){
           const nearby=button(t('parkingMap'));output.append(nearby);
           nearby.onclick=()=>{

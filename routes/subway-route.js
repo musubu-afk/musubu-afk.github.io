@@ -14,7 +14,8 @@ export async function subwayRoute(q,{walk,signal,load=loadSubway,gap=1100}={}){
   if(!plan.ok)return {ok:false,provider:SUBWAY_PROVIDER,reason:reasons[plan.reason]||'subway_no_route'};
   // Confirm the walking parts of the recommended option. If the confirmed times change which station is best,
   // the new station's walk is confirmed once more (at most two rounds, four walking requests).
-  const placeId=q.destination.placeId||q.destination.id;
+  // destination.id is always the card place the server checks; placeId names an edited destination (e.g. a station) and is not accepted there.
+  const placeId=q.destination.id;
   const done={access:new Map(),egress:new Map()};
   const usable=r=>r?.ok===true&&r.provider==='ors'&&Array.isArray(r.geometry)&&r.geometry.length>=2&&Number.isFinite(r.durationS);
   // The server allows one routing request per visitor per second, so walking requests go one at a time.

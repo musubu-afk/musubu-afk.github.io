@@ -12,7 +12,7 @@ import {openViewer} from './viewer.js?v=opt5';
 import {mountPointMap} from './point-map.js?v=journey-poi1';
 import {labels} from './labels.js?v=opt5';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
-import {accessTarget,destinationPick} from './access-points.js?v=bike2';
+import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
@@ -442,7 +442,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     if(s.mode!==mode.value&&mode.querySelector('[data-mode="'+s.mode+'"]')){mode.value=s.mode;for(const b of mode.children)b.setAttribute('aria-pressed',String(b.dataset.mode===s.mode));tollOption.hidden=s.mode!=='car';}
     avoid.checked=!!s.avoid;
     origin=local(s.origin);input.value=origin?.name||s.input;
-    if(s.destEdited){editedDestination=s.editedDestination&&(local(s.editedDestination)||s.editedDestination);destInput.value=editedDestination?.name||s.dest;parking.hidden=!!editedDestination;}
+    if(s.destEdited){editedDestination=restoredDestination(s.editedDestination,choices,place.id);destInput.value=editedDestination?.name||s.dest;parking.hidden=!!editedDestination;}
     go.disabled=!input.value.trim()||!destInput.value.trim();addressSearch.disabled=true;syncActions();
     if(s.result){restoreSlot={...s.result,steps:s.result.steps,sort:s.result.sort,view:s.result.view};go.click();}
     else if(s.searching&&!go.disabled){reopen=s.viewing;go.click();}

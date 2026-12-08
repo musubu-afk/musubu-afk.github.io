@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {road} from '../supabase/functions/travel-route/providers.js';
 import {labels} from '../routes/labels.js';
 import {charichari} from '../routes/bike.js';
+import {destinationPick,restoredDestination} from '../routes/access-points.js';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const coords=[[130.4206,33.59],[130.41,33.589],[130.40,33.588]];
@@ -89,7 +90,24 @@ test('parking near a destination is reused for 10 minutes; device reverse lookup
 test('static files and imports share one version tag for changed modules', () => {
   const html=read('index.html'),planner=read('routes/interface.js'),visit=read('visit/interface.js');
   assert.match(planner,/route-cache\.js\?v=opt5/);
-  assert.match(visit,/routes\/interface\.js\?v=opt5/);
-  for(const file of ['geocoding.js','nearby-locales.js','phase-two.js','ux-four.js','visit/interface.js'])
+  assert.match(visit,/routes\/interface\.js\?v=opt6/);
+  assert.match(planner,/access-points\.js\?v=opt6/);
+  assert.match(html,/visit\/interface\.js\?v=opt6/);
+  for(const file of ['geocoding.js','nearby-locales.js','phase-two.js','ux-four.js'])
     assert.match(html,new RegExp(file.replace('.','\\.')+'\\?v=[^"]*opt5'),file);
+});
+
+test('an edited destination survives a language change instead of falling back to the card place', () => {
+  const home='home-uuid',choices=[{id:home,name:'大濠公園',lat:33.586,lng:130.376},{id:'tower-uuid',name:'福岡タワー',lat:33.5933,lng:130.3515}];
+  // A search result (no registered id): kept as it was, never matched to the card by its id.
+  const searched=destinationPick({name:'天神',lat:33.5912,lng:130.3989},home);
+  assert.equal(searched.id,home);
+  const kept=restoredDestination(searched,choices,home);
+  assert.equal(kept.name,'天神');assert.equal(kept.lat,33.5912);assert.equal(kept.kind,'pin');
+  // A registered place: renamed in the new language, same coordinates and registered id.
+  const tower=destinationPick({id:'tower-uuid',name:'Fukuoka Tower',lat:33.5933,lng:130.3515},home);
+  const renamed=restoredDestination(tower,choices,home);
+  assert.equal(renamed.name,'福岡タワー');assert.equal(renamed.registeredId,'tower-uuid');assert.equal(renamed.id,home);assert.equal(renamed.lat,33.5933);
+  assert.equal(restoredDestination(null,choices,home),null);
+  assert.match(read('routes/interface.js'),/editedDestination=restoredDestination\(s\.editedDestination,choices,place\.id\)/);
 });

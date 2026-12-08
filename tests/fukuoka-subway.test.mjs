@@ -195,6 +195,19 @@ test('an edited destination still sends the card place id the server checks, not
   assert.notEqual(calls[0].destination.id,'Q137752767');
 });
 
+test('an origin at the boarding station itself is not sent to ORS (zero-length walk) and the total distance is known', async () => {
+  const calls=[];
+  const tenjin=data.stations.find(s=>s.ja==='天神');
+  const fromStation={...q,origin:{lat:tenjin.lat,lng:tenjin.lng,name:'天神駅',kind:'search'}};
+  const r=await subwayRoute(fromStation,{walk:fakeWalk(calls),load:async()=>data,gap:0});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].origin.kind,'pin');
+  const access=r.legs.find(l=>l.role==='access');
+  assert.equal(access.estimated,false);assert.equal(access.distanceM,0);assert.equal(access.geometry,null);
+  assert.equal(r.walkUnconfirmed,false);
+  assert.ok(Number.isFinite(r.distanceM));
+});
+
 test('if a confirmed walk changes the best station, that station is confirmed too (at most four walks)', async () => {
   const calls=[];
   // The first walk to 博多 station is reported as very long, so another boarding station becomes best.
@@ -254,4 +267,15 @@ test('attribution names every official source and the N02 edit note', () => {
   const planner=read('routes/interface.js');
   assert.match(planner,/r\.provider==='fukuoka-subway'/);
   assert.match(planner,/subway_none/);
+});
+
+test('the summary walk total counts walking only; estimated in-station time is listed separately', async () => {
+  const {routeInfo}=await import('../routes/summary.js');
+  const {labels:lab}=await import('../routes/labels.js');
+  const r=await subwayRoute(q,{walk:fakeWalk([]),load:async()=>data,gap:0});
+  const walkS=r.legs.filter(l=>l.mode==='walk').reduce((a,l)=>a+(Number.isFinite(l.walkS)?l.walkS:l.durationS),0);
+  const withStation=r.legs.filter(l=>l.mode==='walk').reduce((a,l)=>a+l.durationS,0);
+  assert.ok(withStation>walkS);
+  const cost=routeInfo(r,q,lab('ko')).cost;
+  assert.match(cost,new RegExp('도보 '+Math.ceil(walkS/60)+'분'));
 });

@@ -7,7 +7,7 @@ import {googleMap} from './google-map.js?v=sub1';
 import {naverMap} from './naver-map.js?v=journey-poi1';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
 import {makeMap,routeMap} from './map.js?v=journey-poi1';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=sub1';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=sub3';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');

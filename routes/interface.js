@@ -7,10 +7,10 @@ import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations} from './service.js?v=sub2';
+import {calculateRoute,stations} from './service.js?v=sub3';
 import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=sub1';
 import {landmarks,rankLocal} from './landmarks.js?v=sub1';
-import {openViewer} from './viewer.js?v=sub1';
+import {openViewer} from './viewer.js?v=sub3';
 import {mountPointMap} from './point-map.js?v=sub1';
 import {labels} from './labels.js?v=sub1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
@@ -18,7 +18,7 @@ import {accessTarget,destinationPick,restoredDestination} from './access-points.
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=sub1';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments} from './summary.js?v=sub3';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 
 function node(tag,text,cls){
@@ -323,7 +323,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const transitSegment=q.mode==='transit'&&leg.mode!=='walk';
           const kind=road&&Number.isInteger(leg.turn)?turnKind(r.legs[legIndex-1],leg):null;
           const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;
-          const duration=Number.isFinite(leg.durationS)?(leg.durationS<60?Math.round(leg.durationS)+t('second'):formatDuration(leg.durationS,t)):'';
+          // Subway access/egress walks carry walkS (walking) and stationS (estimated in-station time) separately.
+          const own=leg.mode==='walk'&&Number.isFinite(leg.walkS)?leg.walkS:leg.durationS;
+          const duration=Number.isFinite(own)&&!(own===0&&Number.isFinite(leg.walkS))?(own<60?Math.round(own)+t('second'):formatDuration(own,t)):'';
+          const inStation=leg.mode==='walk'&&leg.role!=='transfer'&&leg.stationS>0?t('stationTime')+' '+formatDuration(leg.stationS,t):'';
           const distance=Number.isFinite(leg.distanceM)?(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'):'';
           const shortLabel=transitSegment?cleanLabel.split(/[（(]/)[0].trim():cleanLabel;
           const title=road?(instruction||[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad'))
@@ -335,7 +338,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           if(icon){item.classList.add('journey-has-icon');item.prepend(icon);}
           if(transitSegment&&leg.board)item.append(node('small',leg.board+' · '+t('board'),'journey-step-metrics'));
           const walkTarget=q.mode==='transit'&&leg.mode==='walk'?(r.legs.slice(legIndex+1).find(next=>next.mode!=='walk')?.board||target.name):'';
-          const parts=[leg.role==='transfer'?'':walkTarget,distance,(road||transitSegment)&&duration,leg.mode==='walk'&&leg.estimated&&leg.role!=='transfer'?t('walkUnconfirmed'):'',transitSegment&&leg.headsign?'→ '+leg.headsign:'',leg.through?t('throughTrain'):''].filter(Boolean);
+          const parts=[leg.role==='transfer'?'':walkTarget,distance,(road||transitSegment)&&duration,inStation,leg.mode==='walk'&&leg.estimated&&leg.role!=='transfer'?t('walkUnconfirmed'):'',transitSegment&&leg.headsign?'→ '+leg.headsign:'',leg.through?t('throughTrain'):''].filter(Boolean);
           if(parts.length)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
           if(leg.mode==='bike'&&leg.cautions?.length)item.append(node('small','⚠ '+leg.cautions.map(c=>t(c==='footway'&&leg.push?'step_push':'step_'+c)).join(' · '),'journey-step-caution'));
           if(missingApproach(q,leg)&&legIndex===r.legs.length-1){

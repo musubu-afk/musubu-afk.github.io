@@ -45,9 +45,17 @@ Deno.serve(async req=>{
       if(q.operation==='bus-coverage')return respond(await coverage(key,reserve));
       const bus=(q as any).bus;
       if(q.region!=='nonsan'||!bus||typeof bus.line!=='string'||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
-      try{return respond(await localBus(bus,key,reserve,q.operation==='bus-stops'));}catch(e){
-        if(e instanceof TagoError)return respond({ok:false,provider:'tago',reason:e.message,diagnostic:e.diagnostic});
-        return unavailable(e instanceof Error&&['quota','incomplete','provider_auth'].includes(e.message)?e.message:'upstream','tago');
+      // One structured log line per TAGO request: operation, result and the non-sensitive diagnostic only
+      // (no key, user id or coordinates; the line number is public).
+      const started=Date.now();
+      const log=(out:any)=>{console.log(JSON.stringify({tago:q.operation,line:bus.line,ok:out?.ok===true,reason:out?.reason??null,ms:Date.now()-started,
+        count:Array.isArray(out?.arrivals)?out.arrivals.length:Array.isArray(out?.stops)?out.stops.length:null,diagnostic:out?.diagnostic??null}));return out;};
+      try{return respond(log(await localBus(bus,key,reserve,q.operation==='bus-stops')));}catch(e){
+        if(e instanceof TagoError)return respond(log({ok:false,provider:'tago',reason:e.message,diagnostic:e.diagnostic}));
+        const reason=e instanceof Error&&['quota','incomplete','provider_auth'].includes(e.message)?e.message:'upstream';
+        const diagnostic=(e as any)?.diagnostic??{stage:'other',kind:e instanceof Error&&/^[A-Za-z]{1,30}$/.test(e.name)?e.name:null};
+        log({ok:false,reason,diagnostic});
+        return respond({ok:false,reason,provider:'tago',diagnostic});
       }
     }
     if(q?.operation==='map-config'){

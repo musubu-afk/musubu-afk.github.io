@@ -123,6 +123,7 @@ const copy={
  railNote:['JR·니시테츠의 시간표·운임은 이용 권한이 확인된 공개 데이터가 없어 MUSUBU에서 계산하지 않습니다. 아래 Google 지도(JR·버스 포함) 또는 각 회사 공식 사이트에서 확인해 주세요.','JR・西鉄の時刻表・運賃は利用条件を確認できる公開データがないため、MUSUBUでは計算しません。下の Google マップ（JR・バスを含む）または各社の公式サイトでご確認ください。','JR and Nishitetsu timetables and fares are not calculated by MUSUBU (no openly licensed data was confirmed). Check Google Maps (incl. JR and buses) below or the operators\' official sites.'],
  railSource:['역 위치: 국토수치정보(철도 데이터) 가공','駅の位置：国土数値情報（鉄道データ）を加工','Station positions: 国土数値情報 (railway data), processed'],
  googleTransitAll:['Google 지도 (JR·버스 포함)','Google マップ（JR・バスを含む）','Google Maps (incl. JR and buses)'],
+ arriveBy:['도착 예정','到着予定','Arrives'],totalWithWait:['대기 포함','待ち時間込み','incl. waiting'],
  subwayFare:['운임(어른)','運賃（大人）','Fare (adult)'],childFare:['어린이','小児','Child'],
  rideTime:['승차','乗車','On train'],waitTime:['환승 대기','乗換待ち','Waiting'],stationTime:['역 안 이동(추정)','駅構内の移動（目安）','In-station walking (est.)'],
  transferWalk:['환승 이동(추정)','乗換の移動（目安）','Transfer walk (est.)'],

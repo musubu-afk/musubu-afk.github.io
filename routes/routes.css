@@ -622,7 +622,7 @@ a.journey-rail-cta:hover,a.journey-rail-cta:focus-visible{background:#30644a}
 .journey-rail-official{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.journey-rail-official small{font-size:12px;color:#4b6b57;font-weight:700;width:100%}
 a.journey-rail-link{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1px solid #cfe0d4;border-radius:18px;background:white;color:#2f6347;font-size:13px;text-decoration:none}
 /* 8단계: departure board under each ride (timetable / live / headway). Kind decides the accent, never the wording. */
-.journey-live-status{display:grid;gap:2px;margin:4px 0 2px;padding:7px 9px;border-left:3px solid #9cc4a8;border-radius:0 8px 8px 0;background:#f5f9f6;grid-column:2/-1}
+.journey-live-status{display:grid;gap:2px;margin:4px 0 2px;padding:7px 9px;border-left:3px solid #9cc4a8;border-radius:0 8px 8px 0;background:#f5f9f6;grid-column:1/-1;min-width:0}
 .journey-live-status>strong.journey-dep-main{font-size:14px;line-height:1.4;color:#1f4d33;overflow-wrap:anywhere}
 .journey-live-status>small{font-size:12px;line-height:1.45;color:#4f6156;overflow-wrap:anywhere}
 .journey-live-status>small.journey-dep-warn{color:#8a4b12;font-weight:700}

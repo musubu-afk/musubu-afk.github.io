@@ -1,5 +1,6 @@
 import {estimates} from './estimates.js?v=fukuoka-access2';
 import {rentalEstimate,inRentalArea} from './bike.js?v=opt5';
+import {rideName} from './transit-names.js?v=ux71';
 const number=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 export function timeText(seconds,t){if(!number(seconds))return '—';const minutes=Math.ceil(seconds/60);return minutes<60?minutes+t('minute'):Math.floor(minutes/60)+t('hour')+(minutes%60?' '+minutes%60+t('minute'):'');}
 export function distanceText(m,lang){return number(m)?new Intl.NumberFormat(lang,{minimumFractionDigits:1,maximumFractionDigits:1}).format(m/1000)+' km':'—';}
@@ -8,6 +9,43 @@ export function transitTravelSeconds(legs) {
   const movement = legs?.filter(leg => travelModes.has(leg.mode));
   if (!movement?.length || movement.some(leg => !number(leg.durationS))) return null;
   return movement.reduce((seconds, leg) => seconds + leg.durationS, 0);
+}
+// Door-to-door times of a timetable transit route, all from one base: the time to leave the origin.
+// Fukuoka subway routes carry leaveAt/arrivalAt; for others (Google) they come from the first and last ride times and
+// the walks before and after them. total = arrival - leave, moving = sum of moving legs, waiting = the rest.
+// Returns null when a time is missing or does not add up: the card then shows the moving time only (never a guess).
+export function journeyTimes(r){
+  if(!r||r.timing==='average'||r.walkOnly===true)return null;
+  const legs=r.legs||[],rides=legs.filter(l=>l.mode!=='walk'),move=transitTravelSeconds(legs);
+  if(!rides.length||!number(move))return null;
+  const at=v=>typeof v==='string'?Date.parse(v):NaN,sum=list=>list.reduce((n,l)=>n+l.durationS,0);
+  let leave=at(r.leaveAt),arrive=at(r.arrivalAt);
+  if(!Number.isFinite(leave)||!Number.isFinite(arrive)){
+    leave=at(rides[0].departAt)-sum(legs.slice(0,legs.indexOf(rides[0])))*1000;
+    arrive=at(rides.at(-1).arriveAt)+sum(legs.slice(legs.indexOf(rides.at(-1))+1))*1000;
+  }
+  if(!Number.isFinite(leave)||!Number.isFinite(arrive)||arrive<=leave)return null;
+  const totalS=Math.round((arrive-leave)/1000);
+  if(totalS-move<-60)return null;
+  // Minutes as the clock times shown: "10:41 → 11:20" is 39 min; moving + waiting add up to the same total.
+  const totalMin=Math.max(1,Math.floor(arrive/60000)-Math.floor(leave/60000)),moveMin=Math.min(totalMin,Math.ceil(move/60));
+  return {leaveAt:new Date(leave).toISOString(),arriveAt:new Date(arrive).toISOString(),totalS:Math.max(totalS,move),moveS:move,
+    waitS:Math.max(0,totalS-move),totalMin,moveMin,waitMin:totalMin-moveMin,first:rides[0]};
+}
+export const minutesText=(minutes,t)=>timeText(minutes*60,t);
+// Changes between vehicles over the whole trip (the shuttle counts; walking does not). Subway-only changes stay in
+// r.transfers (engine value).
+export function tripTransfers(r){
+  if(r.walkOnly===true)return null;
+  const rides=(r.legs||[]).filter(l=>l.mode!=='walk');
+  return rides.length?rides.length-1:null;
+}
+export function transferText(r,t){
+  const n=tripTransfers(r);if(!number(n))return '';
+  const rides=(r.legs||[]).filter(l=>l.mode!=='walk');
+  const base=t('transfers')+' '+n+t('times');
+  if(!n||!rides.some(l=>l.mode==='shuttle'))return base;
+  return base+' ('+rides.map(l=>t(l.mode==='shuttle'?'shuttle':'subway')).join(' → ')+')';
 }
 // Yen is written the same way in every language: ¥1,030 (no JP¥ in Korean, no full-width ￥ in Japanese).
 export function moneyText(amount,currency,lang){
@@ -49,15 +87,20 @@ export function routeInfo(r,q,t){
     money('fuelEstimate',r.fuelCost,currency);}
   // Shared-bike rental estimate: its own item, never mixed with taxi or fuel estimates. Yen, upper estimate.
   if(q.mode==='bike'&&q.country==='JP'&&inRentalArea(q)){const fee=rentalEstimate(r.durationS);if(fee)cost.push(t('rentalEstimate')+' '+t('bikeStandard')+' '+moneyText(fee.standard,'JPY',q.lang)+' · '+t('bikeElectric')+' '+moneyText(fee.electric,'JPY',q.lang));}
-  if(q.mode==='transit'&&r.provider==='fukuoka-subway'){money('subwayFare',r.fare,currency);if(number(r.childFare))cost.push(t('childFare')+' '+moneyText(r.childFare,currency,q.lang));}
+  if(q.mode==='transit'&&r.provider==='fukuoka-subway'){if(r.fare===0&&!r.childFare)cost.push(t('freeRide'));else{money('subwayFare',r.fare,currency);if(number(r.childFare))cost.push(t('childFare')+' '+moneyText(r.childFare,currency,q.lang));}}
   else if(q.mode==='transit'){money('fare',r.fare,currency);}
-  if(q.mode==='transit'){if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(number(r.transfers)&&r.walkOnly!==true)cost.push(t('transfers')+' '+r.transfers+t('times'));const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+(number(l.walkS)?l.walkS:l.durationS),0),t));}
-  if(q.mode==='transit')for(const l of legs){const name=[t(l.mode),l.label?.split(/[（(]/)[0].trim()].filter(Boolean).join(' ');if(roads.at(-1)!==name)roads.push(name);}
+  if(q.mode==='transit'){if(r.fareIncludesCharge===true&&number(r.fare))cost.push(t('fareCharge'));if(r.walkOnly!==true){const text=r.legs?.length?transferText(r,t):number(r.transfers)?t('transfers')+' '+r.transfers+t('times'):'';if(text)cost.push(text);}const walks=legs.filter(l=>l.mode==='walk');if(walks.length&&walks.every(l=>number(l.durationS)))cost.push(t('walk')+' '+timeText(walks.reduce((a,l)=>a+(number(l.walkS)?l.walkS:l.durationS),0),t));}
+  // Walking inside the gates between two lines is part of the change, not a step of its own here.
+  if(q.mode==='transit')for(const l of legs){if(l.role==='transfer')continue;const name=rideName(l,q.lang,t);if(roads.at(-1)!==name)roads.push(name);}
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
+  const times=q.mode==='transit'?journeyTimes(r):null;
   const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;
-  const timeNote = q.mode === "transit" && number(duration) ? t(r.timing === "average" ? "averageTotal" : "excludesWait") : "";
-  return {time:timeText(duration,t),timeNote,distance:distanceText(r.distanceM,q.lang),cost:cost.join(' · '),routeText};
+  const timeNote = times ? t('includesWait') : q.mode === "transit" && number(duration) ? t(r.timing === "average" ? "averageTotal" : "excludesWait") : "";
+  // Transit with known times: the total including waiting is the main figure. Distance only when it is known.
+  return {time:times?t('journeyTotal')+' '+minutesText(times.totalMin,t):timeText(duration,t),timeNote,times,
+    distance:number(r.distanceM)?distanceText(r.distanceM,q.lang):'',cost:cost.join(' · '),routeText};
 }
-export function routeBadges(routes,index,t){const r=routes[index];return [index===0?t('primaryRoute'):null,...['durationS','distanceM','transfers'].flatMap((key,i)=>routes.length>1&&number(r[key])&&r[key]===Math.min(...routes.map(x=>number(x[key])?x[key]:Infinity))?[t(['fast','short','few'][i])]:[])].filter(Boolean);}
+// Transit options carry rankS (total incl. waiting, else moving time) and rankTransfers (whole-trip changes).
+export function routeBadges(routes,index,t){const r=routes[index],keys=routes.some(x=>'rankS' in x)?['rankS','distanceM','rankTransfers']:['durationS','distanceM','transfers'];return [index===0?t('primaryRoute'):null,...keys.flatMap((key,i)=>routes.length>1&&number(r[key])&&r[key]===Math.min(...routes.map(x=>number(x[key])?x[key]:Infinity))&&(key!=='distanceM'||routes.every(x=>number(x.distanceM)))?[t(['fast','short','few'][i])]:[])].filter(Boolean);}
 export function sortedIndices(routes,key){return routes.map((r,i)=>i).sort((a,b)=>{const x=routes[a][key],y=routes[b][key];return (number(x)?x:Infinity)-(number(y)?y:Infinity)||a-b;});}

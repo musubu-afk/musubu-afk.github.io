@@ -1,4 +1,4 @@
-import {serviceTime} from './route-map-style.js?v=journey-poi1';
+import {serviceTime} from './route-map-style.js?v=ux71';
 import {busQuery} from './stops.js?v=journey-poi1';
 
 const copy={

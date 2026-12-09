@@ -21,7 +21,7 @@ test('KSU → Nest: JR 九産大前 near the start, JR 博多 near the end; noth
   assert.equal(hint.from[0].name,'九産大前');assert.equal(hint.from[0].operator,'JR九州');assert.ok(hint.from[0].d<800);
   assert.ok(hint.to.some(s=>s.name==='博多'&&s.operator==='JR九州'));
   assert.ok([...hint.from,...hint.to].every(s=>s.d<=1000));
-  assert.match(railText(hint.from[0],'ko'),/^JR 규슈 九産大前駅 \(鹿児島線\) · 직선 약 \d+ m$/);
+  assert.match(railText(hint.from[0],'ko'),/^JR 규슈 九産大前駅 \(가고시마본선\(鹿児島本線\)\) · 직선 약 \d+ m$/);
   assert.match(railText(hint.from[0],'ja'),/^JR九州 九産大前駅（?/);
   assert.equal(nearestRail(data,{lat:NaN,lng:1}).length,0);
 });

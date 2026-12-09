@@ -598,3 +598,26 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-bike-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px}
 .journey-bike p{margin:6px 0 0;font-size:.86rem;line-height:1.55}
 .journey-bike-blocked{margin:8px 0;padding:10px 12px;border:1px solid #ead8b5;border-radius:10px;background:#fffaf0;color:#5b3d00;font-size:.86rem;line-height:1.55}
+/* 7.1: one route fills the width; no sort tabs (see viewer.js). */
+.journey-three .journey-single-route .journey-sort-tabs{display:none}
+.journey-three .journey-single-route .journey-view-options{grid-template-columns:minmax(0,1fr)}
+/* Time lines: leave → arrive first, then moving/waiting and the first departure. */
+.journey-time-main{font-weight:700;color:#244634}
+.journey-time-lines{display:grid;gap:2px;margin:2px 0 6px}.journey-time-lines small{font-size:13px;color:#3d5246}
+.journey-gauge [data-mode=wait]{background:repeating-linear-gradient(135deg,#eef1ee 0 5px,#e1e6e2 5px 10px);color:#4d5d53}
+/* Stop labels hidden when they cannot be placed without covering another (zoomed out); the dot stays. */
+.journey-pin-label-muted{opacity:0;pointer-events:none}
+.journey-google-pin:hover>.journey-pin-label-muted,.journey-google-pin:focus-visible>.journey-pin-label-muted{opacity:1;z-index:3}
+/* Nearby JR / Nishitetsu stations: a hint card, separate from the route. */
+.journey-rail-card{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid #d6e4da;border-radius:10px;background:#f6faf7;color:#29402f}
+.journey-rail-card[hidden]{display:none}
+.journey-rail-title{font-size:15px;line-height:1.4;color:#244634}
+.journey-rail-group{display:grid;gap:4px}.journey-rail-head{font-size:12px;font-weight:700;color:#4b6b57}
+.journey-rail-station{display:grid;gap:1px;padding:7px 9px;border-radius:8px;background:white;border:1px solid #e1ebe4}
+.journey-rail-station strong{font-size:15px;color:#1d3a2a;overflow-wrap:anywhere}.journey-rail-station span{font-size:12px;color:#4f6156}
+.journey-rail-distance{color:#6a786f}
+.journey-rail-card>small{font-size:11.5px;line-height:1.45;color:#5d6c62}
+a.journey-rail-cta{display:flex;align-items:center;justify-content:center;min-height:46px;padding:10px 14px;border-radius:10px;background:#3f7b57;color:white;font-weight:700;font-size:15px;text-align:center;text-decoration:none}
+a.journey-rail-cta:hover,a.journey-rail-cta:focus-visible{background:#30644a}
+.journey-rail-official{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.journey-rail-official small{font-size:12px;color:#4b6b57;font-weight:700;width:100%}
+a.journey-rail-link{display:inline-flex;align-items:center;min-height:36px;padding:4px 10px;border:1px solid #cfe0d4;border-radius:18px;background:white;color:#2f6347;font-size:13px;text-decoration:none}

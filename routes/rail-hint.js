@@ -2,7 +2,7 @@
 // search their timetables or fares (no openly licensed data was confirmed): it only names the nearby stations and
 // leaves the journey to Google Maps and the operators' official pages.
 import {metres} from './fukuoka-subway.js?v=dep8';
-import {railLine,railStation} from './transit-names.js?v=ux71';
+import {railLine,railStation} from './transit-names.js?v=t9';
 let pending;
 export function loadRail(fetchImpl=globalThis.fetch){
   pending??=fetchImpl(new URL('./data/fukuoka-rail-stations.json?v=air1',import.meta.url)).then(r=>{if(!r.ok)throw new Error('rail '+r.status);return r.json();})

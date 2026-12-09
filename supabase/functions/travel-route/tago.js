@@ -3,27 +3,40 @@ function rawKey(key){
   const trimmed=key.trim();
   try{return decodeURIComponent(trimmed);}catch{return trimmed;}
 }
+// diagnostic: what failed, without keys, user ids or coordinates. stage: 'http' | 'code' | 'parse' | 'timeout' |
+// 'network' | 'incomplete'; ms: time of the failing upstream request; page: TAGO page number.
 export class TagoError extends Error{
-  constructor(reason,operation,status,code){
+  constructor(reason,operation,status,code,extra={}){
     super(reason);
-    this.diagnostic={operation,status,code:/^\d{1,3}$/.test(code)?code:null};
+    this.diagnostic={operation,status,code:/^\d{1,3}$/.test(String(code??''))?String(code):null,...extra};
   }
 }
+// A failed fetch (timeout or network) as a TagoError, so the client and the log can tell it from a TAGO error code.
+export function fetchFailure(error,op,started){
+  const timeout=error?.name==='TimeoutError'||error?.name==='AbortError';
+  return new TagoError('upstream',op,0,null,{stage:timeout?'timeout':'network',ms:Date.now()-started});
+}
+// TAGO answers some catalog requests with HTTP 200 and resultCode 99 (other error), and the same request succeeds
+// moments later (seen 2 of 22 live calls, 2026-12-09). Such a page is asked once more after RETRY_MS; any other code is not.
+export const RETRY_MS=400;
 async function rows(service,op,params,key,reserve){
   const found=[];
-  for(let page=1;page<=4;page++){
+  for(let page=1,retried=false;page<=4;page++){
     if(!await reserve())throw Error('quota');
     const url=new URL('https://apis.data.go.kr/1613000/'+service+'/'+op);
     url.search=new URLSearchParams({...params,serviceKey:rawKey(key),_type:'json',numOfRows:'999',pageNo:String(page)});
-    const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000)});
-    const raw=await response.text();
+    const started=Date.now();
+    let response,raw;
+    try{response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(8000)});raw=await response.text();}
+    catch(error){throw fetchFailure(error,op,started);}
     let doc;
     try{doc=JSON.parse(raw);}catch{}
     const code=String(doc?.response?.header?.resultCode??raw.match(/<returnReasonCode>(\d+)<\/returnReasonCode>/)?.[1]??'');
+    if(response.ok&&code==='99'&&!retried){retried=true;page--;await new Promise(r=>setTimeout(r,RETRY_MS));continue;}
     if(!response.ok||!['00','0'].includes(code)){
       const reason=response.status===429||code==='22'?'quota':
         [401,403].includes(response.status)||['20','21','30','31','32','33'].includes(code)?'provider_auth':'upstream';
-      throw new TagoError(reason,op,response.status,code);
+      throw new TagoError(reason,op,response.status,code,{stage:!response.ok?'http':doc?'code':'parse',ms:Date.now()-started,page,retried});
     }
     const body=doc.response.body,items=body?.items?.item;
     const list=Array.isArray(items)?items:items?[items]:[];
@@ -31,7 +44,7 @@ async function rows(service,op,params,key,reserve){
     if(!body?.totalCount||found.length>=Number(body.totalCount))return found;
     if(!list.length||Number(body.pageNo)!==page)break;
   }
-  throw Error('incomplete');
+  throw new TagoError('incomplete',op,200,null,{stage:'incomplete',count:found.length});
 }
 // Cache only public timetable identifiers and stop sequences, never live arrivals or personal locations.
 const catalog=new Map();

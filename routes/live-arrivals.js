@@ -1,7 +1,7 @@
 import {busQuery} from './stops.js?v=dep8';
 import {loadSubway} from './fukuoka-subway.js?v=dep8';
 import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
-import {labels} from './labels.js?v=dep8';
+import {labels} from './labels.js?v=t9';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],
@@ -33,7 +33,14 @@ export function recommendedOrder(routes,q){
 // One tracker per shown route: a local tick (every 15 s, no network) redraws the countdowns from stored times; the
 // Nonsan TAGO prediction is fetched at most every 90 s while the page is visible. Fukuoka never calls a service here.
 // The returned function stops both timers; a new route, region, language or closing the planner calls it.
-export function trackArrivals(entries,q,cache){
+// Last TAGO answers of this page, for diagnosis without keys or personal data: time, duration, line, result,
+// HTTP status and the server's non-sensitive diagnostic (stage, upstream status/code). Read: MUSUBU_ROUTE_STATS.tago.
+const TAGO_LOG_MAX=12;
+function note(entry){
+  const stats=(window.MUSUBU_ROUTE_STATS||={});
+  stats.tago=[...(stats.tago||[]),entry].slice(-TAGO_LOG_MAX);
+}
+export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
   const controller=new AbortController(),words=copy[q.lang]||copy.en,t=labels(q.lang);
   let netTimer,tickTimer,subway=null;
   if(entries.some(e=>e.route?.provider==='fukuoka-subway'&&e.leg.mode==='rail'))
@@ -41,7 +48,8 @@ export function trackArrivals(entries,q,cache){
   const busKey=leg=>JSON.stringify(busQuery(leg));
   const liveable=leg=>{
     const bus=busQuery(leg),date=Date.parse(leg.departAt);
-    return q.region==='nonsan'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight&&!(Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region));
+    // Live predictions belong to a search from now only: never to a chosen future departure time or another day.
+    return q.region==='nonsan'&&q.timeMode!=='depart'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight&&!(Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region));
   };
   function record(e,now){
     const {leg,route,legIndex}=e;
@@ -52,9 +60,11 @@ export function trackArrivals(entries,q,cache){
       const live=cached&&liveRecord(leg,cached.data,now);
       if(live)return live;
       const base=providerRecord(leg);
-      return {...base,liveNote:cached?(cached.data?.reason==='no_match'?'liveNoMatch':cached.data?.reason==='no_arrivals'?'liveNone':cached.data?.ok?'liveNone':'liveFailed'):null};
+      const failed=cached&&!cached.data?.ok&&!['no_match','no_arrivals'].includes(cached.data?.reason);
+      return {...base,liveNote:cached?(cached.data?.reason==='no_match'?'liveNoMatch':failed?'liveRetry':'liveNone'):null,retryAt:failed?cached.until:null};
     }
-    return providerRecord(leg);
+    const base=providerRecord(leg);
+    return q.region==='nonsan'&&q.timeMode==='depart'&&leg.mode==='bus'?{...base,liveNote:'noLiveFuture'}:base;
   }
   function paint(){
     if(controller.signal.aborted)return;
@@ -63,10 +73,10 @@ export function trackArrivals(entries,q,cache){
       const r=record(e,now);
       if(!r){e.element.textContent=scheduled(e.leg,q)||words[4];continue;}
       const lines=boardLines(r,now,q,t);
-      if(r.liveNote)lines.splice(lines.length-1,0,{role:'note',text:t(r.liveNote)});
+      if(r.liveNote)lines.splice(lines.length-1,0,{role:'note',text:t(r.liveNote).replace('{a}',Number.isFinite(r.retryAt)?clock(r.retryAt,q):'')});
       e.element.replaceChildren(...lines.map(l=>{const x=document.createElement(l.role==='main'?'strong':'small');x.className='journey-dep-'+l.role;x.textContent=l.text;return x;}));
       // The planned train can no longer be reached from here: offer a new search from the current time.
-      if(r.catchable===false&&typeof e.refresh==='function'){const b=document.createElement('button');b.type='button';b.className='journey-dep-research';b.textContent=t('reSearch');b.onclick=()=>e.refresh();e.element.append(b);}
+      if(r.catchable===false&&typeof e.refresh==='function'){const b=document.createElement('button');b.type='button';b.className='journey-dep-research';b.textContent=t('recalcNow');b.onclick=()=>e.refresh();e.element.append(b);}
       e.element.dataset.kind=r.kind;e.element.dataset.live=String(r.kind==='realtime');
       if(r.kind==='realtime'){
         const source=e.element.closest('.travel-card')?.querySelector('.journey-source-body');
@@ -83,8 +93,11 @@ export function trackArrivals(entries,q,cache){
       if(!liveable(leg))continue;
       const id=busKey(leg),bus=busQuery(leg);let cached=cache.get(id);
       if(cached&&cached.until>Date.now())continue;
-      const {data}=await window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-arrivals',region:q.region,bus},signal:controller.signal}).catch(()=>({}));
+      const started=Date.now();
+      const {data,error}=await window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-arrivals',region:q.region,bus},signal:controller.signal}).catch(e=>({error:e}));
       if(controller.signal.aborted)return;
+      note({at:new Date(started).toISOString(),ms:Date.now()-started,line:bus.line,ok:data?.ok===true,reason:data?.reason||(error?'network':null),
+        status:error?.context?.status??null,count:Array.isArray(data?.arrivals)?data.arrivals.length:null,diagnostic:data?.diagnostic||null});
       // A journey whose stops do not match TAGO's stop order is not asked again on this page (it cannot match later).
       const hold=data?.reason==='no_match'?Infinity:['provider_auth','quota'].includes(data?.reason)?300000:90000;
       cache.set(id,{data,until:Date.now()+hold});
@@ -100,8 +113,10 @@ export function trackArrivals(entries,q,cache){
     if(!document.hidden)paint();
     tickTimer=setTimeout(tick,15000-Date.now()%15000);
   }
+  // The planner's page clock repaints every card together; without one this tracker keeps its own 15 s tick.
+  const detach=pageClock?pageClock.add(()=>paint()):null;
   // Back from a background tab or sleep: redraw from the real clock at once and renew a stale prediction.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){paint();network();}},{signal:controller.signal});
-  paint();tick();network();
-  return ()=>{controller.abort();clearTimeout(netTimer);clearTimeout(tickTimer);};
+  paint();if(!pageClock)tick();network();
+  return ()=>{controller.abort();clearTimeout(netTimer);clearTimeout(tickTimer);detach?.();};
 }

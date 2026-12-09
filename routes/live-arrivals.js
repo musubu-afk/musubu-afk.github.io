@@ -1,7 +1,7 @@
 import {busQuery} from './stops.js?v=dep8';
 import {loadSubway} from './fukuoka-subway.js?v=dep8';
 import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
-import {labels} from './labels.js?v=t9';
+import {labels} from './labels.js?v=t91';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],
@@ -78,6 +78,10 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
       // The planned train can no longer be reached from here: offer a new search from the current time.
       if(r.catchable===false&&typeof e.refresh==='function'){const b=document.createElement('button');b.type='button';b.className='journey-dep-research';b.textContent=t('recalcNow');b.onclick=()=>e.refresh();e.element.append(b);}
       e.element.dataset.kind=r.kind;e.element.dataset.live=String(r.kind==='realtime');
+      // 9.1: a word for the kind of information (and a passed / last / next-day service), shown as a badge.
+      const lead=r.recommended||r.following?.[0];
+      const state=r.catchable===false?'missed':lead?.nextDay?'nextDay':lead?.last?'last':r.kind;
+      e.element.dataset.state=state;e.element.dataset.kindLabel=t('kind_'+state);
       if(r.kind==='realtime'){
         const source=e.element.closest('.travel-card')?.querySelector('.journey-source-body');
         if(source&&!source.querySelector('[data-arrival-source]')){

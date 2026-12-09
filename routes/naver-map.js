@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon} from './route-map-style.js?v=t9';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon} from './route-map-style.js?v=t91';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -36,7 +36,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     const icon=document.createElement('span');icon.className='journey-pin-wrap '+spec.kind;
     const role=document.createElement('b');role.className='journey-pin-label '+spec.kind;role.textContent=spec.label||spec.role;
     const dot=document.createElement('i');icon.append(role,dot);
-    const m=new api.Marker({map,position:ll(p),title:[spec.role,spec.name].filter(Boolean).join(' · '),icon:{content:icon.outerHTML,anchor:new api.Point(10,10)}});
+    const m=new api.Marker({map,position:ll(p),title:spec.full||[spec.role,spec.name].filter(Boolean).join(' · '),icon:{content:icon.outerHTML,anchor:new api.Point(10,10)}});
     overlays.push(m);listen(m,'click',()=>select(spec));return m;
   }
   function addPlace(spec){
@@ -58,6 +58,8 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     },{zoom:map.getZoom(),width,height});
   }
   function select(spec,pan=false){
+    // 9.1: the viewer follows a marker tap in the step list (same event for every map provider).
+    if(!pan)canvas.dispatchEvent(new CustomEvent('journey-pin',{detail:{kind:spec.kind,legIndex:spec.legIndex,position:spec.position}}));
     focusedStop?.setMap(null);focusedStop=null;
     if(pan||spec.kind==='stop')map.panTo(ll(spec.point));
     if(spec.kind==='stop'){
@@ -82,7 +84,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
         line(path.coordinates,path.color,width,path.dotted);
       }
       const pins=routePins(q,r,t);placePins=pins.map(spec=>spec.point);
-      for(const spec of mapPins(q,pins))routeMarker(spec);
+      for(const spec of mapPins(q,pins,{t}))routeMarker(spec);
       if(paths.some(path=>!path.dotted)){
         const draw=()=>{
           arrows.forEach(m=>m.setMap(null));

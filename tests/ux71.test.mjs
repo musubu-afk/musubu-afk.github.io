@@ -101,9 +101,11 @@ test('language: a Korean search relabelled for ko and ja keeps times and has no 
 
 test('markers: start and shuttle stop at the same point become one numbered marker; coordinates unchanged', async () => {
   const query=q(intl,nest,'10:41'),r=await subwayRoute(query,opts);
-  const raw=routePins(query,r,t),pins=mapPins(query,raw);
+  const raw=routePins(query,r,t),pins=mapPins(query,raw,{t});
   assert.ok(pins.length<raw.length);
-  assert.match(pins[0].label,/^① 출발 · 탑승 · 무료 셔틀버스/);
+  // 9.1 (spec 7-2): the map label is one short word; the merged steps stay in the marker's full description.
+  assert.equal(pins[0].label,'① 출발');
+  assert.match(pins[0].full,/^출발 \/ 탑승 · 무료 셔틀버스.* · /);
   assert.equal(pins[0].point,query.origin);
   assert.match(pins.at(-1).label,/도착$/);assert.equal(pins.at(-1).point,query.destination);
   for(const p of pins)assert.ok(raw.some(x=>x.point===p.point),'a drawn marker is one of the real pins');

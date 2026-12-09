@@ -697,3 +697,126 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
   .journey-three .travel-card li>.travel-step-control{min-height:44px}
   .route-planner .journey-timeline details>summary,.travel-viewer .journey-timeline details>summary{min-height:44px;display:flex;align-items:center}
 }
+/* ───────────── 9.1단계 디자인 마감 ─────────────
+   Scope: the route planner and the directions viewer only (.route-planner, .travel-viewer). Information order:
+   level 1 total · arrival · fare, level 2 vehicle · boarding · set off · transfers, level 3 route time · waits · walk. */
+:is(.route-planner,.travel-viewer){--j-ink:#1d3528;--j-green:#256341;--j-muted:#56685c;--j-line:#dbe5de;
+  --j-walk:#dfe9e2;--j-bus:#3a6bc2;--j-subway:#2f7a52;--j-rail:#6a55b0;--j-shuttle:#b2621b;--j-wait:#ece9e1}
+.journey-time-block{gap:6px}
+.journey-time-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:nowrap;gap:10px}
+.journey-time-headline{display:grid;gap:1px;min-width:0}
+.journey-time-total{font-size:clamp(24px,2.4vw,29px);line-height:1.15;letter-spacing:-.02em;color:var(--j-ink)}
+.journey-time-arrive{font-size:16px;font-weight:700;color:var(--j-green);line-height:1.35}
+.journey-time-price{display:grid;justify-items:end;gap:1px;flex:none;text-align:right;padding-top:3px}
+.journey-time-fare{font-size:17px;font-weight:800;color:var(--j-ink);white-space:nowrap}
+.journey-time-child{font-size:12.5px;color:var(--j-muted);white-space:nowrap}
+/* Narrow cards (three-pane viewer at 1024 px, small phones): the total never breaks mid-number; the fare moves under it. */
+:is(.route-planner,.travel-viewer) .journey-time-block{container-type:inline-size}
+.journey-time-total{white-space:nowrap}
+@container (max-width:250px){
+  .journey-time-head{flex-direction:column;gap:3px}
+  .journey-time-price{display:flex;align-items:baseline;gap:8px;justify-items:start;text-align:left;padding-top:0}
+}
+.route-planner .journey-time-choice>button{word-break:keep-all;padding-inline:6px}
+.journey-list-warn{margin:2px 0 8px}
+.journey-time-block>small.journey-time-split{color:var(--j-muted)!important;font-weight:500;font-size:13px;line-height:1.5}
+.journey-time-ride{display:flex;align-items:flex-start;gap:7px;font-size:14.5px;font-weight:650;line-height:1.45;color:var(--j-ink);min-width:0}
+.journey-time-ride>svg{flex:none;width:18px;height:18px;margin-top:1px;color:var(--j-green)}
+.journey-time-ride>span{min-width:0;overflow-wrap:anywhere}
+.journey-time-block>small.journey-time-start{font-size:13.5px;line-height:1.45;color:#34503f!important;font-weight:500}
+.journey-time-block>small.journey-time-long{display:block;padding:7px 10px;border-left:3px solid #c98a2b;border-radius:0 8px 8px 0;background:#fff6e6;color:#5e3c0c;font-size:13px;line-height:1.5;font-weight:600}
+.journey-time-block[data-state=long] .journey-time-total{color:#6b4410}
+.journey-time-block>small.journey-time-warn{font-size:13px}
+/* Gauge: icon + minutes per part; colour, icon and title together (never colour alone). */
+.journey-gauge-wrap{display:flex;align-items:stretch;gap:6px;min-width:0;margin:2px 0}
+.journey-time-block .journey-gauge-wrap .journey-gauge{flex:1;margin:0;min-height:24px;border-radius:7px;gap:2px}
+.journey-gauge-wrap .journey-gauge>span{display:flex;align-items:center;justify-content:center;gap:3px;padding:0 3px;font-size:12px;font-weight:650;line-height:1}
+.journey-gauge-wrap .journey-gauge svg{flex:none;width:14px;height:14px}
+.journey-gauge-wrap .journey-gauge>span>span{min-width:0;overflow:hidden;text-overflow:clip}
+.journey-gauge-wrap [data-mode=walk]{background:var(--j-walk);color:#2e4a39}
+.journey-gauge-wrap [data-mode=bus]{background:var(--j-bus);color:#fff}
+.journey-gauge-wrap [data-mode=subway]{background:var(--j-subway);color:#fff}
+.journey-gauge-wrap [data-mode=rail]{background:var(--j-rail);color:#fff}
+.journey-gauge-wrap [data-mode=shuttle]{background:var(--j-shuttle);color:#fff}
+.journey-gauge-wrap [data-mode=wait]{background:var(--j-wait);color:#4d4a42}
+.journey-gauge-wrap [data-mode=prewait]{background:repeating-linear-gradient(135deg,#f7ecd6 0 5px,#efdfbf 5px 10px);color:#5f4214}
+.journey-gauge-skip{display:inline-flex;align-items:center;gap:4px;flex:none;padding:0 8px;border:1px dashed #c9a463;border-radius:7px;background:#fbf3e3;color:#5f4214;font-size:12px;font-weight:700;white-space:nowrap}
+.journey-gauge-skip svg{width:14px;height:14px}
+/* Result list cards and viewer options: one radius, one padding, selection by border + label, not colour alone. */
+.route-planner .journey-summary-card{padding:14px 16px;border-radius:12px;gap:8px}
+.route-planner .journey-summary-card[aria-pressed=true]{border-width:2px;border-color:#4f8f69}
+.journey-three .journey-route-option{border-radius:12px;padding:14px 14px 14px 16px}
+.journey-three .journey-route-option[aria-pressed=true]{border:2px solid #4f8f69;background:#f3faf5}
+.journey-three .journey-route-option .journey-option-heading{display:flex;align-items:center;gap:8px}
+.journey-three .journey-route-option .journey-option-selected{padding:1px 8px;border-radius:9px;background:#256341;color:#fff;font-size:11.5px;font-weight:700;line-height:1.6;white-space:nowrap}
+.journey-three .journey-option-heading{font-size:13px;font-weight:700}
+.journey-card-action{flex-direction:column;align-items:stretch;gap:6px}
+.journey-card-action>.journey-recalc{align-self:flex-end}
+.journey-card-action>.journey-recalc[hidden],.journey-long-wait[hidden]{display:none}
+.journey-long-wait{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 10px;border:1px solid #ecd9b5;border-radius:10px;background:#fffaf0}
+.journey-long-wait small{font-size:13px;color:#5e3c0c;flex:1 1 180px}
+.route-planner .journey-long-car{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid #3f7b57;border-radius:8px;background:#fff;color:#2f6347;font-weight:700}
+.journey-long-car svg{width:18px;height:18px}
+/* Mobile route pager: count, position and previous/next; the row itself still swipes. */
+.journey-route-pager{display:none}
+@media(max-width:850px){
+  .journey-three .journey-route-pager:not([hidden]){display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+  .journey-route-pager>button{flex:none;width:44px;height:40px;min-height:40px;padding:0;border:1px solid #cfdcd3;border-radius:10px;background:#fff;color:#2f6347;font-size:22px;line-height:1}
+  .journey-route-pager>button:disabled{opacity:.35}
+  .journey-route-count{flex:1;display:flex;align-items:baseline;justify-content:center;gap:8px;min-width:0;font-size:14px;color:var(--j-ink)}
+  .journey-route-count small{font-size:12.5px;color:var(--j-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .journey-three .journey-view-options{grid-auto-columns:88%}
+  .journey-three .journey-route-option{padding:12px 12px 12px 14px}
+  .journey-three .journey-route-option .journey-time-total{font-size:23px}
+  .journey-three .journey-route-option .journey-time-fare{font-size:16px}
+  .journey-three .journey-route-option .journey-time-block>small{font-size:13px}
+  .journey-three .journey-route-option .journey-time-ride{font-size:14px}
+}
+@media(max-width:360px){.journey-three .journey-view-options{grid-auto-columns:94%}.journey-route-count small{display:none}}
+/* Timeline: rides carry their mode colour on a thicker axis; walking keeps the thin grey axis. */
+.journey-three .journey-timeline>li[data-mode]{background-size:3px 100%}
+.journey-three .journey-timeline>li[data-mode=bus]{--axis:var(--j-bus)}
+.journey-three .journey-timeline>li[data-mode=subway]{--axis:var(--j-subway)}
+.journey-three .journey-timeline>li[data-mode=rail]{--axis:var(--j-rail)}
+.journey-three .journey-timeline>li[data-mode=shuttle]{--axis:var(--j-shuttle)}
+.journey-three .journey-timeline>li.journey-ride[data-mode]>svg{color:#fff;background:var(--axis);border-radius:50%;padding:3px;box-sizing:border-box}
+.journey-three .journey-timeline>li.journey-ride>:is(strong,.travel-step-control){font-size:15.5px;color:var(--j-ink)}
+.journey-three .journey-timeline>li.journey-alight>:is(strong,.travel-step-control),.journey-three .journey-timeline>li.journey-terminal .journey-place-action{font-weight:700;color:var(--j-ink)}
+.journey-three .journey-timeline>li.journey-transfer-step{padding-block:6px;color:#5c5a52}
+.journey-three .journey-timeline>li.journey-transfer-step:is(.journey-wait-step){font-weight:600}
+.journey-three .journey-timeline .journey-start-time{color:#34503f;font-weight:600}
+.journey-three .journey-timeline>li.journey-step-focus{box-shadow:inset 3px 0 0 #e0a43a;background-color:#fff8ea;border-radius:0 8px 8px 0;transition:background-color .3s}
+.journey-three .journey-timeline .journey-step-metrics{font-size:13px;line-height:1.5}
+/* Departure board: a badge names the kind of information; realtime gets a dot. */
+.journey-live-status[data-kind-label]::before{content:attr(data-kind-label);justify-self:start;margin-bottom:2px;padding:1px 8px;border-radius:9px;background:#e6ece8;color:#3f5a48;font-size:11.5px;font-weight:700;line-height:1.6}
+.journey-live-status[data-state=realtime]::before{content:"● " attr(data-kind-label);background:#1f8a4c;color:#fff}
+.journey-live-status[data-state=scheduled]::before{background:#e3efe7;color:#22553a}
+.journey-live-status[data-state=headway_estimate]::before{background:#f6ecdc;color:#6b4410}
+.journey-live-status[data-state=missed]::before{background:#8a3d12;color:#fff}
+.journey-live-status[data-state=last]::before{background:#5b4a8a;color:#fff}
+.journey-live-status[data-state=nextDay]::before{background:#38506b;color:#fff}
+.journey-live-status[data-state=unavailable]::before{background:#eceae4;color:#4d4a42}
+.journey-live-status>strong.journey-dep-main{font-size:15px}
+.journey-live-status>small{font-size:12.5px}
+/* Map markers: shorter labels; a little larger for reading on a phone. */
+.journey-pin-label{font-size:12px;padding:2px 7px}
+/* Map failure: notice inside the map area; controls that need a map are hidden (viewer.js). */
+.travel-viewer .travel-fit[hidden],.travel-viewer .journey-locate[hidden]{display:none!important}
+.journey-map-error{gap:8px}
+.journey-map-error>strong{font-size:15px;color:#2b4a37}
+.journey-map-error-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.journey-map-error-actions>:is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:40px;min-width:0;padding:6px 14px;border:1px solid #9fbfaa;border-radius:10px;background:#fff;color:#2f6347;font-weight:700;font-size:14px;text-decoration:none}
+.journey-map-error-actions>a{background:#3f7b57;border-color:#3f7b57;color:#fff}
+@media(max-width:850px){.journey-three .journey-map-error{padding:10px}.journey-map-error>p{font-size:13px}}
+@media (pointer:coarse){.journey-route-pager>button,.journey-map-error-actions>:is(button,a),.route-planner .journey-long-car{min-height:44px}}
+@media (prefers-reduced-motion:reduce){.journey-three .journey-timeline>li.journey-step-focus{transition:none}}
+.journey-gauge-wrap .journey-gauge>span>span{background:none!important;color:inherit!important;font:inherit;padding:0}
+.journey-nowrap{white-space:nowrap}
+.journey-time-block .journey-nowrap{grid-column:auto;grid-row:auto}
+@media (pointer:coarse){.journey-three .journey-native-controls .journey-zoom>button,.journey-three .journey-native-controls .journey-locate{width:44px;height:44px;min-height:44px}}
+/* Touch: the field clear/locate icons and the mode-strip arrow keep their drawn size but receive taps over 44 px. */
+@media (pointer:coarse){
+  .route-planner .travel-endpoints>label>button{position:relative;overflow:visible}
+  .route-planner .travel-endpoints>label>button::after{content:'';position:absolute;inset:-2px -4px}
+  .route-planner .travel-mode-bar .travel-mode-more::after{content:'';position:absolute;inset:-8px}
+}

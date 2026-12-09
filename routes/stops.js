@@ -17,7 +17,8 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
   const stopCount=n=>lang==='ko'?n+t('stopMove'):t('stopCount')+' '+n;
   // Google's count can differ from the verified TAGO boarding-to-alighting sequence.
   const listLabel=leg.mode==='rail'&&names.length?t('routeStations'):t('routeStops');
-  const panel=el('details'),summary=el('summary',lookup||count===null||leg.mode==='rail'&&names.length?listLabel:stopCount(count));
+  // Rail with official station names: "경유역 n개 보기" (stations between boarding and alighting).
+  const panel=el('details'),summary=el('summary',leg.mode==='rail'&&names.length?t('viaStationsN').replace('{n}',names.length):lookup||count===null?listLabel:stopCount(count));
   const status=el('small');status.setAttribute('role','status');
   const list=el('ol');list.className='journey-stop-list';panel.append(summary,status,list);row.append(panel);
   const knownStops=[leg.board,...names,leg.alight].filter(Boolean).map((name,order)=>({name,order}));

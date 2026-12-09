@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=t9';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=t91';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -51,7 +51,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       return marker;
     }
     const button=document.createElement('button');button.type='button';
-    button.title=[spec.role,spec.name].filter(Boolean).join(' · ');
+    button.title=spec.full||[spec.role,spec.name].filter(Boolean).join(' · ');
     button.className='journey-google-pin '+spec.kind+(spec.position?' '+spec.position:'');
     button.setAttribute('aria-label',button.title);
     const label=document.createElement('span');label.className='journey-pin-label '+spec.kind;label.textContent=spec.label||spec.role;
@@ -93,6 +93,8 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       {zoom:map.getZoom(),width:host.clientWidth,height:host.clientHeight});
   }
   function select(spec,pan=false){
+    // 9.1: the viewer follows a marker tap in the step list (same event for every map provider).
+    if(!pan)canvas.dispatchEvent(new CustomEvent('journey-pin',{detail:{kind:spec.kind,legIndex:spec.legIndex,position:spec.position}}));
     focusedStop?.setMap(null);focusedStop=null;
     if(pan||spec.kind==='stop')map.panTo(spec.point);
     if(spec.kind==='stop'){
@@ -120,7 +122,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
         line(path.coordinates,path.color,path.dotted,width,!path.dotted);
       }
       const pins=routePins(q,r,t);placePins=pins.map(spec=>spec.point);
-      for(const spec of mapPins(q,pins))marker(spec);
+      for(const spec of mapPins(q,pins,{t}))marker(spec);
     }
     if(places.length){
       nearbyProjection=new gm.OverlayView();

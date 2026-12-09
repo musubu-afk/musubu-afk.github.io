@@ -255,3 +255,15 @@ test('trackArrivals: a hidden page makes no TAGO request; coming back repaints a
   assert.ok(el.text.includes(ko('liveFailed')));
   stop();delete globalThis.window;delete globalThis.document;
 });
+
+test('rail card buttons outrank the generic .visit-info link colour (white text on green)',()=>{
+  const css=fs.readFileSync(new URL('../routes/routes.css',import.meta.url),'utf8');
+  const visit=fs.readFileSync(new URL('../visit/visit.css',import.meta.url),'utf8');
+  // .visit-info a (0,1,1) is loaded after routes.css, so an equal-weight a.journey-rail-cta loses to it.
+  assert.match(visit,/\.visit-info a \{color:#305b42;text-decoration:underline\}/);
+  assert.match(css,/\.journey-rail-card a\.journey-rail-cta\{[^}]*color:white[^}]*text-decoration:none/);
+  assert.match(css,/\.journey-rail-card a\.journey-rail-link\{[^}]*text-decoration:none/);
+  assert.doesNotMatch(css,/(^|\})a\.journey-rail-(cta|link)\{/m);
+  assert.match(visit,/routes\.css\?v=dep8b/);
+  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=dep8b/);
+});

@@ -121,3 +121,13 @@ test('external links come from the current trip: a changed destination never kee
   const p=railParts({operator:'JR九州',name:'九産大前',lines:['鹿児島線'],d:618},'ko');
   assert.deepEqual(p,{operator:'JR 규슈',station:'九産大前駅',lines:'가고시마본선(鹿児島本線)',metres:620});
 });
+
+test('to the international terminal after the last shuttle: the subway is planned for the next morning, not hours of waiting', async () => {
+  const intlDest={...intl,name:'국제선'};
+  const evening=await subwayRoute(q(hakata,intlDest,'22:30'),opts);
+  assert.equal(evening.legs.at(-1).nextDay,false);assert.ok(evening.durationS<3600);
+  const late=await subwayRoute(q(hakata,intlDest,'23:30'),opts);
+  const bus=late.legs.at(-1);assert.equal(bus.mode,'shuttle');assert.equal(bus.nextDay,true);
+  assert.ok(Date.parse(late.leaveAt)>Date.parse(at('23:30'))+5*3600e3,'leaves the next morning');
+  assert.ok(late.durationS<2*3600);assert.ok(journeyTimes(late).waitS<2*3600);
+});

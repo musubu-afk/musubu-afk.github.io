@@ -129,11 +129,24 @@ export async function subwayRoute(q,opts={}){
     return {...main,alternatives:alts,walkUnconfirmed:inner.walkUnconfirmed,ok:true};
   }
   // To the international terminal: subway to the domestic terminal, a short walk to its shuttle stop, then the next bus.
-  const inner=await subwayCore({...q,destination:{...domPoint,id:q.destination.id}},opts);
-  if(!inner.ok)return {...inner,airportShuttle:'domestic'};
-  const [main,...alts]=distinct([inner,...(inner.alternatives||[])]).map(o=>{
-    const leg=shuttleLeg('domestic',Date.parse(o.arrivalAt)+TERMINAL_S*1000,q.lang);
-    return finish(o,[...o.legs,terminalWalk(),leg],Date.parse(o.leaveAt),Date.parse(leg.arriveAt));
+  const toDomestic=time=>subwayCore({...q,departureTime:time,destination:{...domPoint,id:q.destination.id}},opts);
+  const build=(inner,nextDay)=>distinct([inner,...(inner.alternatives||[])]).map(o=>{
+    const ready=Date.parse(o.arrivalAt)+TERMINAL_S*1000,leg=shuttleLeg('domestic',ready,q.lang);
+    return {...finish(o,[...o.legs,terminalWalk(),{...leg,nextDay:leg.nextDay||nextDay}],Date.parse(o.leaveAt),Date.parse(leg.arriveAt)),
+      stopWaitS:(Date.parse(leg.departAt)-ready)/1000};
   });
+  let inner=await toDomestic(q.departureTime);
+  if(!inner.ok)return {...inner,airportShuttle:'domestic'};
+  let options=build(inner,false);
+  // Late at night the last shuttle may have gone by the time the subway reaches the airport: rather than a trip with
+  // hours of waiting at the terminal, plan the subway for the next morning's first shuttle (walks come from the page
+  // cache, keyed without time). The card then says the next day's first bus is used.
+  const stopWait=o=>o.stopWaitS;
+  if(stopWait(options[0])>2*3600){
+    const firstBus=Date.parse(options[0].legs.at(-1).departAt);
+    const morning=await toDomestic(new Date(firstBus-2*3600e3).toISOString());
+    if(morning.ok){const next=build(morning,true);if(stopWait(next[0])<=2*3600){inner=morning;options=next;}}
+  }
+  const [main,...alts]=options;
   return {...main,alternatives:alts,walkUnconfirmed:inner.walkUnconfirmed,ok:true};
 }

@@ -685,3 +685,15 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
  .journey-three .journey-route-option .journey-time-block>small{font-size:12px;line-height:1.4}
 }
 @media(max-width:360px){.journey-three .journey-view-options{grid-auto-columns:92%}}
+/* 9단계 접근성: 길찾기 안의 누르는 요소는 최소 24px(WCAG 2.5.8), 터치 화면은 44px. 버튼은 글자를 세로 가운데에 둔다. */
+.route-planner :is(.journey-home,.journey-place-action,.travel-step-control,.journey-separate-walk),
+.travel-viewer :is(.journey-home,.journey-place-action,.travel-step-control,.journey-separate-walk),
+.journey-three .travel-card li>.travel-step-control{min-height:24px}
+.route-planner .journey-timeline details>summary,.travel-viewer .journey-timeline details>summary{min-height:24px;padding-block:2px}
+.journey-route-credit a{display:inline-flex;align-items:center;min-height:24px}
+@media (pointer:coarse){
+  .route-planner :is(.journey-home,.journey-place-action,.travel-step-control,.journey-separate-walk),
+  .travel-viewer :is(.journey-home,.journey-place-action,.travel-step-control,.journey-separate-walk),
+  .journey-three .travel-card li>.travel-step-control{min-height:44px}
+  .route-planner .journey-timeline details>summary,.travel-viewer .journey-timeline details>summary{min-height:44px;display:flex;align-items:center}
+}

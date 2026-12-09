@@ -14,7 +14,7 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=air1';
 import {loadRail,railHint,railText} from './rail-hint.js?v=air1';
 import {openViewer} from './viewer.js?v=air1';
 import {mountPointMap} from './point-map.js?v=sub1';
-import {labels} from './labels.js?v=air1';
+import {labels} from './labels.js?v=air2';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -290,7 +290,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(r.timing==='average')summary.append(node('small',t('averageCard'),'journey-option-extra'));
         const firstRide=r.legs.find(l=>l.mode!=='walk');
         if(q.mode==='transit'&&firstRide?.departAt)summary.append(node('small',scheduled(firstRide,q),'journey-option-extra'));
-        if(r.provider==='fukuoka-subway')summary.append(node('small',subwayBreakdown(r,t),'journey-option-extra'));
+        if(r.provider==='fukuoka-subway'){
+          // Door-to-door: arrival time and total including waits for the shuttle and trains (the large figure excludes waits).
+          if(Number.isFinite(Date.parse(r.arrivalAt))&&Number.isFinite(r.durationS))summary.append(node('small',t('arriveBy')+' '+serviceTime(r.arrivalAt,q)+' · '+t('totalWithWait')+' '+formatDuration(r.durationS,t),'journey-option-extra'));
+          summary.append(node('small',subwayBreakdown(r,t),'journey-option-extra'));
+        }
         if(info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText)summary.append(node('span',info.routeText,'journey-summary-roads'));
         const cautions=q.mode==='bike'?bikeCautions(r):[];
         if(cautions.length)summary.append(node('span','⚠ '+cautions.map(c=>t('step_'+c.key)+(c.metres?' '+metresText(c.metres):'')).join(' · '),'journey-bike-flags'));

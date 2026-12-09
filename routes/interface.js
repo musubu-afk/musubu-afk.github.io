@@ -23,7 +23,7 @@ import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
 import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel} from './summary.js?v=t9';
-import {paintTimes,createClock,nextSameRoute,rideWord} from './journey-time.js?v=t9';
+import {paintTimes,createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=t9';
 import {subwayRoute} from './subway-route.js?v=dep8';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 
@@ -306,7 +306,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           // whose planned start has already passed has no total and goes last.
           const times=journeyTimes({...r,...option},q);
           return {...option,travelDurationS,rankS:times?times.totalS:travelDurationS,rankTransfers:tripTransfers({...r,...option})??option.transfers};}):uniqueRoutes;
-        const ordered=recommendedOrder(sortedIndices(timedRoutes,durationKey).map(i=>timedRoutes[i]),q);
+        // Timetable (subway) options of the same lines and stations at a later train are not separate routes: the
+        // departure board under the ride already lists the following trains. Keep the first of each shape in rank order.
+        const shapes=new Set();
+        const ordered=recommendedOrder(sortedIndices(timedRoutes,durationKey).map(i=>timedRoutes[i]),q)
+          .filter(o=>{if(r.provider!=='fukuoka-subway')return true;const k=routeShape(o);if(shapes.has(k))return false;shapes.add(k);return true;});
         // NAVITIME may add routes that only walk. They stay as marked alternatives after the rail routes.
         const routes=[...ordered.filter(o=>o.walkOnly!==true),...ordered.filter(o=>o.walkOnly===true)];
         let selected=0;const cards=[],actions=[],painters=[];

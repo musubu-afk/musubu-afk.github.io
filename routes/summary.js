@@ -79,7 +79,7 @@ export function timeLabel(at,q,t,now=Date.now()){
   if(!Number.isFinite(time))return '';
   const day=dayOf(time,q);
   if(day===dayOf(now,q))return hhmm(time,q);
-  if(day===dayOf(now+86400000,q))return t('tomorrowShort')+' '+hhmm(time,q);
+  if(day===dayOf(now+86400000,q))return q?.lang==='en'||t('tomorrowShort')==='Tomorrow'?hhmm(time,q)+' tomorrow':t('tomorrowShort')+' '+hhmm(time,q);
   const date=new Intl.DateTimeFormat(q.lang==='en'?'en-GB':q.lang==='ja'?'ja':'ko',{timeZone:ZONE(q),month:q.lang==='en'?'short':'long',day:'numeric'}).format(time);
   return date+' '+hhmm(time,q);
 }

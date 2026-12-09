@@ -78,7 +78,7 @@ test('dates: 24-hour clock, tomorrow, a later date; Korean, Japanese and English
   assert.equal(timeLabel(kst('09:00','2026-12-15'),q,t,now),'12월 15일 09:00');
   assert.equal(timeLabel(kst('06:15','2026-12-10'),jq,labels('ja'),now),'明日 06:15');
   assert.equal(timeLabel(kst('09:00','2026-12-15'),jq,labels('ja'),now),'12月15日 09:00');
-  assert.equal(timeLabel(kst('06:15','2026-12-10'),eq,labels('en'),now),'Tomorrow 06:15');
+  assert.equal(timeLabel(kst('06:15','2026-12-10'),eq,labels('en'),now),'06:15 tomorrow');
   assert.equal(timeLabel(kst('09:00','2026-12-15'),eq,labels('en'),now),'15 Dec 09:00');
   assert.doesNotMatch(timeLabel(kst('13:05'),q,t,now),/오후|PM|午後/);
   // After midnight local time the day is the local one (UTC is still the previous day).
@@ -201,4 +201,14 @@ test('one page clock drives every card and the departure boards; stopping it cle
   document.hidden=false;listeners[0]();assert.equal(b,3,'repaint at once when visible again');
   clock.stop();t2.mock.timers.tick(60000);assert.equal(b,3);assert.equal(listeners.length,0);assert.equal(clock.size,0);
   delete globalThis.document;
+});
+
+test('subway options of the same lines and stations at a later train are folded into one card', async () => {
+  const src=await import('node:fs').then(fs=>fs.readFileSync(new URL('../routes/interface.js',import.meta.url),'utf8'));
+  assert.match(src,/r\.provider!=='fukuoka-subway'\)return true;const k=routeShape\(o\)/);
+  const {routeShape}=await import('../routes/journey-time.js');
+  const a={legs:[{mode:'walk'},{mode:'subway',boardStation:'K11',alightStation:'K06'},{mode:'walk'}]};
+  const later={legs:[{mode:'walk',durationS:60},{mode:'subway',boardStation:'K11',alightStation:'K06',departAt:'x'},{mode:'walk'}]};
+  const other={legs:[{mode:'subway',boardStation:'K11',alightStation:'K08'},{mode:'subway',boardStation:'N16',alightStation:'N11'}]};
+  assert.equal(routeShape(a),routeShape(later));assert.notEqual(routeShape(a),routeShape(other));
 });

@@ -250,9 +250,10 @@ test('trackArrivals: a hidden page makes no TAGO request; coming back repaints a
   assert.equal(calls,1,'no request while hidden');
   // Six minutes later the old prediction is not shown as live any more, and the failed renewal falls back to the
   // scheduled time with a notice instead of keeping the stale countdown.
-  document.hidden=false;listeners[0]();for(let i=0;i<5;i++)await Promise.resolve();
+  document.hidden=false;listeners[0]();for(let i=0;i<10;i++)await Promise.resolve();
   assert.equal(calls,2);assert.equal(el.dataset.kind,'provider_estimate');assert.equal(el.dataset.live,'false');
-  assert.ok(el.text.includes(ko('liveFailed')));
+  // 9단계: the notice says the failure is temporary and when it is asked again (the 90 s retry), 24-hour clock.
+  assert.ok(el.text.includes(ko('liveRetry').split(' · ')[0]));assert.match(el.text,/\d{2}:\d{2}에 다시 확인/);
   stop();delete globalThis.window;delete globalThis.document;
 });
 
@@ -264,6 +265,6 @@ test('rail card buttons outrank the generic .visit-info link colour (white text 
   assert.match(css,/\.journey-rail-card a\.journey-rail-cta\{[^}]*color:white[^}]*text-decoration:none/);
   assert.match(css,/\.journey-rail-card a\.journey-rail-link\{[^}]*text-decoration:none/);
   assert.doesNotMatch(css,/(^|\})a\.journey-rail-(cta|link)\{/m);
-  assert.match(visit,/routes\.css\?v=dep8b/);
-  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=dep8b/);
+  assert.match(visit,/routes\.css\?v=t9/);
+  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=t9/);
 });

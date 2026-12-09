@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=ux71';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=t9';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();

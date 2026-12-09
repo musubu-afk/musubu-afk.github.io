@@ -21,7 +21,7 @@ return ()=>{disposed=true;observer.disconnect();clearTimeout(staticTimer);map.of
 // Load the official SDK only when a visitor actually opens the map.
 window.MUSUBU_LOCALIZE_MAP=(map,base)=>{
  const container=map.getContainer();let controller;
- import('./main-regional-map.js?v=ux71').then(module=>{
+ import('./main-regional-map.js?v=t9').then(module=>{
    controller=module.mountRegionalMap(map,base,()=>musubuFallbackMap(map,base));
  }).catch(()=>{controller=musubuFallbackMap(map,base);});
 };

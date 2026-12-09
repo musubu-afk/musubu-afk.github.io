@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {subwayRoute} from '../routes/subway-route.js';
 import {journeyTimes,tripTransfers,transferText,routeInfo,routeBadges,transitTravelSeconds} from '../routes/summary.js';
-import {SUBWAY_STATIONS,subwayStation,subwayLines,localizeSubway,rideName,railLine,railStation} from '../routes/transit-names.js';
+import {SUBWAY_STATIONS,subwayStation,subwayLines,localizeSubway,rideName,railLine,railStation,railReading} from '../routes/transit-names.js';
 import {routePins,mapPins} from '../routes/route-map-style.js';
 import {externalLinks} from '../routes/service.js';
 import {railParts} from '../routes/rail-hint.js';
@@ -32,8 +32,11 @@ test('total and arrival share one base; moving + waiting add up to the total sho
     assert.equal(x.totalMin,Math.floor(Date.parse(x.arriveAt)/60000)-Math.floor(Date.parse(x.leaveAt)/60000));
     assert.equal(x.moveMin+x.waitMin,x.totalMin);
     assert.ok(x.waitMin>=0&&x.moveS===transitTravelSeconds(r.legs));
-    const info=routeInfo({...r,travelDurationS:transitTravelSeconds(r.legs)},q(o,d,time),t);
-    assert.equal(info.time,'총 '+(x.totalMin<60?x.totalMin+'분':Math.floor(x.totalMin/60)+'시간'+(x.totalMin%60?' '+x.totalMin%60+'분':'')));
+    // The card counts from the search time (fixed clock: the search moment), so the total adds the wait before leaving.
+    const now=Date.parse(at(time)),y=journeyTimes(r,q(o,d,time),now);
+    assert.equal(y.totalMin,y.preWaitMin+y.routeMin);assert.equal(y.routeMin,x.totalMin);
+    const info=routeInfo({...r,travelDurationS:transitTravelSeconds(r.legs)},q(o,d,time),t,now);
+    assert.equal(info.time,'총 '+(y.totalMin<60?y.totalMin+'분':Math.floor(y.totalMin/60)+'시간'+(y.totalMin%60?' '+y.totalMin%60+'분':'')));
     assert.doesNotMatch([info.time,info.distance,info.cost,info.routeText].join(" "),/undefined|null|NaN|—/);
   }
 });
@@ -75,8 +78,10 @@ test('official names: subway stations match the timetable data; Korean with Japa
   assert.equal(subwayLines(['airport'],'ko'),'지하철 공항선(空港線)');assert.equal(subwayLines(['airport'],'ja'),'地下鉄空港線');
   assert.equal(railLine('鹿児島線','ko'),'가고시마본선(鹿児島本線)');assert.equal(railLine('鹿児島線','ja'),'鹿児島本線');
   assert.equal(railStation({operator:'JR九州',name:'博多'},'ko'),'하카타역(博多駅)');
-  // No published Korean name: Japanese only, never a MUSUBU transliteration.
-  assert.equal(railStation({operator:'JR九州',name:'九産大前'},'ko'),'九産大前駅');
+  // No published Korean name (9단계): a Korean reading with the Japanese name, marked * (explained as not official).
+  assert.equal(railStation({operator:'JR九州',name:'九産大前'},'ko'),'규산다이마에역(九産大前駅)*');
+  assert.equal(railStation({operator:'JR九州',name:'九産大前'},'ja'),'九産大前駅');assert.equal(railReading({operator:'JR九州',name:'九産大前'}),true);
+  assert.equal(railReading({operator:'JR九州',name:'博多'}),false);
   assert.equal(rideName({mode:'shuttle',from:'international'},'ko',t),'무료 셔틀버스 (국제선 → 국내선)');
   assert.equal(rideName({mode:'shuttle',from:'domestic'},'ja',labels('ja')),'無料連絡バス (国内線 → 国際線)');
 });
@@ -119,7 +124,7 @@ test('external links come from the current trip: a changed destination never kee
   assert.equal(first.searchParams.get('destination'),'33.6699,130.4447');assert.equal(first.searchParams.get('travelmode'),'transit');
   assert.equal(second.searchParams.get('destination'),ohori.lat+','+ohori.lng);assert.equal(second.searchParams.get('origin'),hakata.lat+','+hakata.lng);
   const p=railParts({operator:'JR九州',name:'九産大前',lines:['鹿児島線'],d:618},'ko');
-  assert.deepEqual(p,{operator:'JR 규슈',station:'九産大前駅',lines:'가고시마본선(鹿児島本線)',metres:620});
+  assert.deepEqual(p,{operator:'JR 규슈',station:'규산다이마에역(九産大前駅)*',lines:'가고시마본선(鹿児島本線)',metres:620});
 });
 
 test('to the international terminal after the last shuttle: the subway is planned for the next morning, not hours of waiting', async () => {

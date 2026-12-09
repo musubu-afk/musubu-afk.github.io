@@ -632,3 +632,56 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-live-status[data-kind=headway_estimate]{border-left-color:#b9c7bd;border-left-style:dashed}
 .journey-live-status[data-kind=provider_estimate]{border-left-color:#b7ccbd}
 .journey-live-status>.journey-dep-research{justify-self:start;min-height:36px;margin-top:4px;padding:4px 12px;border:1px solid #3f7b57;border-radius:18px;background:white;color:#2f6347;font-size:13px;font-weight:700}
+/* 9단계 공통 시간 블록: total + fare (1), arrival (1), pre-departure split and facts (2–3), gauge, start (3). */
+.journey-time-block{display:grid;gap:3px;min-width:0;text-align:left}
+.journey-time-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;min-width:0}
+.journey-time-total{font-size:clamp(21px,2.3vw,27px);line-height:1.2;letter-spacing:-.03em;color:#1f3a2a;font-weight:800}
+.journey-time-fare{font-size:16px;font-weight:700;color:#2e4a39}
+.journey-time-arrive{font-size:15px;font-weight:700;color:#256341;line-height:1.4}
+.journey-time-block>small{font-size:12.5px;line-height:1.45;color:#4f6156;overflow-wrap:anywhere}
+.journey-time-split{color:#7a4a0c!important;font-weight:600}
+.journey-time-warn{color:#8a3d12!important;font-weight:700}
+.journey-time-next{color:#1f4d33!important;font-weight:600}
+.journey-time-start{color:#3f5a48!important}
+.journey-time-block[data-state=missed] .journey-time-total{color:#8a3d12;font-size:20px}
+.journey-time-block .journey-gauge{margin:3px 0 1px;min-height:18px}
+.journey-gauge [data-mode=prewait]{background:repeating-linear-gradient(135deg,#f6efe2 0 5px,#efe3cc 5px 10px);color:#5f4214}
+.journey-gauge [data-mode=wait]{background:#eceae4;color:#4d4a42}
+.journey-gauge [data-mode=subway]{background:#2f7a52;color:white}
+.journey-time-detail{padding:10px 12px;border:1px solid #dbe6de;border-radius:10px;background:#fbfdfb}
+.journey-three .journey-route-option>.journey-time-block{grid-column:1;grid-row:2}
+.journey-route-option .journey-time-block span,.journey-summary-card .journey-time-block span{grid-column:auto;grid-row:auto;align-self:auto}
+.journey-time-child{font-size:12.5px;color:#4f6156}
+.journey-three .journey-route-option .journey-time-total{font-size:20px}
+.journey-three .journey-route-option .journey-time-arrive{font-size:13.5px}
+.journey-three .journey-route-option .journey-time-block>small{font-size:11.5px}
+.journey-summary-top .journey-chevron{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
+.journey-card-action{display:flex;justify-content:flex-end;margin:-2px 0 6px}
+.journey-card-action[hidden]{display:none}
+.route-planner .journey-recalc,.journey-dep-research{min-height:40px;padding:6px 12px;border:1px solid #3f7b57;border-radius:8px;background:white;color:#2f6347;font-weight:700}
+.journey-start-step,.journey-wait-step{font-size:12.5px;color:#5c5a52;list-style:none}
+.journey-time-mode{display:grid;gap:6px;margin:2px 0}
+.journey-time-mode[hidden],.journey-time-when[hidden]{display:none}
+.journey-time-choice{display:flex;gap:6px}
+.route-planner .journey-time-choice>button{flex:1;min-height:40px;padding:6px 10px;border:1px solid #cfdcd3;border-radius:8px;background:white;color:#2f4a39;font-weight:600}
+.route-planner .journey-time-choice>button[aria-pressed=true]{background:#e8f3eb;border-color:#5f9a75;color:#1f4d33}
+.journey-time-when{display:grid;gap:3px}.journey-time-when small{font-size:12px;color:#4f6156}
+.journey-time-when input{min-height:42px;padding:6px 10px;border:1px solid #cfdcd3;border-radius:8px;font:inherit;font-size:16px;background:white;color:#1f3a2a;max-width:100%}
+.journey-result-basis{display:block;font-size:12px;color:#7a4a0c;font-weight:600}
+.journey-sources{margin:6px 0;border:1px solid #e1e7e1;border-radius:8px;background:#fafcfa}
+.journey-sources>summary{min-height:40px;display:flex;align-items:center;padding:6px 10px;cursor:pointer;font-size:13px;font-weight:600;color:#3f5a48}
+.journey-sources>.journey-subway-notes{display:grid;gap:4px;padding:0 10px 10px}
+.journey-subway-notes>small{font-size:12px;line-height:1.5;color:#4f6156}
+.route-links-note{flex-basis:100%;font-size:12px;line-height:1.45;color:#5d6c62}
+.journey-rail-lead{margin:0;font-size:13px;color:#3f5a48}
+@media(max-width:420px){.journey-time-total{font-size:21px}.journey-time-fare{font-size:15px}.journey-time-arrive{font-size:14px}}
+/* 9단계 mobile: route options as a swipeable row of full cards (one and a bit visible), same content as PC. */
+@media(max-width:850px){
+ .journey-three .journey-view-options{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:86%;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;gap:8px;padding:2px 2px 6px;scrollbar-width:thin}
+ .journey-three .journey-single-route .journey-view-options{grid-auto-columns:100%}
+ .journey-three .journey-route-option{scroll-snap-align:start;padding:10px 10px 10px 12px;align-content:start}
+ .journey-three .journey-route-option .journey-time-total{font-size:21px}
+ .journey-three .journey-route-option .journey-time-fare{font-size:15px}
+ .journey-three .journey-route-option .journey-time-block>small{font-size:12px;line-height:1.4}
+}
+@media(max-width:360px){.journey-three .journey-view-options{grid-auto-columns:92%}}

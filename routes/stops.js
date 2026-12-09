@@ -2,6 +2,12 @@ export function busQuery(leg){
   return {line:leg.label?.split(/[（(]/)[0].trim(),board:leg.boardPoint,alight:leg.alightPoint,count:leg.stops,boardName:leg.board,alightName:leg.alight};
 }
 
+// TAGO evidence (stop orders matched by name near Google's stops) shows the boarding stop only after every alighting
+// stop on each candidate route: Google's journey runs through a turnaround or loop end that TAGO's order cannot explain.
+export function orderReversed(evidence){
+  const rows=Array.isArray(evidence)?evidence.filter(e=>e?.board?.length&&e?.alight?.length):[];
+  return rows.length>0&&rows.every(e=>Math.min(...e.board.map(b=>b.order))>Math.max(...e.alight.map(a=>a.order)));
+}
 export function stopDisclosure({leg,lookup,lang,t,onFocus}){
   const el=(tag,text)=>{const element=document.createElement(tag);if(text)element.textContent=text;return element;};
   const names=Array.isArray(leg.stopNames)?leg.stopNames.filter(name=>typeof name==='string'&&name.trim()):[];
@@ -37,7 +43,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
     pending=true;status.textContent=t('loading');
     try{
       const result=await lookup();
-      if(!result?.ok||!result.stops?.length){status.textContent=t(({provider_auth:'stopAuth',quota:'stopQuota',upstream:'stopRetry',no_match:'stopNoMatch'})[result?.reason]||'stopUnknown');return;}
+      if(!result?.ok||!result.stops?.length){status.textContent=t(result?.reason==='no_match'&&orderReversed(result.evidence)?'stopOrderReversed':({provider_auth:'stopAuth',quota:'stopQuota',upstream:'stopRetry',no_match:'stopNoMatch'})[result?.reason]||'stopUnknown');return;}
       show(result.stops);loaded=true;
       const tagoCount=result.stops.length-1;
       summary.textContent=stopCount(tagoCount);status.textContent='';

@@ -1,8 +1,8 @@
 // Fukuoka transit in MUSUBU: the subway timetable search runs in the browser (fukuoka-subway.js); only the
 // walking parts of the recommended option are confirmed with openrouteservice (at most two walking requests).
 // NAVITIME is not called: this works whatever JP_TRANSIT_PROVIDER is set to.
-import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=air1';
-import {nextShuttle,RIDE_S,TERMINAL_S,SHUTTLE_SOURCE} from './airport-shuttle.js?v=air1';
+import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=dep8';
+import {nextShuttle,RIDE_S,TERMINAL_S,SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {landmarks} from './landmarks.js?v=air1';
 
 const reasons={no_subway_nearby:'subway_none',walk_closer:'subway_walk',no_route:'subway_no_route',invalid:'invalid'};

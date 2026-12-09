@@ -164,6 +164,28 @@ export function code(data, station, line) {
   return codes.find(c => c.startsWith(prefix)) || codes[0];
 }
 
+// --- departure board ------------------------------------------------------------------------
+// Trains of one service day that call at `board` and then, later on the same train, at `alight` (so a train that
+// terminates short of `alight`, turns off on another branch or runs the other way is never listed). Times are
+// seconds of that service day (24:xx after midnight stays above 86400) from the official timetable; no realtime.
+export function legDepartures(data, { date, board, alight, fromS = -Infinity, count = 3 }) {
+  if (!Number.isInteger(board) || !Number.isInteger(alight) || typeof date !== 'string') return [];
+  const trips = model(data).trips[dayType(data, date).type] || [];
+  const midnight = serviceMidnight(date), list = [];
+  for (const t of trips) {
+    const i = t.s.indexOf(board);
+    if (i < 0 || i === t.s.length - 1) continue;
+    const j = t.s.indexOf(alight, i + 1);
+    if (j < 0 || t.dep[i] < fromS) continue;
+    list.push({ departS: t.dep[i], arriveS: t.arr[j], headsign: t.headsign, stops: j - i,
+      departAt: midnight + t.dep[i] * 1000, arriveAt: midnight + t.arr[j] * 1000 });
+  }
+  list.sort((a, b) => a.departS - b.departS || a.arriveS - b.arriveS);
+  // Two trips leaving at the same minute towards the same place are one row for the visitor.
+  return list.filter((d, k) => !k || d.departS !== list[k - 1].departS).slice(0, count);
+}
+export function nextServiceDate(date) { return shiftDate(date, 1); }
+
 // --- planning -------------------------------------------------------------------------------
 function candidates(data, point, override) {
   const list = data.stations.map((s, station) => {

@@ -5,7 +5,7 @@
 // listed times. The page gives no riding time: RIDE_S (about 10 minutes since the dedicated road opened on
 // 2024-12-03, as the airport company was reported saying) and TERMINAL_S (terminal ↔ bus stop) are MUSUBU estimates.
 // No route shape is published, so no line is drawn for the shuttle.
-import {jstSeconds} from './fukuoka-subway.js?v=air1';
+import {jstSeconds} from './fukuoka-subway.js?v=dep8';
 
 export const SHUTTLE_SOURCE={label:'福岡空港 国内線・国際線連絡バス 時刻表',url:'https://www.fukuoka-airport.jp/access/bus2.html',checked:'2026-12-08'};
 export const RIDE_S=600, TERMINAL_S=180, INTERVAL_MAX_S=360;
@@ -18,6 +18,21 @@ export const DEPARTURES={
   international:listed({6:[18,24,30,36,42,48,53,58],19:[3,9,15,21,26,31,36,42,48,54],20:[0,6,12,18,24,30,36,42,47,52,59],
     21:[8,17,26,35,44,53],22:[7,22,37,52],23:[7,21]}),
 };
+
+// Departure board for the stop at `from`, for someone there at `readyMs`. Listed hours: the next `count` official
+// departure times (a guide, 目安). Interval hours: no times exist, so only the published 5–6 minute spacing is returned
+// (a wait of 0–6 minutes), never a countdown. After the last bus: tomorrow's first one.
+export function shuttleBoard(from,readyMs,count=3){
+  const list=DEPARTURES[from],s=jstSeconds(readyMs),dayStart=readyMs-s*1000;
+  if(s>=INTERVAL[0]&&s<INTERVAL[1])return {interval:true,headwayS:[300,INTERVAL_MAX_S],rideS:RIDE_S,until:dayStart+INTERVAL[1]*1000};
+  const before=s<INTERVAL[0];
+  const row=(d,shift=0)=>({departAt:dayStart+(d+shift)*1000,arriveAt:dayStart+(d+shift+RIDE_S)*1000,last:!shift&&d===list.at(-1)});
+  let rows=list.filter(d=>d>=s&&(!before||d<INTERVAL[0])).slice(0,count).map(d=>row(d));
+  let nextDay=false;
+  if(!rows.length&&!before){rows=list.slice(0,count).map(d=>row(d,86400));nextDay=true;}
+  return {interval:false,departures:rows,nextDay,rideS:RIDE_S,
+    intervalFrom:before&&rows.length<count?dayStart+INTERVAL[0]*1000:null};
+}
 
 // The next shuttle from `from` ('domestic' | 'international') for someone ready at the stop at `readyMs`.
 // In the interval hours the longest wait (6 minutes) is assumed and marked `interval`.

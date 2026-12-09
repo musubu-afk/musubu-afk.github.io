@@ -1,21 +1,21 @@
-import {busQuery,stopDisclosure} from './stops.js?v=navitime-rail3';
+import {busQuery,stopDisclosure} from './stops.js?v=dep8';
 import {serviceTime,missingApproach,routePins} from './route-map-style.js?v=ux71';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=ux71';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=dep8';
 import {loadNaverMaps} from './naver-map.js?v=ux71';
 import {loadGoogleMaps} from './google-map.js?v=ux71';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations,externalLinks} from './service.js?v=ux71';
-import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=air1';
+import {calculateRoute,stations,externalLinks} from './service.js?v=dep8';
+import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=dep8';
 import {landmarks,rankLocal} from './landmarks.js?v=air1';
-import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=air1';
-import {loadRail,railHint,railParts} from './rail-hint.js?v=ux71';
+import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
+import {loadRail,railHint,railParts} from './rail-hint.js?v=dep8';
 import {localizeSubway,rideName} from './transit-names.js?v=ux71';
-import {openViewer} from './viewer.js?v=ux71';
+import {openViewer} from './viewer.js?v=dep8';
 import {mountPointMap} from './point-map.js?v=ux71';
-import {labels} from './labels.js?v=ux71';
+import {labels} from './labels.js?v=dep8';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -383,9 +383,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           }
           if(transitSegment){
             if(r.timing!=='average'){
-              const live=node('small',scheduled(leg,q),'journey-live-status');item.querySelector('.journey-step-metrics')?.after(live);
+              // Departure board: next / following vehicles with a countdown (live in Nonsan when TAGO matches, timetable in
+              // Fukuoka). Filled and kept up to date by trackArrivals without extra requests.
+              const live=node('div',null,'journey-live-status');live.append(node('small',scheduled(leg,q)));item.querySelector('.journey-step-metrics')?.after(live);
               if(!live.parentNode)item.append(live);
-              liveEntries.push({leg,element:live});
+              liveEntries.push({leg,element:live,route:r,legIndex,refresh:runAgain});
             }
             steps.append(item);
             const bus=busQuery(leg);

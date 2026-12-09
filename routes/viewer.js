@@ -1,6 +1,6 @@
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
 import {placePopup,serviceTime} from './route-map-style.js?v=ux71';
-import {scheduled} from './live-arrivals.js?v=ux71';
+import {scheduled} from './live-arrivals.js?v=dep8';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
 import {googleMap} from './google-map.js?v=ux71';

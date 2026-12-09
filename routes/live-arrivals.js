@@ -1,5 +1,7 @@
-import {serviceTime} from './route-map-style.js?v=ux71';
-import {busQuery} from './stops.js?v=journey-poi1';
+import {busQuery} from './stops.js?v=dep8';
+import {loadSubway} from './fukuoka-subway.js?v=dep8';
+import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
+import {labels} from './labels.js?v=dep8';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],
@@ -11,8 +13,8 @@ export function scheduled(leg,q,now=Date.now()){
   const date=Date.parse(leg.departAt);if(!Number.isFinite(date))return '';
   const words=copy[q.lang]||copy.en;
   const tomorrow=day(date,q.region)===day(now+86400000,q.region);
-  const stamp=tomorrow?new Intl.DateTimeFormat(q.lang,{timeZone:q.region==='nonsan'?'Asia/Seoul':'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}).format(date):serviceTime(leg.departAt,q);
-  return [tomorrow?words[1]:'',stamp,words[0]].filter(Boolean).join(' ');
+  // 24-hour clock, as on the departure board that replaces this line once tracking starts.
+  return [tomorrow?words[1]:'',clock(date,q),words[0]].filter(Boolean).join(' ');
 }
 export function recommendedOrder(routes,q){
   if(q.mode!=='transit')return routes;
@@ -28,38 +30,78 @@ export function recommendedOrder(routes,q){
   }
   return [...routes].sort((a,b)=>arrival(a)-arrival(b));
 }
+// One tracker per shown route: a local tick (every 15 s, no network) redraws the countdowns from stored times; the
+// Nonsan TAGO prediction is fetched at most every 90 s while the page is visible. Fukuoka never calls a service here.
+// The returned function stops both timers; a new route, region, language or closing the planner calls it.
 export function trackArrivals(entries,q,cache){
-  const controller=new AbortController(),words=copy[q.lang]||copy.en;
-  let timer;
-  async function refresh(){
-    if(document.hidden||controller.signal.aborted)return;
-    for(const {leg,element} of entries){
-      if(controller.signal.aborted||document.hidden)return;
-      const fallback=scheduled(leg,q)||words[4],bus=busQuery(leg);
-      const date=Date.parse(leg.departAt);
-      const supported=q.region==='nonsan'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight;
-      if(!supported||Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region)){element.textContent=fallback;continue;}
-      const id=JSON.stringify(bus);let cached=cache.get(id);
-      if(!cached||cached.until<=Date.now()){
-        const {data}=await window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-arrivals',region:q.region,bus},signal:controller.signal}).catch(()=>({}));
-        if(controller.signal.aborted)return;
-        cached={data,until:Date.now()+(data?.reason==='provider_auth'?300000:90000)};cache.set(id,cached);
-      }
-      const eta=cached.data?.arrivals?.filter(a=>Number.isFinite(a.seconds)).sort((a,b)=>a.seconds-b.seconds)[0];
-      const remaining=eta?eta.seconds-(Date.now()-Date.parse(cached.data.queriedAt))/1000:NaN;
-      element.textContent=remaining>=0?[Math.ceil(remaining/60)+words[2],String(eta.remainingStops??'').match(/^\d+$/)?eta.remainingStops+words[3]:''].filter(Boolean).join(' · '):fallback;
-      element.dataset.live=String(remaining>=0);
-      if(remaining>=0){
-        const source=element.closest('.travel-card')?.querySelector('.journey-source-body');
+  const controller=new AbortController(),words=copy[q.lang]||copy.en,t=labels(q.lang);
+  let netTimer,tickTimer,subway=null;
+  if(entries.some(e=>e.route?.provider==='fukuoka-subway'&&e.leg.mode==='rail'))
+    loadSubway().then(d=>{subway=d;paint();}).catch(()=>{});
+  const busKey=leg=>JSON.stringify(busQuery(leg));
+  const liveable=leg=>{
+    const bus=busQuery(leg),date=Date.parse(leg.departAt);
+    return q.region==='nonsan'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight&&!(Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region));
+  };
+  function record(e,now){
+    const {leg,route,legIndex}=e;
+    if(leg.mode==='shuttle'&&route)return shuttleRecord(route,legIndex,now);
+    if(route?.provider==='fukuoka-subway'&&leg.mode==='rail')return subway?subwayRecord(subway,route,legIndex,now):null;
+    if(liveable(leg)){
+      const cached=cache.get(busKey(leg));
+      const live=cached&&liveRecord(leg,cached.data,now);
+      if(live)return live;
+      const base=providerRecord(leg);
+      return {...base,liveNote:cached?(cached.data?.reason==='no_match'?'liveNoMatch':cached.data?.reason==='no_arrivals'?'liveNone':cached.data?.ok?'liveNone':'liveFailed'):null};
+    }
+    return providerRecord(leg);
+  }
+  function paint(){
+    if(controller.signal.aborted)return;
+    const now=Date.now();
+    for(const e of entries){
+      const r=record(e,now);
+      if(!r){e.element.textContent=scheduled(e.leg,q)||words[4];continue;}
+      const lines=boardLines(r,now,q,t);
+      if(r.liveNote)lines.splice(lines.length-1,0,{role:'note',text:t(r.liveNote)});
+      e.element.replaceChildren(...lines.map(l=>{const x=document.createElement(l.role==='main'?'strong':'small');x.className='journey-dep-'+l.role;x.textContent=l.text;return x;}));
+      // The planned train can no longer be reached from here: offer a new search from the current time.
+      if(r.catchable===false&&typeof e.refresh==='function'){const b=document.createElement('button');b.type='button';b.className='journey-dep-research';b.textContent=t('reSearch');b.onclick=()=>e.refresh();e.element.append(b);}
+      e.element.dataset.kind=r.kind;e.element.dataset.live=String(r.kind==='realtime');
+      if(r.kind==='realtime'){
+        const source=e.element.closest('.travel-card')?.querySelector('.journey-source-body');
         if(source&&!source.querySelector('[data-arrival-source]')){
           const link=document.createElement('a');link.href='https://www.data.go.kr/data/15098530/openapi.do';link.textContent='TAGO';link.target='_blank';link.rel='noopener noreferrer';link.dataset.arrivalSource='';source.append(link);
         }
       }
-      element.dispatchEvent(new Event('arrival-update'));
+      e.element.dispatchEvent(new Event('arrival-update'));
+    }
+  }
+  async function refresh(){
+    for(const {leg} of entries){
+      if(controller.signal.aborted||document.hidden)return;
+      if(!liveable(leg))continue;
+      const id=busKey(leg),bus=busQuery(leg);let cached=cache.get(id);
+      if(cached&&cached.until>Date.now())continue;
+      const {data}=await window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-arrivals',region:q.region,bus},signal:controller.signal}).catch(()=>({}));
+      if(controller.signal.aborted)return;
+      // A journey whose stops do not match TAGO's stop order is not asked again on this page (it cannot match later).
+      const hold=data?.reason==='no_match'?Infinity:['provider_auth','quota'].includes(data?.reason)?300000:90000;
+      cache.set(id,{data,until:Date.now()+hold});
     }
   }
   let busy=false;
-  async function tick(){if(busy||controller.signal.aborted)return;busy=true;clearTimeout(timer);try{await refresh();}finally{busy=false;if(!controller.signal.aborted)timer=setTimeout(tick,90000);}}
-  document.addEventListener('visibilitychange',tick,{signal:controller.signal});tick();
-  return ()=>{controller.abort();clearTimeout(timer);};
+  async function network(){
+    if(busy||controller.signal.aborted)return;busy=true;clearTimeout(netTimer);
+    try{if(!document.hidden)await refresh();}finally{busy=false;if(!controller.signal.aborted){paint();netTimer=setTimeout(network,90000);}}
+  }
+  function tick(){
+    clearTimeout(tickTimer);if(controller.signal.aborted)return;
+    if(!document.hidden)paint();
+    tickTimer=setTimeout(tick,15000-Date.now()%15000);
+  }
+  // Back from a background tab or sleep: redraw from the real clock at once and renew a stale prediction.
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){paint();network();}},{signal:controller.signal});
+  paint();tick();network();
+  return ()=>{controller.abort();clearTimeout(netTimer);clearTimeout(tickTimer);};
 }

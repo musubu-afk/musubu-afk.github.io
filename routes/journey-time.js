@@ -21,7 +21,8 @@ export function cardTimes(r,q,t,now=Date.now(),info={}){
   const at=v=>timeLabel(v,q,t,now);
   if(x.missed){
     return {x,missed:true,headline:t('needsUpdate'),arrive:'',split:'',facts:[info.transfersText].filter(Boolean),start:'',
-      warn:t('missedRoute').replace('{a}',at(x.boardAt||x.leaveAt))};
+      // Timetable routes are planned again in the browser (next train shown); provider routes need a new search.
+      warn:t('missedRoute').replace('{a}',at(x.boardAt||x.leaveAt))+(r.provider==='fukuoka-subway'?'':' · '+t('missedUnknown'))};
   }
   const facts=[];
   if(info.walkText)facts.push(info.walkText);

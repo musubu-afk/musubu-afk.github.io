@@ -103,7 +103,8 @@ test('time gauge: real parts only, in order, adding up to the total; no gauge wh
   const q=nonsanQ(),now=kst('17:05')+20000;
   const parts=timeSegments(bus407,journeyTimes(bus407,q,now));
   assert.deepEqual(parts.map(p=>p.type==='leg'?p.leg.mode:p.type),['prewait','walk','bus','walk']);
-  const total=parts.reduce((n,p)=>n+p.seconds,0);assert.ok(Math.abs(total-(kst('20:33')-now)/1000)<=1);
+  const total=parts.reduce((n,p)=>n+p.seconds,0);assert.ok(Math.abs(total-(kst('20:33')-now)/1000)<=60,'within the minute rounding');
+  assert.equal(parts[0].seconds,124*60,'pre-wait part = the 2 h 4 min shown in the text');
   // Two rides with a 7-minute wait between them: the wait is its own part.
   const two={legs:[{mode:'bus',durationS:600,departAt:iso(kst('10:00')),arriveAt:iso(kst('10:10'))},{mode:'walk',durationS:180},
     {mode:'bus',durationS:600,departAt:iso(kst('10:20')),arriveAt:iso(kst('10:30'))}]};

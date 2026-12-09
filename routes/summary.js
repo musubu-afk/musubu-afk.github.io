@@ -54,7 +54,8 @@ export function journeyTimes(r,q=null,now=Date.now()){
 export function timeSegments(r,times){
   if(!times||times.missed)return null;
   const legs=r.legs||[],out=[];
-  if(times.preWaitS>=60)out.push({type:'prewait',seconds:times.preWaitS});
+  // Same minutes as the text (minute of leaving − minute of the base), so the gauge label matches the split line.
+  if(times.preWaitS>=60)out.push({type:'prewait',seconds:Number.isFinite(times.preWaitMin)?times.preWaitMin*60:times.preWaitS});
   let clock=Date.parse(times.leaveAt);
   for(const leg of legs){
     if(!number(leg.durationS))return null;

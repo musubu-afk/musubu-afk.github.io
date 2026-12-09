@@ -1,7 +1,9 @@
 // 9단계: the time part of a transit card, shared by the result list, the full-screen list and the detail card.
 // Everything is computed from stored times and the clock (no request). One page clock (15 s) repaints every card,
 // so all routes count down together and a route whose planned start has passed is marked at the same moment.
-import {journeyTimes,timeLabel,timeSegments,minutesText} from './summary.js?v=t9';
+import {journeyTimes,timeLabel,timeSegments,minutesText,tripTransfers} from './summary.js?v=t91';
+import {rideName} from './transit-names.js?v=t91';
+import {modeIcon} from './mode-icons.js?v=bike2';
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
 
@@ -15,12 +17,17 @@ export function rideWord(leg,t){
 
 // Text of the time lines of a card (no DOM): headline, arrival, the pre-departure split, facts, start.
 // info: routeInfo() of the same route (fare, walk, transfers).
+// 9.1단계: the same facts are also given in reading order for the card layout:
+//   level 1  headline (total) · fare · arrive
+//   level 2  ride (main vehicles · boarding time · minutes left) · startLine (set off · transfers)
+//   level 3  detail (route time · wait before leaving · walking · distance)
+// longWait: the wait before leaving is longer than an hour and longer than the trip itself.
 export function cardTimes(r,q,t,now=Date.now(),info={}){
   const x=journeyTimes(r,q,now);
   if(!x)return null;
   const at=v=>timeLabel(v,q,t,now);
   if(x.missed){
-    return {x,missed:true,headline:t('needsUpdate'),arrive:'',split:'',facts:[info.transfersText].filter(Boolean),start:'',
+    return {x,missed:true,headline:t('needsUpdate'),arrive:'',split:'',facts:[info.transfersText].filter(Boolean),start:'',ride:'',startLine:'',detail:'',longWait:'',
       // Timetable routes are planned again in the browser (next train shown); provider routes need a new search.
       warn:t('missedRoute').replace('{a}',at(x.boardAt||x.leaveAt))+(r.provider==='fukuoka-subway'?'':' · '+t('missedUnknown'))};
   }
@@ -30,30 +37,57 @@ export function cardTimes(r,q,t,now=Date.now(),info={}){
   const waitMin=x.totalMin-x.moveMin;
   if(waitMin>0)facts.push(t('waitShort')+' '+minutesText(waitMin,t));
   if(info.transfersText)facts.push(info.transfersText);
-  const first=x.first;
+  const first=x.first,interval=first?.mode==='shuttle'&&first.interval;
   let start;
-  if(first?.mode==='shuttle'&&first.interval)start=t('shuttleFirst').replace('{a}',at(first.departAt));
+  if(interval)start=t('shuttleFirst').replace('{a}',at(first.departAt));
   else start=t('startAt').replace('{a}',at(x.leaveAt))+(x.boardAt?' · '+t('boardAt').replace('{a}',at(x.boardAt)).replace('{m}',rideWord(first,t)):'');
+  // Level 2: which vehicles (names in order, a repeated name once), when to board and how long until then.
+  const names=[];for(const l of (r.legs||[]).filter(l=>l.mode!=='walk')){const n=rideName(l,q.lang,t);if(n&&names.at(-1)!==n)names.push(n);}
+  const left=x.boardAt?Math.floor((Date.parse(x.boardAt)-now)/60000):NaN;
+  const soon=Number.isFinite(left)&&left<90?(left>=1?t('inMinutesShort').replace('{n}',left):left>=0?t('withinMinuteShort'):''):'';
+  const rideParts=[names.slice(0,3).join(' → ')+(names.length>3?' …':''),interval?'':x.boardAt?t('boardAtShort').replace('{a}',at(x.boardAt)):'',interval?'':soon].filter(Boolean),ride=rideParts.join(' · ');
+  const n=tripTransfers(r);
+  const transfers=n===0?t('noTransfer'):Number.isInteger(n)?info.transfersText||t('transfers')+' '+n+t('times'):'';
+  const startLine=[interval?t('shuttleFirst').replace('{a}',at(first.departAt)):t('startAt').replace('{a}',at(x.leaveAt)),transfers].filter(Boolean).join(' · ');
+  const detailParts=[t('routeTime')+' '+minutesText(x.routeMin,t),x.preWaitMin>0?t('preWait')+' '+minutesText(x.preWaitMin,t):'',info.walkText,info.distance].filter(Boolean),detail=detailParts.join(' · ');
+  const longWait=x.preWaitMin>=60&&x.preWaitMin>x.routeMin?t('longWait').replace('{w}',minutesText(x.preWaitMin,t)).replace('{r}',minutesText(x.routeMin,t)).replace('{a}',at(x.leaveAt)):'';
   return {x,missed:false,headline:t('journeyTotal')+' '+minutesText(x.totalMin,t),arrive:t('arriveAt').replace('{a}',at(x.arriveAt)),
-    split:x.preWaitMin>0?t('preWait')+' '+minutesText(x.preWaitMin,t)+' · '+t('routeTime')+' '+minutesText(x.routeMin,t):'',facts,start,warn:''};
+    split:x.preWaitMin>0?t('preWait')+' '+minutesText(x.preWaitMin,t)+' · '+t('routeTime')+' '+minutesText(x.routeMin,t):'',facts,start,warn:'',
+    ride,rideParts,startLine,detail,detailParts,longWait};
 }
 
-// Time gauge: real proportions only (pre-departure wait, each leg, waits before rides). Each part has a text label
-// (shown when wide enough, always in the title), so colour is never the only cue. Hidden from screen readers: the
-// same facts are in the text lines.
+const SVG='http://www.w3.org/2000/svg';
+// Clock face for waiting parts of the gauge (before leaving, at a stop or platform).
+function waitIcon(){const svg=document.createElementNS(SVG,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','travel-mode-icon');
+  const p=document.createElementNS(SVG,'path');p.setAttribute('d','M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 7v5l3.5 2');p.setAttribute('fill','none');p.setAttribute('stroke','currentColor');p.setAttribute('stroke-width','2');p.setAttribute('stroke-linecap','round');svg.append(p);return svg;}
+export function gaugeKind(p){return p.type==='leg'?(p.leg.mode==='rail'&&Array.isArray(p.leg.lines)?'subway':p.leg.mode):p.type;}
+// Time gauge: real proportions only (pre-departure wait, each leg, waits before rides). Each part carries an icon and,
+// when wide enough, its minutes; the name is always in the title, so colour is never the only cue. Hidden from screen
+// readers: the same facts are in the text lines.
+// When the wait before leaving is most of the total (a bus tomorrow morning), the bar shows the route alone and the
+// wait stands before it as a labelled chip ("대기 11시간 56분"): no part is resized, the bar's scale is the route time.
 export function gauge(r,x,t,format){
   const parts=timeSegments(r,x);
   if(!parts?.length)return null;
-  const strip=el('span',null,'journey-gauge');strip.setAttribute('aria-hidden','true');
-  const total=parts.reduce((n,p)=>n+p.seconds,0);
-  for(const p of parts){
-    const kind=p.type==='leg'?(p.leg.mode==='rail'&&Array.isArray(p.leg.lines)?'subway':p.leg.mode):p.type;
+  const all=parts.reduce((n,p)=>n+p.seconds,0);
+  const pre=parts[0]?.type==='prewait'?parts[0]:null,split=pre&&pre.seconds/all>0.5;
+  const shown=split?parts.slice(1):parts;
+  const wrap=el('span',null,'journey-gauge-wrap');wrap.setAttribute('aria-hidden','true');
+  if(split){const chip=el('span',null,'journey-gauge-skip');chip.append(waitIcon(),el('span',format(pre.seconds)));chip.title=t('preWait')+' '+format(pre.seconds);wrap.append(chip);wrap.dataset.split='true';}
+  const strip=el('span',null,'journey-gauge');
+  const total=shown.reduce((n,p)=>n+p.seconds,0);
+  for(const p of shown){
+    const kind=gaugeKind(p);
     const name=p.type==='prewait'?t('preWait'):p.type==='wait'?t('transferWait'):t(kind==='subway'?'ride_subway':p.leg.mode);
-    const share=p.seconds/total,seg=el('span',share>=0.14?format(p.seconds):'');
+    const share=p.seconds/total,seg=el('span');
+    // Icon from 7 % of the bar, icon and minutes from 16 %; narrower parts keep their colour and title only.
+    if(share>=0.07)seg.append(p.type==='leg'?modeIcon(kind==='subway'||kind==='rail'?'rail':kind==='shuttle'?'bus':p.leg.mode):waitIcon());
+    if(share>=0.16)seg.append(el('span',format(p.seconds)));
     seg.dataset.mode=kind;seg.title=name+' '+format(p.seconds);seg.style.flexGrow=String(p.seconds);
     strip.append(seg);
   }
-  return strip;
+  wrap.append(strip);
+  return wrap;
 }
 
 // Fill (or refill) a card's time area. The element keeps its place; only its children change.
@@ -61,19 +95,22 @@ export function paintTimes(box,r,q,t,now,info,{extra=null,gauge:withGauge=false}
   const c=cardTimes(r,q,t,now,info);
   box.replaceChildren();
   if(!c)return null;
-  box.dataset.state=c.missed?'missed':'ok';
-  const head=el('span',null,'journey-time-head');
-  head.append(el('strong',c.headline,'journey-time-total'));
-  if(info.fareText)head.append(el('span',info.fareText,'journey-time-fare'));
-  if(info.childText)head.append(el('span',info.childText,'journey-time-child'));
+  box.dataset.state=c.missed?'missed':c.longWait?'long':'ok';
+  const head=el('span',null,'journey-time-head'),main=el('span',null,'journey-time-headline');
+  main.append(el('strong',c.headline,'journey-time-total'));
+  if(c.arrive)main.append(el('span',c.arrive,'journey-time-arrive'));
+  head.append(main);
+  if(info.fareText||info.childText){const price=el('span',null,'journey-time-price');if(info.fareText)price.append(el('span',info.fareText,'journey-time-fare'));if(info.childText)price.append(el('span',info.childText,'journey-time-child'));head.append(price);}
   box.append(head);
-  if(c.arrive)box.append(el('span',c.arrive,'journey-time-arrive'));
-  if(c.split)box.append(el('small',c.split,'journey-time-split'));
-  if(c.facts.length)box.append(el('small',c.facts.join(' · '),'journey-time-facts'));
+  if(c.longWait)box.append(el('small',c.longWait,'journey-time-long'));
   if(withGauge&&!c.missed){const g=gauge(r,c.x,t,s=>minutesText(Math.max(1,Math.round(s/60)),t));if(g)box.append(g);}
+  // Parts are kept whole when a line wraps ("18:56 탑승 예정" never splits); the separators may break.
+  const joined=(tag,parts,cls)=>{const n=el(tag,null,cls);parts.forEach((p,i)=>{if(i)n.append(' · ');n.append(el('span',p,String(p).length<=18?'journey-nowrap':null));});return n;};
+  if(c.detail&&!c.missed)box.append(joined('small',c.detailParts,'journey-time-split'));
+  if(c.ride){const ride=el('span',null,'journey-time-ride');const first=c.x.first;ride.append(modeIcon(first?.mode==='rail'?'rail':'bus'),joined('span',c.rideParts));box.append(ride);}
   if(c.warn)box.append(el('small','⚠ '+c.warn,'journey-time-warn'));
   if(extra)box.append(...extra(c));
-  if(c.start)box.append(el('small',c.start,'journey-time-start'));
+  if(c.startLine)box.append(el('small',c.startLine,'journey-time-start'));
   return c;
 }
 

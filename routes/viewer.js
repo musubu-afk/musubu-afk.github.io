@@ -1,13 +1,13 @@
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
-import {placePopup} from './route-map-style.js?v=t9';
-import {scheduled} from './live-arrivals.js?v=t9';
+import {placePopup} from './route-map-style.js?v=t91';
+import {scheduled} from './live-arrivals.js?v=t91';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
-import {googleMap} from './google-map.js?v=t9';
-import {naverMap} from './naver-map.js?v=t9';
+import {googleMap} from './google-map.js?v=t91';
+import {naverMap} from './naver-map.js?v=t91';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
-import {makeMap,routeMap} from './map.js?v=t9';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=t9';
+import {makeMap,routeMap} from './map.js?v=t91';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=t91';
 export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
@@ -23,6 +23,8 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const searchPanel=el('section');searchPanel.className='journey-search';if(!point&&!standalone){dlg.classList.add('journey-three');dlg.append(header,searchPanel,panel,canvas,fit);}else dlg.append(header,panel,canvas,fit);canvas.className='travel-canvas';fit.className='travel-fit';
   document.body.append(dlg);dlg.showModal();
   const locate=el('button');locate.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>';
+  // Map-only controls are shown only while a map is on screen (loading or failed: hidden, never over the cards).
+  function mapControls(on){fit.hidden=!on;locate.hidden=!on;}
   const config=window.MUSUBU_MAP_CONFIG||{},routeProvider=r?.provider,regionId=q?.region||region||parkingSearch?.region;
   const provider=chooseJourneyMap(regionId,routeProvider,config);
   canvas.dataset.mapProvider=provider;canvas.dataset.mapState='loading';
@@ -43,21 +45,35 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   const onPick=p=>{if(edit)selectPin(p,edit);};
   let ready;
-  if(provider==='leaflet'){initLeaflet();report('leaflet','fallback');ready=Promise.resolve();}
+  if(provider==='leaflet'){initLeaflet();mapControls(true);report('leaflet','fallback');ready=Promise.resolve();}
   else{
-    function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');
+    function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');mapControls(false);
       const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,'viewer',places):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId,places);g=attempt;
-      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt)report(provider,'ready');}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
+      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt){report(provider,'ready');mapControls(true);}}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
         if(allowRetry && /timeout|network error|tiles not loaded/i.test(error.message)){
           return new Promise(resolve=>setTimeout(resolve,800)).then(()=>{if(dlg.open&&!g){connect(false);return ready;}});
         }
         canvas.dataset.mapError=/authorization/i.test(error.message)?"auth":/quota/i.test(error.message)?"quota":/timeout|network|tiles/i.test(error.message)?"network":"initialization";
-        const msg=el('div');msg.className='journey-map-error';msg.setAttribute('role','status');msg.append(el('strong',(provider==='naver'?'NAVER Maps':'Google Maps')+' · '+t('mapConnectionFailed')),el('p',t('mapRetryNote')));
-        const retry=el('button',t('mapRetry'));retry.type='button';retry.onclick=()=>connect();msg.append(retry);
-        if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();reset();ready=Promise.resolve();report('leaflet','fallback');};msg.append(alternative);}
-        canvas.append(msg);report(provider,'error',String(error?.message||'map unavailable'));
+        // 9.1: a short notice inside the map area only. The route, its cards and steps stay as they are; buttons that
+        // need a map (fit, locate) are hidden until a map is shown again, so nothing floats over the cards.
+        mapControls(false);
+        const msg=el('div');msg.className='journey-map-error';msg.setAttribute('role','status');
+        msg.dataset.provider=provider;msg.append(el('strong',t('mapUnavailableShort')),el('p',navigator.onLine===false?t('mapOffline'):t('mapStepsKept')));
+        const buttons=el('div');buttons.className='journey-map-error-actions';
+        const retry=el('button',t('mapRetry'));retry.type='button';retry.onclick=()=>connect();buttons.append(retry);
+        if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();mapControls(true);reset();ready=Promise.resolve();report('leaflet','fallback');};buttons.append(alternative);}
+        const outside=(r?.externalLinks||[]).find(l=>/^https:\/\/www\.google\.com\/maps\//.test(l.url))||(mq.origin&&mq.destination&&Number.isFinite(mq.destination.lat)?{url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mq.destination.lat+','+mq.destination.lng)}:null);
+        if(outside){const a=el('a',t('mapOpenExternal')+' ↗');a.href=outside.url;a.target='_blank';a.rel='noopener noreferrer';a.className='journey-map-error-link';buttons.append(a);}
+        msg.append(buttons);canvas.append(msg);report(provider,'error',String(error?.message||'map unavailable'));
       });}connect();
   }
+  // 9.1: tapping a route marker points to its step (start, boarding, alighting, arrival) in the list beside the map.
+  canvas.addEventListener('journey-pin',e=>{const d=e.detail||{};
+    const row=d.kind==='start'?panel.querySelector('.journey-depart'):d.kind==='end'?[...panel.querySelectorAll('.journey-terminal')].at(-1)
+      :panel.querySelector((d.position==='alighting'?'.journey-alight':'.journey-ride')+'[data-leg="'+d.legIndex+'"]');
+    if(!row)return;const box=row.closest('details');if(box)box.open=true;
+    for(const x of panel.querySelectorAll('.journey-step-focus'))x.classList.remove('journey-step-focus');
+    row.classList.add('journey-step-focus');if(dlg.dataset.mobileSheet!=='peek')row.scrollIntoView({block:'nearest',behavior:'smooth'});});
   let edit=null,pin=null,selection=0,parkingGroup=null;
   let selectPin,restoreForm,submitted=false,mobileLayout=null;
   if(point&&bindForm)restoreForm=bindForm(panel);
@@ -87,9 +103,23 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
       // Same time block as the result card (total, arrival, pre-departure wait, start), repainted by the planner's clock.
       const block=info?.times&&timeBlock?timeBlock(n):null;
       if(block){metrics.remove();b.insertBefore(block,chevron);}
-      else if(q.mode==='transit'&&ride?.departAt&&!info?.times)b.append(el('small',scheduled(ride,q)));if(opt?.timing==='average'){const avg=el('small',t('averageCard'));avg.className='journey-option-extra';b.append(avg);}if(info?.cost&&!block){const cost=el('small',info.cost);cost.className='journey-option-extra';b.append(cost);}if(info?.routeText){const road=el('small',info.routeText);road.className='journey-option-extra';b.append(road);}b.onclick=()=>{if(n!==index)onOption(n);};results.append(b);}}
+      else if(q.mode==='transit'&&ride?.departAt&&!info?.times)b.append(el('small',scheduled(ride,q)));if(opt?.timing==='average'){const avg=el('small',t('averageCard'));avg.className='journey-option-extra';b.append(avg);}if(info?.cost&&!block){const cost=el('small',info.cost);cost.className='journey-option-extra';b.append(cost);}if(info?.routeText&&!block){const road=el('small',info.routeText);road.className='journey-option-extra';b.append(road);}if(n===index){const on=el('span','✓ '+t('selectedRoute'));on.className='journey-option-selected';tag.append(on);}b.onclick=()=>{if(n!==index)onOption(n);};results.append(b);}syncPager(true);}
+    // 9.1 mobile: the routes are a swipe row; a pager says how many there are, which one is in view, and moves by one.
+    const pager=el('div');pager.className='journey-route-pager';const prev=el('button','‹'),count=el('span'),next=el('button','›');
+    prev.type=next.type='button';prev.setAttribute('aria-label',t('prevRoute'));next.setAttribute('aria-label',t('nextRoute'));prev.title=t('prevRoute');next.title=t('nextRoute');
+    count.className='journey-route-count';count.setAttribute('aria-live','polite');pager.append(prev,count,next);pager.hidden=options.length<2;
+    const cardsIn=()=>[...results.children];
+    function inView(){const list=cardsIn();if(!list.length)return 0;const x=results.scrollLeft+8;let best=0;list.forEach((c,i)=>{if(c.offsetLeft-list[0].offsetLeft<=x)best=i;});return best;}
+    // A new viewer is laid out after this runs: wait a few frames so the chosen card can be scrolled into view.
+    function syncPager(jump=false,tries=12){const list=cardsIn();if(!list.length)return;
+      if(jump&&!results.clientWidth&&tries>0){requestAnimationFrame(()=>syncPager(true,tries-1));return;}
+      if(jump&&results.scrollWidth>results.clientWidth+1){const on=list.findIndex(c=>c.getAttribute('aria-pressed')==='true');if(on>0)results.scrollLeft=list[on].offsetLeft-list[0].offsetLeft;}
+      const i=inView();count.replaceChildren(el('strong',t('routePager').replace('{i}',i+1).replace('{n}',list.length)),el('small',t('routePagerHint')));prev.disabled=i===0;next.disabled=i>=list.length-1;}
+    function go(step){const list=cardsIn(),i=Math.max(0,Math.min(list.length-1,inView()+step));results.scrollTo({left:list[i].offsetLeft-list[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+    prev.onclick=()=>go(-1);next.onclick=()=>go(1);
+    let pagerFrame=0;results.addEventListener('scroll',()=>{cancelAnimationFrame(pagerFrame);pagerFrame=requestAnimationFrame(()=>syncPager());},{passive:true});
     // One route: no sort tabs (nothing to compare). Distance sorting only when every route has a known distance.
-    if(options.length){const transit=q.mode==='transit'&&routeOptions.some(o=>'rankS' in o);if(options.length>1)for(const [key,label] of [['',t('foundRoutes')+' '+options.length],[transit?'rankS':'durationS',t('fast')],...(routeOptions.length&&routeOptions.every(o=>Number.isFinite(o.distanceM))?[['distanceM',t('short')]]:[]),...(q.mode==='transit'?[[transit?'rankTransfers':'transfers',t('few')]]:[])]){const b=el('button',label);b.setAttribute('aria-pressed',String(!key));b.onclick=()=>{for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b));renderList(key);};filters.append(b);}routeList.classList.toggle('journey-single-route',options.length===1);routeList.append(filters,results);renderList('');searchPanel.append(routeList);}
+    if(options.length){const transit=q.mode==='transit'&&routeOptions.some(o=>'rankS' in o);if(options.length>1)for(const [key,label] of [['',t('foundRoutes')+' '+options.length],[transit?'rankS':'durationS',t('fast')],...(routeOptions.length&&routeOptions.every(o=>Number.isFinite(o.distanceM))?[['distanceM',t('short')]]:[]),...(q.mode==='transit'?[[transit?'rankTransfers':'transfers',t('few')]]:[])]){const b=el('button',label);b.setAttribute('aria-pressed',String(!key));b.onclick=()=>{for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b));renderList(key);};filters.append(b);}routeList.classList.toggle('journey-single-route',options.length===1);routeList.append(filters,pager,results);renderList('');searchPanel.append(routeList);}
     const tabs=el('div');tabs.className='journey-detail-tabs';const detailPane=el('section');detailPane.className='journey-detail-pane';const parkingPane=el('section');parkingPane.className='journey-parking-pane';const visitPane=el('section');visitPane.className='journey-visit-pane';if(content)detailPane.append(content);if(q.destination.accessNote)detailPane.append(el('small',q.destination.accessNote));const visit=panel.querySelector(':scope > details');if(visit){visit.remove();}else visitPane.append(el('p',t('noVisit')));const groups=[['routeTab',detailPane],...(q.mode==='car'?[['lot',parkingPane]]:[]),...[]];for(const [name,pane] of groups){const b=el('button',t(name));b.setAttribute('aria-pressed',String(name==='routeTab'));b.onclick=()=>{for(const [,p] of groups)p.hidden=p!==pane;for(const x of tabs.children)x.setAttribute('aria-pressed',String(x===b));};pane.hidden=name!=='routeTab';tabs.append(b);panel.append(pane);}heading.remove();panel.prepend(tabs);if(groups.length===1){tabs.replaceChildren(el('h3',t('steps')));}
     // Responsive layout relocates the same route list.
     if(r.externalLinks?.length){const external=el('div');external.className='journey-external';for(const l of r.externalLinks){const a=el('a',l.label+' ↗');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';external.append(a);}detailPane.append(external);}

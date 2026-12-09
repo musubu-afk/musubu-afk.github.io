@@ -1,4 +1,4 @@
-import {rideName} from './transit-names.js?v=t9';
+import {rideName} from './transit-names.js?v=t91';
 export const routeOutline='#5FA674';
 const routeFill='#7FBF90';
 
@@ -32,7 +32,9 @@ export function routePins(q,route,t){
       if(coordinate?.length!==2||!coordinate.every(Number.isFinite))continue;
       const named=leg.mode==='shuttle'||(leg.mode==='rail'&&leg.lines?.length&&route.provider==='fukuoka-subway');
       const label=position==='boarding'&&(named||leg.label)?role+' · '+(named?rideName(leg,q.lang,t):leg.label.split(/[（(]/)[0]):role;
-      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,label,name,legIndex:i,position,kind:'stop'});
+      // Short bus number for the map label ("탑승 407"); full line names stay in label/title and the step list.
+      const line=leg.mode==='bus'&&leg.label?leg.label.split(/[（(]/)[0].trim():'';
+      pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,label,name,legIndex:i,position,kind:'stop',line:line.length<=6?line:''});
     }
   }
   return pins;
@@ -44,7 +46,7 @@ export function routePins(q,route,t){
 // of its first pin, unchanged; the others are not moved, only drawn together. Transit markers get step numbers.
 const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 function gap(a,b){const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000;}
-export function mapPins(q,pins,{within=40}={}){
+export function mapPins(q,pins,{within=40,t=null}={}){
   const ordered=[pins[0],...pins.slice(2),pins[1]].filter(Boolean),groups=[];
   for(const pin of ordered){
     // Only neighbouring steps merge, so the numbering stays in journey order.
@@ -52,10 +54,16 @@ export function mapPins(q,pins,{within=40}={}){
     if(last&&ok(pin)&&last.some(p=>ok(p)&&gap(p.point,pin.point)<=within))last.push(pin);else groups.push([pin]);
   }
   const numbered=q.mode==='transit'&&groups.length>2;
+  // 9.1: the map label is one short word (출발 · 탑승 407 · 환승 · 하차 · 도착) so it does not cover the map; the line,
+  // station and role of every merged step stay in `full` (marker title / screen readers) and in the step list.
   return groups.map((g,i)=>{
     const lead=g.find(p=>p.kind==='start')||g.find(p=>p.kind==='end')||g[0];
-    const text=[...new Set(g.map(p=>p.label||p.role))].join(' · ');
-    return {...lead,label:(numbered?CIRCLED[i]+' ':'')+text,members:g.length>1?g:undefined,step:i+1};
+    const start=g.find(p=>p.kind==='start'),end=g.find(p=>p.kind==='end');
+    const change=!start&&!end&&g.some(p=>p.position==='alighting')&&g.some(p=>p.position==='boarding');
+    const one=p=>p.position==='boarding'&&p.line?p.role+' '+p.line:p.role;
+    const text=start?start.role:end?end.role:change?(t?t('pin_transfer'):[...new Set(g.map(p=>p.role))].join(' · ')):one(g[0]);
+    const full=g.map(p=>[p.label||p.role,p.kind==='stop'?p.name:''].filter(Boolean).join(' · ')).join(' / ')+(lead.kind!=='stop'&&lead.name?' · '+lead.name:'');
+    return {...lead,label:(numbered?CIRCLED[i]+' ':'')+text,full,members:g.length>1?g:undefined,step:i+1};
   });
 }
 // Move label boxes in screen pixels. The pins keep the provider's geographic coordinates.

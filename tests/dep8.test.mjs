@@ -133,7 +133,8 @@ test('shuttle record: interval hours are a headway estimate with no countdown an
   assert.equal(rec.kind,'headway_estimate');
   const lines=boardLines(rec,at('10:00'),QK,ko).map(l=>l.text);
   assert.equal(lines[0],'공식 배차 간격 약 5~6분');
-  assert.equal(lines[1],'예상 대기 0~6분 · 예상 탑승 약 10분');
+  // 9.1 (spec 6-3): the free fare is part of the shuttle line.
+  assert.equal(lines[1],'예상 대기 0~6분 · 예상 탑승 약 10분 · 무료');
   assert.ok(lines.every(x=>!/분 후|곧|まもなく|soon/.test(x)));
   // Listed hours: official time with a countdown and the basis note.
   const late={...leg,departAt:new Date(at('21:20')).toISOString(),arriveAt:new Date(at('21:30')).toISOString()};
@@ -265,6 +266,6 @@ test('rail card buttons outrank the generic .visit-info link colour (white text 
   assert.match(css,/\.journey-rail-card a\.journey-rail-cta\{[^}]*color:white[^}]*text-decoration:none/);
   assert.match(css,/\.journey-rail-card a\.journey-rail-link\{[^}]*text-decoration:none/);
   assert.doesNotMatch(css,/(^|\})a\.journey-rail-(cta|link)\{/m);
-  assert.match(visit,/routes\.css\?v=t9/);
-  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=t9/);
+  assert.match(visit,/routes\.css\?v=t91/);
+  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=t91/);
 });

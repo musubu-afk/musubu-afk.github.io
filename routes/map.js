@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=t9';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=t91';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -82,7 +82,7 @@ export function routeMap(node,q,result,t,places=[]) {
   }
   map.setPlaceParking=points=>{parking=points;refreshPlaces();};
   map.on('unload',()=>{nearby.clear();closePlacePopup(node);});
-  for(const spec of mapPins(q,pins)){
+  for(const spec of mapPins(q,pins,{t})){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
@@ -91,6 +91,8 @@ export function routeMap(node,q,result,t,places=[]) {
   }
   let selectedStop;
   function select(spec,pan=false){
+    // 9.1: the viewer follows a marker tap in the step list (same event for every map provider).
+    if(!pan)node.dispatchEvent(new CustomEvent('journey-pin',{detail:{kind:spec.kind,legIndex:spec.legIndex,position:spec.position}}));
     selectedStop?.remove();selectedStop=null;
     if(pan||spec.kind==='stop')map.panTo(point(spec.point));
     if(spec.kind==='stop'){

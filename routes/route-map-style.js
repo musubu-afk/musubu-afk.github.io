@@ -1,3 +1,4 @@
+import {rideName} from './transit-names.js?v=ux71';
 export const routeOutline='#5FA674';
 const routeFill='#7FBF90';
 
@@ -29,23 +30,48 @@ export function routePins(q,route,t){
   for(const [i,leg] of legs.entries()){
     for(const [coordinate,name,role,position] of [[leg.boardPoint,leg.board,t('board'),'boarding'],[leg.alightPoint,leg.alight,t('alight'),'alighting']]){
       if(coordinate?.length!==2||!coordinate.every(Number.isFinite))continue;
-      const label=position==='boarding'&&leg.label?role+' · '+leg.label.split(/[（(]/)[0]:role;
+      const named=leg.mode==='shuttle'||(leg.mode==='rail'&&leg.lines?.length&&route.provider==='fukuoka-subway');
+      const label=position==='boarding'&&(named||leg.label)?role+' · '+(named?rideName(leg,q.lang,t):leg.label.split(/[（(]/)[0]):role;
       pins.push({point:{lat:coordinate[1],lng:coordinate[0]},role,label,name,legIndex:i,position,kind:'stop'});
     }
   }
   return pins;
 }
 
+// Map markers for the route: pins in journey order (start, each boarding and alighting, arrival). Pins of different
+// steps at practically the same place (the international terminal start and its shuttle stop; the last alighting
+// station and an arrival at it) become one marker whose label names both steps. Each marker keeps the coordinate
+// of its first pin, unchanged; the others are not moved, only drawn together. Transit markers get step numbers.
+const CIRCLED='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+function gap(a,b){const r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)*r/2),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371000;}
+export function mapPins(q,pins,{within=40}={}){
+  const ordered=[pins[0],...pins.slice(2),pins[1]].filter(Boolean),groups=[];
+  for(const pin of ordered){
+    // Only neighbouring steps merge, so the numbering stays in journey order.
+    const last=groups.at(-1),ok=p=>Number.isFinite(p?.point?.lat)&&Number.isFinite(p?.point?.lng);
+    if(last&&ok(pin)&&last.some(p=>ok(p)&&gap(p.point,pin.point)<=within))last.push(pin);else groups.push([pin]);
+  }
+  const numbered=q.mode==='transit'&&groups.length>2;
+  return groups.map((g,i)=>{
+    const lead=g.find(p=>p.kind==='start')||g.find(p=>p.kind==='end')||g[0];
+    const text=[...new Set(g.map(p=>p.label||p.role))].join(' · ');
+    return {...lead,label:(numbered?CIRCLED[i]+' ':'')+text,members:g.length>1?g:undefined,step:i+1};
+  });
+}
 // Move label boxes in screen pixels. The pins keep the provider's geographic coordinates.
 export function arrangeLabels(canvas){
   const area=canvas.getBoundingClientRect(),used=[];
-  for(const label of canvas.querySelectorAll('.journey-pin-label')){
-    label.style.translate='none';
+  const all=[...canvas.querySelectorAll('.journey-pin-label')],main=l=>l.classList.contains('start')||l.classList.contains('end');
+  for(const label of [...all.filter(main),...all.filter(l=>!main(l))]){
+    label.style.translate='none';label.classList.remove('journey-pin-label-muted');
     const box=label.getBoundingClientRect();
     if(box.right<area.left||box.left>area.right||box.bottom<area.top||box.top>area.bottom)continue;
     const x=Math.max(area.left+4,Math.min(box.left,area.right-box.width-4));
     const candidates=[0,-1,1,-2,2].map(n=>Math.max(area.top+4,Math.min(box.top+n*(box.height+4),area.bottom-box.height-4)));
-    const y=candidates.find(y=>used.every(b=>x>=b.right||x+box.width<=b.left||y>=b.bottom||y+box.height<=b.top))??candidates[0];
+    const free=candidates.find(y=>used.every(b=>x>=b.right||x+box.width<=b.left||y>=b.bottom||y+box.height<=b.top));
+    // Zoomed out, a stop label that cannot be placed without covering another is hidden until the map is zoomed in.
+    if(free===undefined&&!main(label)){label.classList.add('journey-pin-label-muted');continue;}
+    const y=free??candidates[0];
     label.style.translate=(x-box.left)+'px '+(y-box.top)+'px';
     used.push({left:x,right:x+box.width,top:y,bottom:y+box.height});
   }

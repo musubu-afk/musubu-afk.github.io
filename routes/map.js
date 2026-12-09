@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=journey-poi1';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=ux71';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -82,7 +82,7 @@ export function routeMap(node,q,result,t,places=[]) {
   }
   map.setPlaceParking=points=>{parking=points;refreshPlaces();};
   map.on('unload',()=>{nearby.clear();closePlacePopup(node);});
-  for(const spec of pins){
+  for(const spec of mapPins(q,pins)){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
     L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)

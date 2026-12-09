@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=journey-poi1';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=ux71';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -63,11 +63,15 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     overlay.draw=()=>{
       const point=overlay.getProjection().fromLatLngToDivPixel(new gm.LatLng(spec.point));
       if(point){button.style.left=point.x+'px';button.style.top=point.y+'px';}
+      queueArrange();
     };
     overlay.onRemove=()=>button.remove();
     overlay.setMap(map);overlays.push(overlay);
     return overlay;
   }
+  // Labels are placed once the markers are drawn (they can be added after the map's first 'idle').
+  let arranging=false;
+  function queueArrange(){if(arranging)return;arranging=true;requestAnimationFrame(()=>{arranging=false;if(active)arrangeLabels(canvas);});}
   function addPlace(spec){
     const button=placeMarker(spec),overlay=new gm.OverlayView();
     gm.OverlayView.preventMapHitsAndGesturesFrom(button);
@@ -116,7 +120,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
         line(path.coordinates,path.color,path.dotted,width,!path.dotted);
       }
       const pins=routePins(q,r,t);placePins=pins.map(spec=>spec.point);
-      for(const spec of pins)marker(spec);
+      for(const spec of mapPins(q,pins))marker(spec);
     }
     if(places.length){
       nearbyProjection=new gm.OverlayView();

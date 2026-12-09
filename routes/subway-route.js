@@ -83,7 +83,7 @@ function shuttleLeg(from,ready,lang){
   const [a,b]=from==='international'?[INTL,DOM]:[DOM,INTL];
   // Names in every language travel with the leg, so a language switch relabels it without a new search.
   const i18n=Object.fromEntries(['ko','ja','en'].map(l=>[l,{label:SHUTTLE_LABEL[l],board:name(a,l),alight:name(b,l)}]));
-  return {mode:'shuttle',role:'shuttle',...(i18n[lang]||i18n.ja),i18n,boardPoint:[a.lng,a.lat],alightPoint:[b.lng,b.lat],
+  return {mode:'shuttle',role:'shuttle',from,...(i18n[lang]||i18n.ja),i18n,boardPoint:[a.lng,a.lat],alightPoint:[b.lng,b.lat],
     departAt:new Date(s.departAt).toISOString(),arriveAt:new Date(s.arriveAt).toISOString(),
     durationS:RIDE_S,distanceM:null,geometry:null,fare:0,estimated:true,interval:s.interval,nextDay:!!s.nextDay,
     agencies:[{name:lang==='en'?'Fukuoka Airport':'福岡空港',uri:SHUTTLE_SOURCE.url}]};
@@ -95,12 +95,17 @@ function finish(option,legs,start,end){
   return {...option,legs,rideS:(Number.isFinite(option.rideS)?option.rideS:0)+RIDE_S,leaveAt:new Date(start).toISOString(),arrivalAt:new Date(end).toISOString(),durationS:Math.round((end-start)/1000),
     distanceM:null,shuttle:true,walkFaster:false,key:(option.key||'')+'|shuttle'};
 }
+// When the trip starts at a shuttle stop, the time to leave is the same base as a subway trip's leaveAt: for a listed
+// departure (6時, 19–23時) the bus time minus any walk before it; in the 5–6 minute interval hours the departure is only
+// an estimate, so the search time is kept and the wait of up to 6 minutes stays in the total.
+function shuttleStart(leg,ready,walkS=0){return leg.interval?ready-walkS*1000:Date.parse(leg.departAt)-walkS*1000;}
 function shuttleOnly(q,from){
   const leave=Date.parse(q.departureTime);
   const before=from==='domestic'?[terminalWalk()]:[];
   const leg=shuttleLeg(from,leave+before.length*TERMINAL_S*1000,q.lang);
   return finish({ok:true,provider:SUBWAY_PROVIDER,timing:'schedule',fare:0,childFare:0,currency:'JPY',transfers:0,
-    alternatives:[],walkUnconfirmed:false,warnings:[],shuttleOnly:true,queriedAt:new Date().toISOString()},[...before,leg],leave,Date.parse(leg.arriveAt));
+    alternatives:[],walkUnconfirmed:false,warnings:[],shuttleOnly:true,queriedAt:new Date().toISOString()},[...before,leg],
+    shuttleStart(leg,leave+before.length*TERMINAL_S*1000,before.length*TERMINAL_S),Date.parse(leg.arriveAt));
 }
 // With the shuttle in front, later trains on the same stations look the same to the visitor: keep the first of each.
 function distinct(options){
@@ -120,7 +125,7 @@ export async function subwayRoute(q,opts={}){
     const leg=shuttleLeg('international',leave,q.lang);
     const inner=await subwayCore({...q,origin:domPoint,departureTime:leg.arriveAt},opts);
     if(!inner.ok)return {...inner,airportShuttle:'international'};
-    const [main,...alts]=distinct([inner,...(inner.alternatives||[])]).map(o=>finish(o,[leg,...o.legs],leave,Date.parse(o.arrivalAt)));
+    const [main,...alts]=distinct([inner,...(inner.alternatives||[])]).map(o=>finish(o,[leg,...o.legs],shuttleStart(leg,leave),Date.parse(o.arrivalAt)));
     return {...main,alternatives:alts,walkUnconfirmed:inner.walkUnconfirmed,ok:true};
   }
   // To the international terminal: subway to the domestic terminal, a short walk to its shuttle stop, then the next bus.

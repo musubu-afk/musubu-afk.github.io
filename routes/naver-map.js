@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon} from './route-map-style.js?v=journey-poi1';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon} from './route-map-style.js?v=ux71';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -82,7 +82,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
         line(path.coordinates,path.color,width,path.dotted);
       }
       const pins=routePins(q,r,t);placePins=pins.map(spec=>spec.point);
-      for(const spec of pins)routeMarker(spec);
+      for(const spec of mapPins(q,pins))routeMarker(spec);
       if(paths.some(path=>!path.dotted)){
         const draw=()=>{
           arrows.forEach(m=>m.setMap(null));

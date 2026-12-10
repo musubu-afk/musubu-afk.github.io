@@ -1105,3 +1105,8 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .route-planner .journey-port-plan,.travel-viewer .journey-port-plan{font-size:.85rem;background:#f3f7f4;border-radius:8px;padding:6px 8px}
 @media (pointer:coarse){.route-planner .journey-port-actions button,.route-planner .journey-port-toggle,.travel-viewer .journey-port-actions button,.travel-viewer .journey-port-toggle{min-height:44px}}
 .travel-canvas button.journey-poi-marker.bikeport{background:#1f7a4a;color:white;border-color:white}
+
+/* 2차 B-2 · municipal bicycle parking (text only). */
+.route-planner .journey-bike-parking,.travel-viewer .journey-bike-parking{display:grid;gap:4px;padding:10px 12px;border:1px solid #d9e3dc;border-radius:12px;background:white}
+.route-planner .journey-park-row,.travel-viewer .journey-park-row{display:grid;gap:2px;padding-top:4px}
+.route-planner .journey-park-note,.travel-viewer .journey-park-note{color:#5a665e}

@@ -179,7 +179,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     field.setAttribute('aria-activedescendant',rows[activeIndex].id);if(scroll)rows[activeIndex].scrollIntoView({block:'nearest'});
   }
   function syncActions(){actionIcon(originAction,input.value?'clear':'locate',input.value?t('clearFrom'):t('location'));actionIcon(destAction,destInput.value?'clear':'search',destInput.value?t('clearTo'):t('to'));}
-  function choose(p){geoVersion++;if(field===input){origin=p;field.value=p.name;}else{editedDestination=destinationPick(p,place.id);field.value=editedDestination?p.name:destination.name;parking.hidden=!!editedDestination;}clear();hidePanel();}
+  let originalInput='';
+  const editingMobile=()=>input.closest('dialog')?.classList.contains('journey-mobile-edit')&&!floatMedia.matches;
+  function choose(p){const auto=editingMobile();geoVersion++;if(field===input){origin=p;field.value=p.name;}else{editedDestination=destinationPick(p,place.id);field.value=editedDestination?p.name:destination.name;parking.hidden=!!editedDestination;}clear();hidePanel();if(auto&&!go.disabled)runAgain();}
   function empty(target){target.value='';target.dispatchEvent(new Event('input'));target.focus();}
   originAction.onclick=e=>{e.preventDefault();field=input;if(input.value)empty(input);else gps.click();};
   destAction.onclick=e=>{e.preventDefault();empty(destInput);};
@@ -189,8 +191,14 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     // output: in the view only its failure aids show (JR card, bike notes); result cards are hidden there by CSS.
     const controls=[modeBar,endpoints,timeBox,panel,tollOption,go,status,output];
     const wrapper=node('section',null,'route-planner route-viewer-form');
+    originalInput=input.value;
+    const restoreNames=()=>{geoVersion++;controller?.abort();clearTimeout(typing);input.value=origin?.name||originalInput;destInput.value=editedDestination?.name||destination.name;syncActions();hidePanel();};
+    const swap=button('⇅');swap.className='mobile-swap';swap.setAttribute('aria-label',({ko:'출발지·도착지 교환',ja:'出発地と目的地を入れ替え',en:'Swap origin and destination'})[lang]);
+    swap.onclick=()=>{restoreNames();const ends=currentEnds();if(!ends.origin||!ends.destination)return;origin=ends.destination;editedDestination=destinationPick(ends.origin,place.id);restoreNames();parking.hidden=!!editedDestination;clear();runAgain();};
+    wrapper.addEventListener('pointerdown',e=>{if(editingMobile()&&e.target.closest('.travel-mode-bar,.journey-time-mode,.journey-toll-option'))restoreNames();},true);
+    endpoints.append(swap);host.addEventListener('mobile-edit-cancel',restoreNames);
     wrapper.append(...controls);host.prepend(wrapper);
-    return ()=>{root.prepend(...controls);wrapper.remove();};
+    return ()=>{if(editingMobile())restoreNames();swap.remove();host.removeEventListener('mobile-edit-cancel',restoreNames);root.prepend(...controls);wrapper.remove();};
   }
   function runAgain(){reopen=true;go.click();}
   // Preview: in the full-screen view on its map (the same map object; nothing is selected); in the place detail a
@@ -224,10 +232,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   const localMatches=query=>rankLocal(choices.filter(p=>matchesQuery(p,query)),query);
   for(const control of [input,destInput]){
     control.setAttribute('role','combobox');control.setAttribute('aria-autocomplete','list');control.setAttribute('aria-controls',matchesBox.id);control.setAttribute('aria-expanded','false');
-    control.onfocus=control.onclick=e=>{if(quietFocus&&e.type==='focus')return;if(field!==control){geoVersion++;controller?.abort();if(!panel.hidden)setOpen(false);}field=control;openPanel();showMatches(localMatches(field.value));addressSearch.disabled=field.value.trim().length<2;};
+    control.onfocus=control.onclick=e=>{if(quietFocus&&e.type==='focus')return;if(field!==control){if(editingMobile())field.value=field===input?origin?.name||originalInput:editedDestination?.name||destination.name;geoVersion++;controller?.abort();if(!panel.hidden)setOpen(false);}field=control;openPanel();showMatches(localMatches(field.value));addressSearch.disabled=field.value.trim().length<2;};
     // Registered places only while typing (no network); the address search runs only when asked (button or Enter
     // when nothing registered matches). A short pause groups fast keystrokes.
-    control.oninput=e=>{field=control;geoVersion++;if(field===input)origin=null;else editedDestination=null;clear();openPanel();if(e.isComposing)return;clearTimeout(typing);typing=setTimeout(()=>showMatches(localMatches(field.value)),90);};
+    control.oninput=e=>{field=control;geoVersion++;if(!editingMobile()){if(field===input)origin=null;else editedDestination=null;clear();}else{controller?.abort();syncActions();addressSearch.disabled=field.value.trim().length<2;}openPanel();if(e.isComposing)return;clearTimeout(typing);typing=setTimeout(()=>showMatches(localMatches(field.value)),90);};
     control.oncompositionend=()=>showMatches(localMatches(field.value));
     control.onkeydown=e=>{
       if(e.isComposing||e.keyCode===229)return;
@@ -242,7 +250,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   addressSearch.onclick=async()=>{
     const query=field.value.trim();
     if(query.length<2||addressSearch.disabled)return;
-    clear();const ticket=version;controller=new AbortController();const {signal}=controller;
+    if(editingMobile())controller?.abort();else clear();const ticket=version;controller=new AbortController();const {signal}=controller;
     addressSearch.disabled=true;showMatches([],{note:t('addressLoading')});
     try{
       const local=rankLocal(choices.filter(p=>matchesQuery(p,query)),query);
@@ -265,8 +273,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       }
       if(signal.aborted)return;
       showMatches(matches,{provider:!local.length,note:matches.length?'':t('noAddresses')});
-    }catch{if(ticket===version)showMatches([],{note:t('addressFailed')});}
-    finally{if(ticket===version){controller=null;addressSearch.disabled=false;}}
+    }catch{if(ticket===version&&!signal.aborted)showMatches([],{note:t('addressFailed')});}
+    finally{if(ticket===version&&controller?.signal===signal){controller=null;addressSearch.disabled=false;}}
   };
 
   gps.onclick=()=>{
@@ -698,7 +706,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         function expand(mobileState){selectRoute(index);viewIndex=index;const body=node('div',null,'travel-card'),kept=[];for(const child of [...card.children]){if(child===detail||child===source||child.tagName==='BUTTON')continue;if(child.classList.contains('journey-keep')){const mark=document.createComment('');child.replaceWith(mark);kept.push([mark,child]);body.append(child);}else body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);if(source.hasChildNodes())body.append(source);detail.open=true;
           let next;
-          viewer=openViewer({q,r,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),timeBlock:i=>{const p=painters[i];if(!p||!journeyTimes(routes[i]&&{...r,...routes[i]},q))return null;const b=node('span',null,'journey-time-block');b.dataset.timeKey=p.key;p.box(b,Date.now());return b;},options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
+          viewer=openViewer({q,r,pageClock,arrivalCache,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),timeBlock:i=>{const p=painters[i];if(!p||!journeyTimes(routes[i]&&{...r,...routes[i]},q))return null;const b=node('span',null,'journey-time-block');b.dataset.timeKey=p.key;p.box(b,Date.now());return b;},options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
         openers.push(expand);
         }
       }else {

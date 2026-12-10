@@ -10,7 +10,7 @@ import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
 import {makeMap,routeMap} from './map.js?v=u11';
 import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=u11';
 import {linkBar} from './link-bar.js?v=u1';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null,knownPlaces=[],pickField=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null,knownPlaces=[],arrivalCache,pageClock,pickField=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
@@ -175,7 +175,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(r.externalLinks?.length){const bar=linkBar(r.externalLinks,{t,label:l=>l.labelKey?t(l.labelKey):l.label,
       notes:[q.region==='fukuoka'&&q.mode==='transit'&&r.legs?.length?t('railSecondaryNote'):'',q.timeMode==='depart'?t('externalNoTime'):'']});
       if(bar){const external=el('div');external.className='journey-external';external.append(el('strong',t('external')),bar);detailPane.append(external);}}
-    mobileLayout=mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options,index,routeOptions,routeInfo,initialState:mobileState,onLayout:()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();}});
+    mobileLayout=mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options,index,routeOptions,routeInfo,initialState:mobileState,onOption,arrivalCache,pageClock,onLayout:()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();}});
     if(q.mode==='car'){
       const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
       if(parkingInfo?.summary){const summary=el('p',parkingInfo.summary);summary.className='journey-parking-summary';parkingPane.append(summary);}

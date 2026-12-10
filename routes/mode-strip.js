@@ -1,5 +1,5 @@
 // 사용자 검수 1차: the travel-mode row (transit · bike · walk · car), not the route cards.
-// When the modes do not fit, thin chevrons show only on the side that has more; the row also scrolls by mouse drag,
+// When the modes do not fit, thin chevrons show only on the side that has more (1.1: beside the row, not over it); the row also scrolls by mouse drag,
 // trackpad / wheel, touch swipe and keyboard. A drag never selects a mode (so it never starts a route search):
 // the click that ends a drag is swallowed. Arrow keys move the focus between modes; Enter or Space selects.
 const ns='http://www.w3.org/2000/svg';
@@ -27,7 +27,7 @@ export function modeStrip(bar,row,t,{drag=6}={}){
   prev.onclick=()=>page(-1);next.onclick=()=>page(1);
   function reveal(b,behavior='auto'){
     if(!b||row.scrollWidth<=row.clientWidth+1)return sync();
-    const left=b.offsetLeft-row.offsetLeft,right=left+b.offsetWidth,pad=28;
+    const left=b.offsetLeft-row.offsetLeft,right=left+b.offsetWidth,pad=16;
     if(left-pad<row.scrollLeft)row.scrollTo({left:Math.max(0,left-pad),behavior});
     else if(right+pad>row.scrollLeft+row.clientWidth)row.scrollTo({left:right+pad-row.clientWidth,behavior});
     sync();

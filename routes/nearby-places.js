@@ -1,4 +1,4 @@
-import {stations} from './service.js';
+import {stations} from './service.js?v=u11';
 
 const minZoom=14,maxMarkers=12;
 const projectionDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

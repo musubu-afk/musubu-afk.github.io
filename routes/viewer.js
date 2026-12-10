@@ -1,15 +1,16 @@
-import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
-import {placePopup} from './route-map-style.js?v=u1';
-import {scheduled} from './live-arrivals.js?v=u1';
+import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u11';
+import {placePopup,PICK_PIN} from './route-map-style.js?v=u11';
+import {pickCandidate,viewerState} from './pick-state.js?v=u11';
+import {scheduled} from './live-arrivals.js?v=u11';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
-import {googleMap} from './google-map.js?v=u1';
-import {naverMap} from './naver-map.js?v=u1';
+import {googleMap} from './google-map.js?v=u11';
+import {naverMap} from './naver-map.js?v=u11';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
-import {makeMap,routeMap} from './map.js?v=u1';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=u1';
+import {makeMap,routeMap} from './map.js?v=u11';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=u11';
 import {linkBar} from './link-bar.js?v=u1';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null,knownPlaces=[],pickField=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
@@ -38,19 +39,22 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(!dlg.open)return;
     canvas.replaceChildren();
     map=point?makeMap(canvas,point,lang):routeMap(canvas,q,r,t,places);
-    if(point)window.L.circleMarker([point.lat,point.lng],{color:'#335743'}).addTo(map);
+    if(point&&!point.mute)window.L.marker([point.lat,point.lng],{icon:lfPickIcon(),interactive:false,keyboard:false}).addTo(map);
     map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
     const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);
     const b=window.L.control({position:'bottomright'});b.onAdd=()=>{window.L.DomEvent.disableClickPropagation(fit);return fit;};b.addTo(map);
     map.on('click',e=>{if(edit)selectPin(e.latlng,edit);});
   }
-  const onPick=p=>{if(edit)selectPin(p,edit);};
-  let ready;
+  const onPick=p=>{if(!edit)return false;selectPin(p,edit);return true;};
+  let ready,hadFailure=false;
+  // 1.1: a map shown after a failure (retry or the fallback map) starts from the current state: while the search is
+  // being edited it shows only the chosen start and end, never the old route; a picking screen keeps its pin.
+  function afterMapSwap(){if(!dlg.open)return;if(dlg.classList.contains('journey-editing')&&ends)showEndpoints(ends);if(edit&&pin)selectPin(pin.p,edit);resizeMap();}
   if(provider==='leaflet'){initLeaflet();mapControls(true);report('leaflet','fallback');ready=Promise.resolve();}
   else{
     function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');mapControls(false);
       const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,'viewer',places):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId,places);g=attempt;
-      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt){report(provider,'ready');mapControls(true);}}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=true;canvas.replaceChildren();
+      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt){report(provider,'ready');mapControls(true);if(hadFailure)afterMapSwap();}}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=hadFailure=true;canvas.replaceChildren();
         if(allowRetry && /timeout|network error|tiles not loaded/i.test(error.message)){
           return new Promise(resolve=>setTimeout(resolve,800)).then(()=>{if(dlg.open&&!g){connect(false);return ready;}});
         }
@@ -62,7 +66,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
         msg.dataset.provider=provider;msg.append(el('strong',t('mapUnavailableShort')),el('p',navigator.onLine===false?t('mapOffline'):t('mapStepsKept')));
         const buttons=el('div');buttons.className='journey-map-error-actions';
         const retry=el('button',t('mapRetry'));retry.type='button';retry.onclick=()=>connect();buttons.append(retry);
-        if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();mapControls(true);reset();ready=Promise.resolve();report('leaflet','fallback');};buttons.append(alternative);}
+        if(canFallback(routeProvider)){const alternative=el('button',t('mapAlternative'));alternative.type='button';alternative.onclick=()=>{failed=false;initLeaflet();mapControls(true);reset();ready=Promise.resolve();report('leaflet','fallback');afterMapSwap();};buttons.append(alternative);}
         const outside=(r?.externalLinks||[]).find(l=>/^https:\/\/www\.google\.com\/maps\//.test(l.url))||(mq.origin&&mq.destination&&Number.isFinite(mq.destination.lat)?{url:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(mq.destination.lat+','+mq.destination.lng)}:null);
         if(outside){const a=el('a',t('mapOpenExternal')+' ↗');a.href=outside.url;a.target='_blank';a.rel='noopener noreferrer';a.className='journey-map-error-link';buttons.append(a);}
         msg.append(buttons);canvas.append(msg);report(provider,'error',String(error?.message||'map unavailable'));
@@ -76,7 +80,60 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     for(const x of panel.querySelectorAll('.journey-step-focus'))x.classList.remove('journey-step-focus');
     row.classList.add('journey-step-focus');if(dlg.dataset.mobileSheet!=='peek')row.scrollIntoView({block:'nearest',behavior:'smooth'});});
   let edit=null,pin=null,selection=0,parkingGroup=null;
-  let selectPin,restoreForm,submitted=false,mobileLayout=null,endPick=()=>{},startPick=()=>{};
+  let restoreForm,submitted=false,mobileLayout=null,pickOnly=!!pickField;
+  // 1.1: one picking screen for every view (result, editing, or a view opened only to pick): the map fills the view,
+  // a click puts a green pin (a temporary choice, nothing changes yet) and "이 위치 선택하기" confirms it. Cancel
+  // leaves the origin, destination, mode and conditions as they were.
+  const pickTop=el('div'),pickBottom=el('div'),pickTitle=el('strong'),pickBack=el('button'),pickClose=el('button');
+  pickTop.className='journey-pick-top';pickBottom.className='journey-pick-bottom';pickTop.hidden=pickBottom.hidden=true;
+  pickBack.type=pickClose.type='button';pickBack.className='journey-pick-back';pickBack.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';pickBack.setAttribute('aria-label',t('pickBack'));
+  pickClose.className='journey-pick-close';pickClose.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg>';pickClose.setAttribute('aria-label',t('pickCancel'));pickClose.title=t('pickCancel');
+  pickTop.append(pickBack,pickTitle,pickClose);
+  const message=el('p'),pickSub=el('small'),confirm=el('button',t('pickConfirm')),cancelPick=el('button',t('pickCancel')),pickActions=el('div');
+  message.className='journey-pick-name';message.setAttribute('role','status');pickSub.className='journey-pick-sub';
+  confirm.type=cancelPick.type='button';confirm.className='journey-pick-confirm';cancelPick.className='journey-pick-cancel';pickActions.className='journey-pick-actions';
+  pickActions.append(cancelPick,confirm);pickBottom.append(message,pickSub,pickActions);dlg.append(pickTop,pickBottom);
+  let nameTimer=0;
+  const resizeMap=()=>requestAnimationFrame(()=>{if(!dlg.open)return;map?.invalidateSize({pan:false});g?.resize?.();});
+  function lfPickIcon(){return window.L.divIcon({className:'journey-pick-pin',html:PICK_PIN.svg,iconSize:[PICK_PIN.w,PICK_PIN.h],iconAnchor:[PICK_PIN.ax,PICK_PIN.ay]});}
+  // A registered place within 30 m of the click is the place chosen (its own name, address and point).
+  function endPick(){
+    selection++;clearTimeout(nameTimer);const was=edit;edit=null;pin=null;g?.clearSelection?.();lf.pick?.remove();
+    pickTop.hidden=pickBottom.hidden=true;dlg.classList.remove('journey-pickmode');delete dlg.dataset.pick;canvas.classList.remove('journey-picking');
+    if(hint){hint.textContent=t('mapBeforeSearch');hint.hidden=!!(ends?.origin&&ends?.destination);}
+    if(was){resizeMap();requestAnimationFrame(()=>{if(!dlg.open)return;if(dlg.classList.contains('journey-editing')&&ends)fitEnds();else reset();});}
+  }
+  function startPick(field){
+    selection++;clearTimeout(nameTimer);edit=field;pin=null;g?.clearSelection?.();lf.pick?.remove();closePreview();
+    // A search that failed or is still loading no longer dims the map: picking is its own state.
+    dlg.classList.remove('journey-updating');notice.hidden=true;
+    dlg.classList.add('journey-pickmode');dlg.dataset.pick=field;canvas.classList.add('journey-picking');
+    pickTitle.textContent=t(field==='origin'?'pickOriginTitle':'pickDestTitle');message.textContent=t('pickTapMap');pickSub.textContent='';confirm.disabled=true;
+    pickTop.hidden=pickBottom.hidden=false;if(hint)hint.hidden=true;resizeMap();setTimeout(()=>{if(edit===field)pickBack.focus({preventScroll:true});},0);
+  }
+  async function selectPin(latlng,field){
+    const ticket=++selection;clearTimeout(nameTimer);
+    const at={lat:typeof latlng.lat==='function'?latlng.lat():latlng.lat,lng:typeof latlng.lng==='function'?latlng.lng():latlng.lng};
+    const {place:p,known}=pickCandidate(at,knownPlaces,t('pin'));
+    await ready;if(!dlg.open||ticket!==selection||failed||edit!==field)return;
+    if(g)g.place({lat:p.lat,lng:p.lng},x=>selectPin(x,field));
+    else if(map){const group=lfGroup('pick');const marker=window.L.marker([p.lat,p.lng],{draggable:true,icon:lfPickIcon(),keyboard:false}).addTo(group);marker.on('dragend',()=>selectPin(marker.getLatLng(),field));}
+    pin={field,p};confirm.disabled=false;message.textContent=p.name;
+    if(known){pickSub.textContent=[p.kindLabel,p.address&&p.address!==p.name?p.address:''].filter(Boolean).join(' · ');return;}
+    // The address of a free point is asked once the pin has rested (not while clicking around or dragging).
+    pickSub.textContent=t('pickResolving');
+    nameTimer=setTimeout(async()=>{
+      if(ticket!==selection||!dlg.open)return;let name='';
+      try{name=await window.MUSUBU_JOURNEY_LOOKUP?.('reverse',{lat:p.lat,lng:p.lng},regionId,lang,controller.signal)||'';}catch{}
+      if(ticket!==selection||!dlg.open)return;
+      if(name){p.name=name;p.address=name;message.textContent=name;pickSub.textContent=t('pickNearAddress');}else pickSub.textContent=t('pickNoAddress');
+    },700);
+  }
+  confirm.onclick=()=>{if(!pin)return;const chosen=pin,only=pickOnly;pickOnly=false;endPick();if(onPickPoint)onPickPoint(chosen.field,chosen.p);else onChange?.(chosen.field,chosen.p);if(only)dlg.close();};
+  const leavePick=()=>{const only=pickOnly;endPick();if(only)dlg.close();};
+  cancelPick.onclick=pickBack.onclick=pickClose.onclick=leavePick;
+  // Escape while picking cancels the pick only (not the whole view).
+  dlg.addEventListener('cancel',e=>{if(edit){e.preventDefault();leavePick();}});
   if(point&&bindForm)restoreForm=bindForm(panel);
   if(!point){
     const handle=el('button','‹');handle.className='journey-panel-toggle';handle.type='button';handle.setAttribute('aria-expanded','true');handle.setAttribute('aria-label',t('collapsePanel'));handle.title=t('collapsePanel');dlg.append(handle);
@@ -84,23 +141,11 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const controls=el('div');controls.className='journey-controls';
     const select=(label,items,active,fn)=>{const wrapper=el('label',label),select=el('select');items.forEach(([value,text])=>{const opt=el('option',text);opt.value=value;select.append(opt);});select.value=active;select.onchange=()=>fn(select.value);wrapper.append(select);controls.append(wrapper);};
     const modes=el('div');modes.className='journey-mode-tabs';for(const m of modesFor(q.region)){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
-    const message=el('p'),confirm=el('button',t('confirmPin')),cancelPick=el('button',t('pickCancel'));message.setAttribute('role','status');confirm.hidden=true;cancelPick.hidden=true;cancelPick.type=confirm.type='button';cancelPick.className='journey-pick-cancel';
-    endPick=()=>{selection++;edit=null;pin=null;g?.clearSelection?.();if(!g)layers?.clearLayers();confirm.hidden=true;cancelPick.hidden=true;message.textContent='';canvas.classList.remove('journey-picking');if(hint){hint.textContent=t('mapBeforeSearch');hint.hidden=!!(ends?.origin&&ends?.destination);}};
-    startPick=field=>{selection++;edit=field;pin=null;g?.clearSelection?.();confirm.hidden=true;cancelPick.hidden=false;canvas.classList.add('journey-picking');message.textContent=t('pickOnMapHint').replace('{f}',t(field==='origin'?'from':'to'));if(hint){hint.textContent=message.textContent;hint.hidden=false;}};
-    selectPin=async(latlng,field,name)=>{
-      const ticket=++selection,p={lat:latlng.lat,lng:latlng.lng,kind:'pin',name:name||latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5)};
-      await ready;if(!dlg.open||ticket!==selection||failed)return;layers?.clearLayers();if(g)g.place(latlng,p=>selectPin(p,field));else{const marker=window.L.marker(latlng,{draggable:true}).addTo(layers);marker.on('dragend',()=>selectPin(marker.getLatLng(),field));}confirm.hidden=true;pin=null;message.textContent=p.name;
-      if(!name){try{p.name=await window.MUSUBU_JOURNEY_LOOKUP('reverse',p,q.region,lang,controller.signal)||p.name;}catch{}}
-      if(ticket!==selection||!dlg.open)return;
-      pin={field,p};message.textContent=p.name;confirm.hidden=false;
-    }
     const endpoints=el('div');endpoints.className='journey-endpoint-list';for(const [field,label] of [['origin','from'],['destination','to']]){const b=el('button');b.className='journey-endpoint';b.dataset.field=field;b.append(el('small',t(label)),el('strong',q[field].name),el('span',t('map')));b.onclick=()=>{
-      selection++;edit=edit===field?null:field;pin=null;layers?.clearLayers();g?.clearSelection?.();confirm.hidden=true;message.textContent=edit?t('pickHint'):'';
+      if(edit===field)leavePick();else startPick(field);
     };endpoints.append(b);}searchPanel.append(endpoints);
 
-    confirm.onclick=()=>{if(!pin)return;const chosen=pin;endPick();if(onPickPoint)onPickPoint(chosen.field,chosen.p);else onChange(chosen.field,chosen.p);};
-    cancelPick.onclick=()=>endPick();
-    controls.append(message,confirm,cancelPick);searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
+    searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
     if(bindForm){restoreForm=bindForm(searchPanel);modes.remove();endpoints.remove();find.remove();}
     const routeList=el('div');routeList.className='journey-route-list';const filters=el('div'),results=el('div');filters.className='journey-sort-tabs';results.className='journey-view-options';
     function renderList(key){results.replaceChildren();const ids=key?sortedIndices(routeOptions,key):options.map((_,n)=>n);for(const n of ids){const opt=routeOptions[n],b=el('button');b.className='journey-route-option';b.setAttribute('aria-pressed',String(n===index));const info=opt?routeInfo(opt,q,t):null;const tags=opt?routeBadges(routeOptions,n,t):[];const tag=el('small');tag.className='journey-option-heading';const num=el('span',String(n+1));num.className='journey-option-number';tag.append(el('span',opt?.walkOnly===true?t('walkOnlyRoute'):n===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));const metrics=el('div');metrics.className='journey-option-metrics';if(info){metrics.append(el('strong',info.time));if(info.distance)metrics.append(el('span',info.distance));}else metrics.append(el('strong',options[n]));const chevron=el('span','›');chevron.className='journey-option-chevron';b.append(tag,metrics,chevron);const ride=opt?.legs?.find(l=>l.mode!=='walk');
@@ -226,15 +271,29 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const specs=[next?.origin&&{point:next.origin,kind:'start',role:t('depart'),label:t('depart'),name:next.origin.name,lines:[next.origin.address].filter(Boolean)},
       next?.destination&&{point:next.destination,kind:'end',role:t('arrive'),label:t('arrive'),name:next.destination.name,lines:[next.destination.address].filter(Boolean)}]
       .filter(s=>s&&Number.isFinite(s.point.lat)&&Number.isFinite(s.point.lng));
-    if(g){g.setPreview?.(null);g.setMarks?.(specs);}else if(map){lf.preview?.remove();const group=lfGroup('marks');for(const spec of specs)lfPin(group,spec);}
+    closePreview();if(g)g.setMarks?.(specs);else if(map){const group=lfGroup('marks');for(const spec of specs)lfPin(group,spec);}
     if(!hint){hint=el('p',t('mapBeforeSearch'));hint.className='journey-map-hint';hint.setAttribute('role','status');}
-    if(hint.parentNode!==canvas)canvas.append(hint);hint.hidden=specs.length===2;
+    if(hint.parentNode!==canvas)canvas.append(hint);hint.hidden=specs.length===2||!!edit;
     fitEnds();
   }
-  async function previewPlace(p){
-    await ready;if(!dlg.open||failed||!Number.isFinite(p?.lat))return;
-    const spec={point:{lat:p.lat,lng:p.lng},kind:'preview',role:t('previewing'),label:t('previewing')+' · '+p.name,name:p.name,lines:[p.address].filter(Boolean)};
-    if(g)g.setPreview?.(spec);else if(map){lfPin(lfGroup('preview'),spec);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));}
+  // Preview from the search list: green pin + a small card (name, kind, address, select button). Nothing is selected
+  // until the card's button; the card and pin go when another place is previewed, the search changes or the view closes.
+  let previewCard=null;
+  function closePreview(){if(!previewCard&&!lf.preview)return;previewCard?.remove();previewCard=null;if(g)g.setPreview?.(null);else{lf.preview?.remove();lf.preview=null;}}
+  async function previewPlace(p,opts={}){
+    await ready;if(!dlg.open||!Number.isFinite(p?.lat))return;
+    if(edit)leavePick();closePreview();
+    // Without a map (it failed to load) the card still shows the place and the select button.
+    if(failed){}else if(g)g.setPreview?.({point:{lat:p.lat,lng:p.lng},name:p.name});
+    else if(map){window.L.marker([p.lat,p.lng],{icon:lfPickIcon(),interactive:false,keyboard:false}).addTo(lfGroup('preview'));map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));}
+    const card=el('section');card.className='journey-preview-card';card.setAttribute('aria-label',t('previewing')+' · '+p.name);
+    const close=el('button');close.type='button';close.className='journey-preview-close';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></svg>';close.setAttribute('aria-label',t('close'));close.onclick=closePreview;
+    const tag=el('small',t('previewing'));tag.className='journey-preview-tag';
+    card.append(tag,el('strong',p.name));
+    if(opts.kind){const k=el('span',opts.kind);k.className='journey-preview-kind';card.append(k);}
+    if(p.address&&p.address!==p.name){const a=el('p',p.address);a.className='journey-preview-address';card.append(a);}
+    if(opts.onSelect){const b=el('button',opts.selectLabel||t('select'));b.type='button';b.className='journey-preview-select';b.onclick=()=>{closePreview();opts.onSelect();};card.append(b);}
+    card.append(close);canvas.append(card);previewCard=card;
   }
   // runs: [{coordinates:[[lng,lat],...]}]; each run is drawn on its own (separate sections are never joined).
   async function setSections(runs,{fitTo=false}={}){
@@ -251,5 +310,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   async function highlight(geometry){await ready;if(!dlg.open||failed)return;if(g){g.highlight(geometry);return;}if(!map)return;selected?.remove();selected=window.L.polyline(geometry.map(([x,y])=>[y,x]),{color:'#6FB482',weight:6}).addTo(map);map.fitBounds(selected.getBounds(),{maxZoom:17,padding:[18,18]});}
   // In the editing state the fit button frames the chosen endpoints instead of the old route.
   const fitRoute=fit.onclick;fit.onclick=()=>{if(dlg.classList.contains('journey-editing')&&ends)fitEnds();else fitRoute?.();};
-  return {showEndpoints,previewPlace,setSections,fitRoute:()=>reset(),pickOnMap:field=>{if(!point||bindForm)startPick(field);},pending(text){dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
+  // A view opened only to pick (place detail planner): the picking screen straight away.
+  if(pickField){dlg.classList.add('journey-pick-only');startPick(pickField);}
+  return {showEndpoints,previewPlace,setSections,fitRoute:()=>reset(),pickOnMap:field=>startPick(field),closePreview,pending(text){if(edit)return;dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},state:()=>viewerState(dlg.classList,!!edit),replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.remove('journey-updating');notice.hidden=true;dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
 }

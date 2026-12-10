@@ -173,3 +173,7 @@ export function directionIcon(angle){
   icon.innerHTML='<svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10"><path d="M3 2 L6 5 L3 8" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return icon;
 }
+// 1.1: MUSUBU green pin for a point being chosen or previewed (not a confirmed start/end, which keep their round
+// labelled marks). The tip is the exact coordinate (anchor 15,39 of 30×40).
+export const PICK_PIN={w:30,h:40,ax:15,ay:39,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 24.6 28 14.5A13 13 0 0 0 2 14.5C2 24.6 15 39 15 39Z" fill="#2E7D4F" stroke="#ffffff" stroke-width="2"/><circle cx="15" cy="14.5" r="5.2" fill="#ffffff"/></svg>'};
+export const pickPinUrl=()=>'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(PICK_PIN.svg);

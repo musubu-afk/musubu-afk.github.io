@@ -34,6 +34,12 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
         button.onclick=()=>onFocus({point:{lat:stop.lat,lng:stop.lng},name:stop.name,role:role||t('routeStops'),kind:'stop',lines:[text]});
         item.append(button);
       }else item.textContent=text;
+      const scheduled=i===0?leg.departAt:i===stops.length-1?leg.arriveAt:null;
+      const time=Date.parse(scheduled);
+      const note=el('small',Number.isFinite(time)?
+        ({ko:'예정 ',ja:'予定 ',en:'Scheduled '})[lang]+new Intl.DateTimeFormat(lang,{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(time):
+        ({ko:'도착시각 미확인',ja:'到着時刻未確認',en:'Arrival time unavailable'})[lang]);
+      note.className='mobile-stop-time';item.append(note);
       list.append(item);
     }
   }

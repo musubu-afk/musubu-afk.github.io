@@ -14,7 +14,7 @@ export function busReferenceOn(search=globalThis.location?.search||''){
 }
 let pending;
 export function loadBusStops(fetchImpl=globalThis.fetch){
-  pending??=fetchImpl(new URL('./data/fukuoka-bus-stops-2022.json?v=bus22',import.meta.url)).then(r=>{if(!r.ok)throw new Error('bus '+r.status);return r.json();})
+  pending??=fetchImpl(new URL('./data/fukuoka-bus-stops-2022.json?v=u15',import.meta.url)).then(r=>{if(!r.ok)throw new Error('bus '+r.status);return r.json();})
     .catch(e=>{pending=undefined;throw e;});
   return pending;
 }

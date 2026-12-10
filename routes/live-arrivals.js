@@ -1,7 +1,7 @@
 import {busQuery} from './stops.js?v=u1';
 import {loadSubway} from './fukuoka-subway.js?v=dep8';
 import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
-import {labels} from './labels.js?v=u14';
+import {labels} from './labels.js?v=u15';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],

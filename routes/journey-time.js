@@ -1,8 +1,8 @@
 // 9단계: the time part of a transit card, shared by the result list, the full-screen list and the detail card.
 // Everything is computed from stored times and the clock (no request). One page clock (15 s) repaints every card,
 // so all routes count down together and a route whose planned start has passed is marked at the same moment.
-import {journeyTimes,timeLabel,timeSegments,minutesText,tripTransfers} from './summary.js?v=t91';
-import {rideName} from './transit-names.js?v=t91';
+import {journeyTimes,timeLabel,timeSegments,minutesText,tripTransfers} from './summary.js?v=u1';
+import {rideName} from './transit-names.js?v=u1';
 import {modeIcon} from './mode-icons.js?v=bike2';
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}

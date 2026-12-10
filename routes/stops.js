@@ -48,7 +48,7 @@ export function stopDisclosure({leg,lookup,lang,t,onFocus}){
       show(result.stops);loaded=true;
       const tagoCount=result.stops.length-1;
       summary.textContent=stopCount(tagoCount);status.textContent='';
-      const source=row.closest('.travel-card')?.querySelector('.journey-source-body');
+      const body=panel.closest('.travel-card')?.querySelector('.journey-source-body'),source=body?.querySelector('.journey-credit-line')||body;
       if(source&&!source.querySelector('[data-tago]')){
         const link=el('a',t('tagoSource'));link.href='https://www.data.go.kr/data/15098529/openapi.do';link.target='_blank';link.rel='noopener noreferrer';link.dataset.tago='';source.append(link);
       }

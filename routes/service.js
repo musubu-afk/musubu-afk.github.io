@@ -1,9 +1,9 @@
 import {subwayRoute} from './subway-route.js?v=dep8';
 export const stations = [
-  {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station']},
-  {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station']},
-  {id:'osm-11889150036',region:'fukuoka',lat:33.26245,lng:131.355,names:['유후인역','由布院駅','Yufuin Station'],aliases:['유후인','由布院','湯布院','Yufuin']},
-  {id:'osm-7712171234',region:'fukuoka',lat:33.59732,lng:130.44818,names:['후쿠오카공항역 (국내선)','福岡空港駅（国内線）','Fukuoka Airport Station (domestic)'],aliases:['후쿠오카공항역','福岡空港駅','Fukuoka Airport Station']}
+  {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station'],stationType:'train'},
+  {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station'],stationType:'train'},
+  {id:'osm-11889150036',region:'fukuoka',lat:33.26245,lng:131.355,names:['유후인역','由布院駅','Yufuin Station'],stationType:'train',aliases:['유후인','由布院','湯布院','Yufuin']},
+  {id:'osm-7712171234',region:'fukuoka',lat:33.59732,lng:130.44818,names:['후쿠오카공항역 (국내선)','福岡空港駅（国内線）','Fukuoka Airport Station (domestic)'],stationType:'subway',aliases:['후쿠오카공항역','福岡空港駅','Fukuoka Airport Station']}
 ];
 export function externalLinks(q){
   const {origin,destination,mode}=q;

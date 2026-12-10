@@ -90,9 +90,10 @@ test('parking near a destination is reused for 10 minutes; device reverse lookup
 test('static files and imports share one version tag for changed modules', () => {
   const html=read('index.html'),planner=read('routes/interface.js'),visit=read('visit/interface.js');
   assert.match(planner,/route-cache\.js\?v=opt5/);
-  assert.match(visit,/routes\/interface\.js\?v=t91/);
+  // 사용자 검수 1차: the cache tag moved from t91 to u1 with the changed route files.
+  assert.match(visit,/routes\/interface\.js\?v=u1/);
   assert.match(planner,/access-points\.js\?v=opt6/);
-  assert.match(html,/visit\/interface\.js\?v=t91/);
+  assert.match(html,/visit\/interface\.js\?v=u1/);
   for(const file of ['geocoding.js','nearby-locales.js','phase-two.js','ux-four.js'])
     assert.match(html,new RegExp(file.replace('.','\\.')+'\\?v=[^"]*opt5'),file);
 });

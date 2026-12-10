@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels} from './route-map-style.js?v=u1';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,PICK_PIN,pickPinUrl} from './route-map-style.js?v=u11';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -27,6 +27,8 @@ export const loadGoogleMaps=sdkLoader('google',()=>window.google?.maps,async (_,
   return url;
 });
 const latLng=([lng,lat])=>({lat,lng});
+// Green MUSUBU pin (chosen or previewed point); the tip is the coordinate.
+const greenPin=()=>({url:pickPinUrl(),scaledSize:new window.google.maps.Size(PICK_PIN.w,PICK_PIN.h),anchor:new window.google.maps.Point(PICK_PIN.ax,PICK_PIN.ay)});
 export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,slot='viewer',places=[]){
   let host,map,cancelWait;let active=true,gm,highlighted,pin,userDot,userAccuracy,info,focusedStop;
   const overlays=[],handlers=[],lots=[];
@@ -48,7 +50,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
   const reset=()=>{if(!gm||!map||!active)return;if(point){map.setCenter(point);map.setZoom(15);}else fit([q.origin,q.destination,...(r.geometry||[]).map(latLng),...(r.legs||[]).flatMap(l=>(l.geometry||[]).map(latLng))]);};
   function marker(spec,list=overlays){
     if(!spec.role){
-      const marker=new gm.Marker({map,position:spec.point,title:spec.name});
+      const marker=new gm.Marker({map,position:spec.point,title:spec.name,icon:greenPin(),zIndex:60});
       list.push(marker);
       return marker;
     }
@@ -116,7 +118,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     for(let i=corner.getLength()-1;i>=0;i--)if(corner.getAt(i)?.classList?.contains('travel-fit'))corner.removeAt(i);
     corner.push(fitButton);
     gm.event.trigger(map,'resize');
-    if(point)marker({point,name:point.name,kind:'end'});
+    if(point&&!point.mute)marker({point,name:point.name,kind:'end'});
     else {
       for(const path of routePaths(q,r)){
         const width=q.mode==='walk'?5:6;
@@ -134,7 +136,9 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       nearbyProjection.setMap(map);
     }
     handlers.push(map.addListener('idle',()=>{arrangeLabels(canvas);refreshPlaces();}));
-    handlers.push(map.addListener('click',e=>{if(e.placeId)closePlacePopup(canvas);if(e.latLng)onPick(e.latLng.toJSON());}));return new Promise((resolve,reject)=>{
+    handlers.push(map.addListener('click',e=>{if(e.placeId)closePlacePopup(canvas);
+      // While a point is being picked, a click on a Google place only puts the pin (no Google info window).
+      if(e.latLng&&onPick(e.latLng.toJSON())===true&&e.placeId)e.stop?.();}));return new Promise((resolve,reject)=>{
       function finish(error){
         clearTimeout(timer); listener.remove(); cancelWait=null;
         window.removeEventListener('musubu:map-auth-error',auth);
@@ -152,15 +156,15 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       if(reused)finish();
     });
   });
-  return {ready,reset,getCenter(){return map?.getCenter()?.toJSON()||point||q.destination;},resize(){if(gm&&map&&active)gm.event.trigger(map,'resize');},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);}},
-    place(p,drag){pin?.setMap(null);if(!gm)return;pin=new gm.Marker({map,position:p,draggable:true});handlers.push(pin.addListener('dragend',e=>drag(e.latLng.toJSON())));},
+  return {ready,reset,getCenter(){return map?.getCenter()?.toJSON()||point||q.destination;},resize(){if(gm&&map&&active){gm.event.trigger(map,'resize');queueArrange();}},center(p,accuracy){if(gm){userDot?.setMap(null);userAccuracy?.setMap(null);if(Number.isFinite(accuracy))userAccuracy=new gm.Circle({map,center:p,radius:accuracy,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12,clickable:false});userDot=new gm.Marker({map,position:p,icon:{path:gm.SymbolPath.CIRCLE,scale:8,fillColor:'#2878e9',fillOpacity:1,strokeColor:'white',strokeWeight:3},clickable:false});map.setCenter(p);}},
+    place(p,drag){pin?.setMap(null);if(!gm)return;pin=new gm.Marker({map,position:p,draggable:true,icon:greenPin(),zIndex:60});handlers.push(pin.addListener('dragend',e=>drag(e.latLng.toJSON())));},
     highlight(coords){if(gm){highlighted?.setMap(null);highlighted=line(coords,'#6FB482',false,8);fit(coords.map(latLng));}},
     focusStop(spec){if(gm&&active)select(spec,true);},
     clearSelection(){pin?.setMap(null);pin=null;},
     // 사용자 검수 1차: change what the same map shows instead of making a new map.
     clearRoute(){if(!gm)return;for(const o of overlays.splice(0))o.setMap(null);placePins=[];highlighted?.setMap(null);highlighted=null;focusedStop?.setMap(null);focusedStop=null;closePlacePopup(canvas);this.setSections([]);refreshPlaces();},
     setMarks(specs){if(!gm)return;for(const o of marks.splice(0))o.setMap(null);for(const spec of specs)marker(spec,marks);placePins=specs.map(s=>s.point);queueArrange();},
-    setPreview(spec){if(!gm)return;for(const o of previews.splice(0))o.setMap(null);if(!spec)return;marker(spec,previews);map.panTo(spec.point);if(map.getZoom()<15)map.setZoom(15);},
+    setPreview(spec){if(!gm)return;for(const o of previews.splice(0))o.setMap(null);if(!spec)return;previews.push(new gm.Marker({map,position:spec.point,title:spec.name,icon:greenPin(),zIndex:60}));map.panTo(spec.point);if(map.getZoom()<15)map.setZoom(15);},
     setSections(runs,{fitTo=false}={}){if(!gm)return;for(const o of sections.splice(0))o.setMap(null);
       for(const run of runs){line(run.coordinates,'#ffffff',false,11,false,sections,40);line(run.coordinates,run.color||'#D7872B',false,6,false,sections,41);
         for(const end of [run.coordinates[0],run.coordinates.at(-1)])sections.push(new gm.Marker({map,position:latLng(end),clickable:false,zIndex:42,icon:{path:gm.SymbolPath.CIRCLE,scale:4.5,fillColor:'#ffffff',fillOpacity:1,strokeColor:run.color||'#B86A1B',strokeWeight:2.5}}));}

@@ -1,4 +1,11 @@
 const copy={
+ // 1.1: wide picking screen, green pin, preview card.
+ pickOriginTitle:['출발지 선택','出発地を選択','Choose start'],pickDestTitle:['도착지 선택','目的地を選択','Choose destination'],
+ pickBack:['이전 화면으로','前の画面に戻る','Back'],pickTapMap:['지도를 눌러 위치를 고르세요.','地図をタップして場所を選んでください。','Tap the map to choose a place.'],
+ pickConfirm:['이 위치 선택하기','この場所を選ぶ','Use this place'],pickResolving:['주소 확인 중…','住所を確認中…','Looking up the address…'],
+ pickNearAddress:['가까운 주소 (참고)','近くの住所（参考）','Nearest address (approx.)'],pickNoAddress:['주소를 확인하지 못했습니다 · 좌표로 선택됩니다','住所を確認できませんでした・座標で選択します','Address not found · the point is used as is'],
+ pickAsOrigin:['이 장소를 출발지로 선택','この場所を出発地にする','Set as start'],pickAsDest:['이 장소를 도착지로 선택','この場所を目的地にする','Set as destination'],
+ select:['선택','選択','Select'],
  // 사용자 검수 1차 (u1): bike caution sections on the map, info buttons, simplified sources and links.
  bikeEngineInfo:['경로 엔진 안내','ルートエンジンについて','About the route engine'],
  showOnMap:['지도에서 보기','地図で見る','Show on map'],sectionCount:['{n}개 구간','{n}区間','{n} section(s)'],

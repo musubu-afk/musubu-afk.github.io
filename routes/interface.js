@@ -182,7 +182,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   syncActions();
   async function resolvePoint(p,signal){try{return await window.MUSUBU_JOURNEY_LOOKUP('reverse',p,region,lang,signal)||p.name;}catch{return p.name;}}
   function bindForm(host){
-    const controls=[modeBar,endpoints,timeBox,panel,tollOption,go,status];
+    // output: in the view only its failure aids show (JR card, bike notes); result cards are hidden there by CSS.
+    const controls=[modeBar,endpoints,timeBox,panel,tollOption,go,status,output];
     const wrapper=node('section',null,'route-planner route-viewer-form');
     wrapper.append(...controls);host.prepend(wrapper);
     return ()=>{root.prepend(...controls);wrapper.remove();};
@@ -192,8 +193,12 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   // small map under the list. The row itself selects the place.
   function preview(p,row){
     for(const r of matchesBox.querySelectorAll('.travel-match'))r.classList.toggle('travel-match-previewed',r===row);
-    if(viewer?.previewPlace){viewer.previewPlace(p);return;}
-    closePicker();const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗');picker.append(node('small',p.name,'travel-dropdown-preview-name'),c);picker.append(expand);pickMap=mountPointMap(c,{point:p,region,lang,t});expand.onclick=()=>{if(viewer)return;closePicker();viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};placePanel();}
+    const target=field,selectLabel=t(target===input?'pickAsOrigin':'pickAsDest'),kind=t('pk_'+placeKind(p));
+    if(viewer?.previewPlace){viewer.previewPlace(p,{kind,selectLabel,onSelect:()=>{field=target;choose(p);}});return;}
+    closePicker();const c=node('div',null,'route-map'),expand=button(t('preview')+' ↗'),info=node('div',null,'travel-preview-info'),use=button(selectLabel);
+    use.className='travel-preview-select';use.onclick=()=>{field=target;choose(p);};expand.className='travel-preview-expand';
+    info.append(node('strong',p.name),node('small',[kind,p.address&&p.address!==p.name?p.address:''].filter(Boolean).join(' · ')));
+    const actions=node('div',null,'travel-preview-actions');actions.append(use,expand);picker.append(info,c,actions);pickMap=mountPointMap(c,{point:p,region,lang,t});expand.onclick=()=>{if(viewer)return;closePicker();viewer=openViewer({point:p,t,region,lang,onClose:()=>{viewer=null;}});};placePanel();}
   function detailOf(p){const address=p.address&&p.address!==p.name?p.address:'';return [t('pk_'+placeKind(p)),address].filter(Boolean).join(' · ');}
   function showMatches(matches,{provider=false,note=''}={}){
     closePicker();matchesBox.replaceChildren();credit.hidden=!provider||!matches.length;activeIndex=-1;field.removeAttribute('aria-activedescendant');shown=matches;
@@ -273,15 +278,18 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     },()=>{if(id===geoVersion)status.textContent=t('denied');},{timeout:9000,maximumAge:0});
   };
   pick.setAttribute('aria-expanded','false');
+  // 1.1: "지도에서 선택" always opens the wide picking screen: on the open full-screen view's own map, or a view made
+  // only to pick (place detail). A click puts a temporary green pin; nothing changes until it is confirmed.
+  let pickViewer=null;
+  const known=()=>choices.map(p=>({...p,kindLabel:t('pk_'+placeKind(p))}));
   pick.onclick=()=>{
-    // Full-screen view: the point is picked on its own map (no second map is made).
-    if(viewer?.pickOnMap){const which=field===input?'origin':'destination';hidePanel();viewer.pickOnMap(which);return;}
-    if(pickMap){closePicker();}
-    if(!window.L){status.textContent=t('unavailable');return;}
-    const canvas=node('div',null,'route-map'),center=button(t('center'));picker.append(node('small',t('mapHelp')),canvas,center);
-    pick.setAttribute('aria-expanded','true');
-    const select=({lat,lng})=>choose({lat,lng,name:t('pin')+' ('+lat.toFixed(4)+', '+lng.toFixed(4)+')',kind:'pin'});
-    center.disabled=true;pickMap=mountPointMap(canvas,{point:destination,region,lang,t,onPick:select});const current=pickMap;current.ready.then(()=>{if(pickMap===current)center.disabled=false;});center.onclick=()=>{if(pickMap===current)select(current.getCenter());};placePanel();
+    const which=field===input?'origin':'destination',target=field;hidePanel();
+    if(viewer?.pickOnMap){if(searching)clear();viewer.pickOnMap(which);return;}
+    if(pickViewer)return;
+    const ends=currentEnds(),center=(which==='origin'?ends.origin:ends.destination)||ends.destination||ends.origin||destination;
+    pickViewer=openViewer({point:{...center,mute:true},t,region,lang,pickField:which,knownPlaces:known(),
+      onPickPoint:(f,p)=>{field=target;choose(p);},onClose:()=>{pickViewer=null;if(target.isConnected)target.focus({preventScroll:true});}});
+    pickViewer.showEndpoints(ends);
   };
   // Bike card: rental estimate basis, route cautions, Charichari official links and traffic-rule sources.
   function bikeSections(card,r,q){
@@ -651,7 +659,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         function expand(mobileState){selectRoute(index);viewIndex=index;const body=node('div',null,'travel-card'),kept=[];for(const child of [...card.children]){if(child===detail||child===source||child.tagName==='BUTTON')continue;if(child.classList.contains('journey-keep')){const mark=document.createComment('');child.replaceWith(mark);kept.push([mark,child]);body.append(child);}else body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);if(source.hasChildNodes())body.append(source);detail.open=true;
           let next;
-          viewer=openViewer({q,r,bindForm,runAgain,onPickPoint:pickPoint,t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),timeBlock:i=>{const p=painters[i];if(!p||!journeyTimes(routes[i]&&{...r,...routes[i]},q))return null;const b=node('span',null,'journey-time-block');b.dataset.timeKey=p.key;p.box(b,Date.now());return b;},options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
+          viewer=openViewer({q,r,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),timeBlock:i=>{const p=painters[i];if(!p||!journeyTimes(routes[i]&&{...r,...routes[i]},q))return null;const b=node('span',null,'journey-time-block');b.dataset.timeKey=p.key;p.box(b,Date.now());return b;},options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
         openers.push(expand);
         }
       }else {
@@ -664,7 +672,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const nearby=button(t('parkingMap'));output.append(nearby);
           nearby.onclick=()=>{
             let next;
-            viewer=openViewer({q,bindForm,runAgain,onPickPoint:pickPoint,r:{geometry:null,legs:[],externalLinks:r.externalLinks},t,lang,options:[],index:0,content:node('p',status.textContent),
+            viewer=openViewer({q,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),r:{geometry:null,legs:[],externalLinks:r.externalLinks},t,lang,options:[],index:0,content:node('p',status.textContent),
               onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},
               onClose:()=>{viewer=null;nearby.focus({preventScroll:true});if(ticket===version)next?.();}});
           };
@@ -679,7 +687,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         external.replaceChildren(...(bar?[node('strong',t('external')),bar]:[]));
       }
     }catch{if(ticket===version)status.textContent=t('unavailable');}
-    finally{if(ticket===version){controller=null;go.disabled=false;reopen=false;searching=false;if(status.textContent&&!last?.r?.ok&&previousViewer===viewer)previousViewer?.pending?.(status.textContent);}}
+    finally{if(ticket===version){controller=null;go.disabled=false;reopen=false;searching=false;if(status.textContent&&!last?.r?.ok&&previousViewer===viewer&&previousViewer){
+      // 1.1: a failed search leaves the editing state (endpoints only, map usable), never the previous route dimmed.
+      if(previousViewer.invalidate){previousViewer.invalidate();syncViewerEnds();}else previousViewer.pending?.(status.textContent);}}}
   };
   const dispose=()=>{geoVersion++;viewer?.close();clear();closePicker();pageClock.stop();};
   // State kept across a language change: form, mode, the drawn response, the open view and expanded steps.

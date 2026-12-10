@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon} from './route-map-style.js?v=u1';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon,PICK_PIN} from './route-map-style.js?v=u11';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -32,6 +32,8 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   const ll=p=>new api.LatLng(p.lat,p.lng),coords=c=>(c||[]).map(([lng,lat])=>({lat,lng})).filter(valid);
   const listen=(o,n,fn)=>{const l=api.Event.addListener(o,n,fn);listeners.push(l);return l;};
   function fit(ps){if(!map||!active)return;const a=ps.filter(valid);if(!a.length)return;if(a.length===1){map.setCenter(ll(a[0]));map.setZoom(15);return;}const bounds=new api.LatLngBounds(ll(a[0]),ll(a[0]));a.forEach(p=>bounds.extend(ll(p)));const pad=host.clientHeight<260?25:55;map.fitBounds(bounds,{top:pad,right:70,bottom:pad,left:50});}
+  // 1.1: green MUSUBU pin for a chosen or previewed point (tip = coordinate).
+  function greenPin(p,title,list,draggable=false){if(!valid(p))return null;const m=new api.Marker({map,position:ll(p),title,draggable,zIndex:60,icon:{content:'<div class="journey-pick-pin">'+PICK_PIN.svg+'</div>',size:new api.Size(PICK_PIN.w,PICK_PIN.h),anchor:new api.Point(PICK_PIN.ax,PICK_PIN.ay)}});list?.push(m);return m;}
   function marker(p,label,kind='end',list=overlays){if(!valid(p))return;const html=document.createElement('span');html.className='journey-native-marker '+kind;html.textContent=kind==='parking'?'P':kind==='gps'?'':kind==='start'?'●':'●';const m=new api.Marker({map,position:ll(p),title:label,icon:{content:html.outerHTML,anchor:new api.Point(12,12)}});list.push(m);return m;}
   const marks=[],previews=[],sections=[];
   function line(raw,color,weight=5,dotted=false,list=overlays,zIndex=undefined){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:weight,strokeOpacity:.95,strokeStyle:dotted?'shortdot':'solid',strokeLineCap:'round',strokeLineJoin:'round',clickable:true,...(zIndex?{zIndex}:{})});list.push(l);return l;}
@@ -80,7 +82,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     if(saved){map=saved.map;if(w>0&&h>0)map.setSize(new api.Size(w,h));}
     else{map=new api.Map(host,{center:ll(point||q.destination),zoom:14,zoomControl:false,mapTypeControl:false,scaleControl:true,mapDataControl:true,logoControl:true});naverCache.set(slot,{host,map,loaded:false});}
     let refreshArrows=()=>{};
-    if(point)marker(point,point.name);
+    if(point&&!point.mute)greenPin(point,point.name,overlays);
     else{
       const paths=routePaths(q,r);
       for(const path of paths){
@@ -118,13 +120,13 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     listen(map,'click',e=>onPick?.({lat:e.coord.lat(),lng:e.coord.lng()}));return new Promise((resolve,reject)=>{let timer,settled=false;const listener=api.Event.addListener(map,'tilesloaded',()=>finish());const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);api.Event.removeListener(listener);window.removeEventListener('musubu:map-auth-error',auth);stopWaiting=null;if(error){if(naverCache.get(slot)?.map===map&&!naverCache.get(slot).loaded){naverCache.delete(slot);map.destroy?.();}reject(error);}else{const entry=naverCache.get(slot);if(entry)entry.loaded=true;refreshArrows();refreshPlaces();resolve();}};const auth=event=>{if(event.detail?.provider==='naver')finish(Error('NAVER map authorization failed'));};window.addEventListener('musubu:map-auth-error',auth);stopWaiting=()=>finish(Error('closed'));timer=setTimeout(()=>finish(Error('NAVER map tiles not loaded')),35000);if(authFailed){auth({detail:{provider:'naver'}});return;}reset();if(saved?.loaded)requestAnimationFrame(()=>finish());});
   });
   return {ready,reset,getCenter(){const p=map?.getCenter();return p?{lat:p.lat(),lng:p.lng()}:point||q.destination;},resize(){if(map&&active){const width=host.clientWidth,height=host.clientHeight;if(width>0&&height>0&&(width!==w||height!==h)){w=width;h=height;map.setSize(new api.Size(w,h));}}},center(p,a){if(!map)return;dot?.setMap(null);accuracy?.setMap(null);if(Number.isFinite(a))accuracy=new api.Circle({map,center:ll(p),radius:a,strokeColor:'#2878e9',strokeWeight:1,fillColor:'#2878e9',fillOpacity:.12});dot=marker(p,'','gps');map.setCenter(ll(p));},
-    place(p,drag){if(!map)return;pin?.setMap(null);pin=new api.Marker({map,position:ll(p),draggable:true});listen(pin,'dragend',()=>{const v=pin.getPosition();drag({lat:v.lat(),lng:v.lng()});});},
+    place(p,drag){if(!map)return;pin?.setMap(null);pin=greenPin(p,'',null,true);listen(pin,'dragend',()=>{const v=pin.getPosition();drag({lat:v.lat(),lng:v.lng()});});},
     focusStop(spec){if(map&&active)select(spec,true);},
     clearSelection(){pin?.setMap(null);pin=null;},
     // 사용자 검수 1차: change what the same map shows instead of making a new map.
     clearRoute(){if(!map)return;cancelAnimationFrame(arrowFrame);arrowFrame=0;for(const o of [...overlays.splice(0),...arrows.splice(0)])o.setMap(null);placePins=[];highlighted?.setMap(null);highlighted=null;focusedStop?.setMap(null);focusedStop=null;closePlacePopup(canvas);this.setSections([]);routeCleared=true;},
     setMarks(specs){if(!map)return;for(const o of marks.splice(0))o.setMap(null);for(const spec of specs)routeMarker(spec,marks);placePins=specs.map(s=>s.point);},
-    setPreview(spec){if(!map)return;for(const o of previews.splice(0))o.setMap(null);if(!spec)return;routeMarker(spec,previews);map.panTo(ll(spec.point));if(map.getZoom()<15)map.setZoom(15);},
+    setPreview(spec){if(!map)return;for(const o of previews.splice(0))o.setMap(null);if(!spec)return;greenPin(spec.point,spec.name,previews);map.panTo(ll(spec.point));if(map.getZoom()<15)map.setZoom(15);},
     setSections(runs,{fitTo=false}={}){if(!map)return;for(const o of sections.splice(0))o.setMap(null);
       for(const run of runs){line(run.coordinates,'#ffffff',11,false,sections,40);line(run.coordinates,run.color||'#D7872B',6,false,sections,41);
         for(const end of [run.coordinates[0],run.coordinates.at(-1)])sections.push(new api.Marker({map,position:new api.LatLng(end[1],end[0]),clickable:false,zIndex:42,icon:{content:'<span class="journey-section-end"></span>',anchor:new api.Point(6,6)}}));}

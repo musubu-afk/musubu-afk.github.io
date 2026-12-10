@@ -506,13 +506,13 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-three .journey-sort-tabs button{font-size:clamp(11px,1vw,13px);padding-inline:3px}
 
 
-.journey-three .travel-canvas button.journey-google-pin{
+.travel-viewer .travel-canvas button.journey-google-pin{
   position:absolute;display:block;width:17px;height:17px;min-height:0;padding:0;
   transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;
   background:#256342;color:white;z-index:3;
 }
-.journey-three .travel-canvas button.journey-google-pin.start{background:#1761bb;z-index:4}
-.journey-three .travel-canvas button.journey-google-pin.stop{width:14px;height:14px;background:white;border-color:#256342}
+.travel-viewer .travel-canvas button.journey-google-pin.start{background:#1761bb;z-index:4}
+.travel-viewer .travel-canvas button.journey-google-pin.stop{width:14px;height:14px;background:white;border-color:#256342}
 .journey-google-pin>.journey-pin-label{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
 .journey-google-pin.boarding>.journey-pin-label{left:100%;bottom:0;transform:translate(4px,-4px)}
 .journey-google-pin:focus-visible{outline:2px solid #1761bb;outline-offset:2px}
@@ -901,7 +901,7 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
   .travel-viewer.journey-three.journey-editing>aside,.travel-viewer.journey-three.journey-editing>.journey-panel-toggle{display:none}
   .travel-viewer.journey-three.journey-editing>.travel-canvas{grid-column:2/-1}
 }
-.travel-canvas>.journey-map-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;margin:0;max-width:calc(100% - 140px);padding:7px 14px;border-radius:18px;background:rgba(255,255,255,.96);color:#2f4a3a;font-size:13px;box-shadow:0 2px 8px rgba(23,45,32,.16);pointer-events:none;text-align:center}
+.travel-canvas>.journey-map-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1001;margin:0;max-width:calc(100% - 140px);padding:7px 14px;border-radius:18px;background:rgba(255,255,255,.96);color:#2f4a3a;font-size:13px;box-shadow:0 2px 8px rgba(23,45,32,.16);pointer-events:none;text-align:center}
 .travel-canvas>.journey-map-hint[hidden]{display:none}
 .journey-three .journey-controls>.journey-pick-cancel{background:transparent;border:1px solid #c9d6cc;color:#3c5848}
 .journey-pin-label.preview{background:#fff4dc;color:#5b3f0c;border-color:#d9a648}
@@ -1006,3 +1006,39 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
 .journey-link-list{max-width:calc(100vw - 32px);box-sizing:border-box}
 .journey-link-list.journey-link-list-end{left:auto;right:0}
 .journey-link-menu:not([open])>.journey-link-list{display:none}
+/* ===== 사용자 검수 1.1 (u11): picking screen, green pin, preview card ===== */
+dialog.travel-viewer.journey-pickmode[open]{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important}
+dialog.travel-viewer.journey-pickmode[open]>:not(.travel-canvas):not(.journey-pick-top):not(.journey-pick-bottom){display:none!important}
+dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!important;position:relative!important;inset:auto!important;transform:none!important;grid-row:2!important;grid-column:1/-1!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;border-radius:0!important;margin:0!important}
+.travel-viewer.journey-pickmode .travel-fit,.travel-viewer.journey-pickmode .journey-map-hint,.travel-viewer.journey-pickmode .journey-place-card{display:none!important}
+.travel-viewer>.journey-pick-top{grid-row:1;grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid #cbdace;z-index:20}
+.travel-viewer>.journey-pick-top[hidden],.travel-viewer>.journey-pick-bottom[hidden]{display:none!important}
+.travel-viewer>.journey-pick-top strong{flex:1;font-size:17px;color:#1f3b2a}
+.travel-viewer>.journey-pick-top button{width:44px;height:44px;display:grid;place-items:center;padding:0;border-color:transparent;background:transparent}
+.travel-viewer>.journey-pick-top button:hover{background:#eef4f0}
+.travel-viewer>.journey-pick-top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.travel-viewer>.journey-pick-bottom{position:absolute;left:50%;transform:translateX(-50%);bottom:max(18px,calc(env(safe-area-inset-bottom) + 10px));z-index:20;width:min(520px,calc(100% - 24px));box-sizing:border-box;background:#fff;border-radius:14px;box-shadow:0 6px 24px rgba(20,40,28,.24);padding:14px 16px 12px;display:grid;gap:3px}
+.travel-viewer .journey-pick-name{margin:0;font-weight:700;font-size:15px;line-height:1.4;color:#1f3b2a;overflow-wrap:anywhere}
+.travel-viewer .journey-pick-sub{color:#5d6f64;font-size:12.5px;line-height:1.4}
+.travel-viewer .journey-pick-actions{display:flex;gap:8px;margin-top:8px}
+.travel-viewer .journey-pick-actions button{flex:1;min-height:44px;border-radius:10px;font-weight:600}
+.travel-viewer .journey-pick-actions .journey-pick-confirm{flex:1.4;background:#2E7D4F;color:#fff;border-color:#2E7D4F}
+.travel-viewer .journey-pick-actions .journey-pick-confirm:disabled{background:#b7c9bd;border-color:#b7c9bd;color:#fff;cursor:not-allowed}
+.travel-viewer .journey-picking,.travel-viewer .journey-picking .gm-style>div{cursor:crosshair}
+.journey-pick-pin{background:none!important;border:0!important}
+.journey-pick-pin svg{display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.28))}
+.travel-canvas>.journey-preview-card{position:absolute;left:12px;bottom:14px;z-index:1001;width:min(300px,calc(100% - 24px));box-sizing:border-box;background:#fff;border-radius:12px;box-shadow:0 4px 18px rgba(20,40,28,.22);padding:12px 44px 12px 14px;display:grid;gap:3px}
+.travel-canvas>.journey-preview-card .journey-preview-tag{color:#2E7D4F;font-size:11.5px;font-weight:700}
+.travel-canvas>.journey-preview-card strong{font-size:15px;line-height:1.35;color:#1f3b2a;overflow-wrap:anywhere}
+.travel-canvas>.journey-preview-card .journey-preview-kind{font-size:12.5px;color:#4f6156}
+.travel-canvas>.journey-preview-card .journey-preview-address{margin:0;font-size:12.5px;color:#5d6f64;overflow-wrap:anywhere}
+.travel-canvas>.journey-preview-card .journey-preview-select{margin-top:8px;min-height:40px;background:#2E7D4F;color:#fff;border-color:#2E7D4F;font-weight:600}
+.travel-canvas>.journey-preview-card .journey-preview-close{position:absolute;top:6px;right:6px;width:36px;height:36px;padding:0;border:0;background:transparent;display:grid;place-items:center;color:#4f6156}
+.travel-canvas>.journey-preview-card .journey-preview-close svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.route-planner .travel-preview-info{display:grid;gap:2px;margin-bottom:6px}
+.route-planner .travel-preview-info strong{font-size:14px;color:#1f3b2a}
+.route-planner .travel-preview-info small{font-size:12px;color:#5d6f64}
+.route-planner .travel-preview-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.route-planner .travel-preview-actions .travel-preview-select{flex:1;background:#2E7D4F;color:#fff;border-color:#2E7D4F;font-weight:600;min-height:40px}
+/* In the full-screen view the form shows only failure aids from the card area (JR/bus card, bike notes). */
+.route-viewer-form>.route-result>:not(.journey-rail-primary):not(.journey-bike-blocked){display:none!important}

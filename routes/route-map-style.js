@@ -1,4 +1,4 @@
-import {rideName} from './transit-names.js?v=t91';
+import {rideName} from './transit-names.js?v=u1';
 export const routeOutline='#5FA674';
 const routeFill='#7FBF90';
 

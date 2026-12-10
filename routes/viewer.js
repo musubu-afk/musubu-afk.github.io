@@ -1,14 +1,15 @@
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=journey-poi1';
-import {placePopup} from './route-map-style.js?v=t91';
-import {scheduled} from './live-arrivals.js?v=t91';
+import {placePopup} from './route-map-style.js?v=u1';
+import {scheduled} from './live-arrivals.js?v=u1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {mobileJourneyLayout} from './mobile-layout.js?v=journey-poi1';
-import {googleMap} from './google-map.js?v=t91';
-import {naverMap} from './naver-map.js?v=t91';
+import {googleMap} from './google-map.js?v=u1';
+import {naverMap} from './naver-map.js?v=u1';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
-import {makeMap,routeMap} from './map.js?v=t91';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=t91';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null}){
+import {makeMap,routeMap} from './map.js?v=u1';
+import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=u1';
+import {linkBar} from './link-bar.js?v=u1';
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
@@ -75,7 +76,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     for(const x of panel.querySelectorAll('.journey-step-focus'))x.classList.remove('journey-step-focus');
     row.classList.add('journey-step-focus');if(dlg.dataset.mobileSheet!=='peek')row.scrollIntoView({block:'nearest',behavior:'smooth'});});
   let edit=null,pin=null,selection=0,parkingGroup=null;
-  let selectPin,restoreForm,submitted=false,mobileLayout=null;
+  let selectPin,restoreForm,submitted=false,mobileLayout=null,endPick=()=>{},startPick=()=>{};
   if(point&&bindForm)restoreForm=bindForm(panel);
   if(!point){
     const handle=el('button','‹');handle.className='journey-panel-toggle';handle.type='button';handle.setAttribute('aria-expanded','true');handle.setAttribute('aria-label',t('collapsePanel'));handle.title=t('collapsePanel');dlg.append(handle);
@@ -83,7 +84,9 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     const controls=el('div');controls.className='journey-controls';
     const select=(label,items,active,fn)=>{const wrapper=el('label',label),select=el('select');items.forEach(([value,text])=>{const opt=el('option',text);opt.value=value;select.append(opt);});select.value=active;select.onchange=()=>fn(select.value);wrapper.append(select);controls.append(wrapper);};
     const modes=el('div');modes.className='journey-mode-tabs';for(const m of modesFor(q.region)){const b=el('button',t(m));b.prepend(modeIcon(m));b.setAttribute('aria-pressed',String(m===q.mode));b.onclick=()=>{if(m!==q.mode)onChange('mode',m);};modes.append(b);}searchPanel.append(modes);
-    const message=el('p'),confirm=el('button',t('confirmPin'));message.setAttribute('role','status');confirm.hidden=true;
+    const message=el('p'),confirm=el('button',t('confirmPin')),cancelPick=el('button',t('pickCancel'));message.setAttribute('role','status');confirm.hidden=true;cancelPick.hidden=true;cancelPick.type=confirm.type='button';cancelPick.className='journey-pick-cancel';
+    endPick=()=>{selection++;edit=null;pin=null;g?.clearSelection?.();if(!g)layers?.clearLayers();confirm.hidden=true;cancelPick.hidden=true;message.textContent='';canvas.classList.remove('journey-picking');if(hint){hint.textContent=t('mapBeforeSearch');hint.hidden=!!(ends?.origin&&ends?.destination);}};
+    startPick=field=>{selection++;edit=field;pin=null;g?.clearSelection?.();confirm.hidden=true;cancelPick.hidden=false;canvas.classList.add('journey-picking');message.textContent=t('pickOnMapHint').replace('{f}',t(field==='origin'?'from':'to'));if(hint){hint.textContent=message.textContent;hint.hidden=false;}};
     selectPin=async(latlng,field,name)=>{
       const ticket=++selection,p={lat:latlng.lat,lng:latlng.lng,kind:'pin',name:name||latlng.lat.toFixed(5)+', '+latlng.lng.toFixed(5)};
       await ready;if(!dlg.open||ticket!==selection||failed)return;layers?.clearLayers();if(g)g.place(latlng,p=>selectPin(p,field));else{const marker=window.L.marker(latlng,{draggable:true}).addTo(layers);marker.on('dragend',()=>selectPin(marker.getLatLng(),field));}confirm.hidden=true;pin=null;message.textContent=p.name;
@@ -95,8 +98,9 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
       selection++;edit=edit===field?null:field;pin=null;layers?.clearLayers();g?.clearSelection?.();confirm.hidden=true;message.textContent=edit?t('pickHint'):'';
     };endpoints.append(b);}searchPanel.append(endpoints);
 
-    confirm.onclick=()=>{if(pin)onChange(pin.field,pin.p);};
-    controls.append(message,confirm);searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
+    confirm.onclick=()=>{if(!pin)return;const chosen=pin;endPick();if(onPickPoint)onPickPoint(chosen.field,chosen.p);else onChange(chosen.field,chosen.p);};
+    cancelPick.onclick=()=>endPick();
+    controls.append(message,confirm,cancelPick);searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
     if(bindForm){restoreForm=bindForm(searchPanel);modes.remove();endpoints.remove();find.remove();}
     const routeList=el('div');routeList.className='journey-route-list';const filters=el('div'),results=el('div');filters.className='journey-sort-tabs';results.className='journey-view-options';
     function renderList(key){results.replaceChildren();const ids=key?sortedIndices(routeOptions,key):options.map((_,n)=>n);for(const n of ids){const opt=routeOptions[n],b=el('button');b.className='journey-route-option';b.setAttribute('aria-pressed',String(n===index));const info=opt?routeInfo(opt,q,t):null;const tags=opt?routeBadges(routeOptions,n,t):[];const tag=el('small');tag.className='journey-option-heading';const num=el('span',String(n+1));num.className='journey-option-number';tag.append(el('span',opt?.walkOnly===true?t('walkOnlyRoute'):n===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));const metrics=el('div');metrics.className='journey-option-metrics';if(info){metrics.append(el('strong',info.time));if(info.distance)metrics.append(el('span',info.distance));}else metrics.append(el('strong',options[n]));const chevron=el('span','›');chevron.className='journey-option-chevron';b.append(tag,metrics,chevron);const ride=opt?.legs?.find(l=>l.mode!=='walk');
@@ -122,7 +126,10 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(options.length){const transit=q.mode==='transit'&&routeOptions.some(o=>'rankS' in o);if(options.length>1)for(const [key,label] of [['',t('foundRoutes')+' '+options.length],[transit?'rankS':'durationS',t('fast')],...(routeOptions.length&&routeOptions.every(o=>Number.isFinite(o.distanceM))?[['distanceM',t('short')]]:[]),...(q.mode==='transit'?[[transit?'rankTransfers':'transfers',t('few')]]:[])]){const b=el('button',label);b.setAttribute('aria-pressed',String(!key));b.onclick=()=>{for(const x of filters.children)x.setAttribute('aria-pressed',String(x===b));renderList(key);};filters.append(b);}routeList.classList.toggle('journey-single-route',options.length===1);routeList.append(filters,pager,results);renderList('');searchPanel.append(routeList);}
     const tabs=el('div');tabs.className='journey-detail-tabs';const detailPane=el('section');detailPane.className='journey-detail-pane';const parkingPane=el('section');parkingPane.className='journey-parking-pane';const visitPane=el('section');visitPane.className='journey-visit-pane';if(content)detailPane.append(content);if(q.destination.accessNote)detailPane.append(el('small',q.destination.accessNote));const visit=panel.querySelector(':scope > details');if(visit){visit.remove();}else visitPane.append(el('p',t('noVisit')));const groups=[['routeTab',detailPane],...(q.mode==='car'?[['lot',parkingPane]]:[]),...[]];for(const [name,pane] of groups){const b=el('button',t(name));b.setAttribute('aria-pressed',String(name==='routeTab'));b.onclick=()=>{for(const [,p] of groups)p.hidden=p!==pane;for(const x of tabs.children)x.setAttribute('aria-pressed',String(x===b));};pane.hidden=name!=='routeTab';tabs.append(b);panel.append(pane);}heading.remove();panel.prepend(tabs);if(groups.length===1){tabs.replaceChildren(el('h3',t('steps')));}
     // Responsive layout relocates the same route list.
-    if(r.externalLinks?.length){const external=el('div');external.className='journey-external';for(const l of r.externalLinks){const a=el('a',l.label+' ↗');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';external.append(a);}detailPane.append(external);}
+    // 사용자 검수 1차: [Google 지도] [공식 교통정보] (one link, or a small menu), same height; notes stay visible.
+    if(r.externalLinks?.length){const bar=linkBar(r.externalLinks,{t,label:l=>l.labelKey?t(l.labelKey):l.label,
+      notes:[q.region==='fukuoka'&&q.mode==='transit'&&r.legs?.length?t('railSecondaryNote'):'',q.timeMode==='depart'?t('externalNoTime'):'']});
+      if(bar){const external=el('div');external.className='journey-external';external.append(el('strong',t('external')),bar);detailPane.append(external);}}
     mobileLayout=mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options,index,routeOptions,routeInfo,initialState:mobileState,onLayout:()=>{map?.invalidateSize({pan:false});g?.resize?.();reset();}});
     if(q.mode==='car'){
       const lots=el('section'),search=el('button',t('nearParking')),list=el('div');list.className='journey-parking-results';lots.append(search,list);
@@ -193,7 +200,56 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   let replacement;
   const notice=el('p');notice.className='journey-update-notice';notice.hidden=true;notice.setAttribute('role','status');dlg.append(notice);
   dlg.addEventListener('close',()=>{selection++;controller.abort();parkingCard?.close();observer.disconnect();mobileLayout?.destroy();g?.close();map?.stop();map?.remove();restoreForm?.();dlg.remove();onClose?.();replacement?.();if(submitted)runAgain?.();},{once:true});
+  // 사용자 검수 1차: layers of the same map (no new map): endpoint marks while the search is edited, a preview pin
+  // from the search list, and highlighted route sections (bike cautions). Leaflet uses layer groups of its own.
+  const lf={};
+  function lfGroup(name){lf[name]?.remove();lf[name]=window.L.layerGroup().addTo(map);return lf[name];}
+  function lfPin(group,spec){const label=document.createElement('span');label.textContent=spec.label||spec.role;
+    window.L.circleMarker([spec.point.lat,spec.point.lng],{radius:7,color:spec.kind==='start'?'#1761bb':spec.kind==='preview'?'#8a5a12':'#256342',fillColor:spec.kind==='start'?'#1761bb':spec.kind==='preview'?'#f2c46b':'#256342',fillOpacity:1,weight:2})
+      .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-6],className:'journey-pin-label '+spec.kind}).addTo(group);}
+  const regionView=()=>{const c=(window.MUSUBU_MAP_CONFIG||{}).regions?.[regionId];return c?{lat:c.latitude,lng:c.longitude,zoom:c.zoom}:null;};
+  let ends=null,hint=null;
+  function fitEnds(){
+    const points=[ends?.destination,ends?.origin].filter(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng));
+    if(g){if(points.length)g.fitPoints(points,15);else{const v=regionView();if(v)g.fitPoints([v],v.zoom);}return;}
+    if(!map)return;map.invalidateSize();
+    if(points.length>1)map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[60,60],maxZoom:16,animate:false});
+    else if(points.length)map.setView([points[0].lat,points[0].lng],15,{animate:false});
+    else{const v=regionView();if(v)map.setView([v.lat,v.lng],v.zoom,{animate:false});}
+  }
+  // The search is being edited: the old route leaves the map, the chosen start and end (if any) are marked, and the
+  // map stays usable (zoom, pan, preview, current location, pick). Centre: destination (the place the planner was
+  // opened from, unless changed), then origin, then the region default from map-config.
+  async function showEndpoints(next){
+    ends=next;await ready;if(!dlg.open||failed)return;
+    if(g)g.clearRoute?.();else map?.clearRoute?.();setSections([]);
+    const specs=[next?.origin&&{point:next.origin,kind:'start',role:t('depart'),label:t('depart'),name:next.origin.name,lines:[next.origin.address].filter(Boolean)},
+      next?.destination&&{point:next.destination,kind:'end',role:t('arrive'),label:t('arrive'),name:next.destination.name,lines:[next.destination.address].filter(Boolean)}]
+      .filter(s=>s&&Number.isFinite(s.point.lat)&&Number.isFinite(s.point.lng));
+    if(g){g.setPreview?.(null);g.setMarks?.(specs);}else if(map){lf.preview?.remove();const group=lfGroup('marks');for(const spec of specs)lfPin(group,spec);}
+    if(!hint){hint=el('p',t('mapBeforeSearch'));hint.className='journey-map-hint';hint.setAttribute('role','status');}
+    if(hint.parentNode!==canvas)canvas.append(hint);hint.hidden=specs.length===2;
+    fitEnds();
+  }
+  async function previewPlace(p){
+    await ready;if(!dlg.open||failed||!Number.isFinite(p?.lat))return;
+    const spec={point:{lat:p.lat,lng:p.lng},kind:'preview',role:t('previewing'),label:t('previewing')+' · '+p.name,name:p.name,lines:[p.address].filter(Boolean)};
+    if(g)g.setPreview?.(spec);else if(map){lfPin(lfGroup('preview'),spec);map.setView([p.lat,p.lng],Math.max(map.getZoom(),15));}
+  }
+  // runs: [{coordinates:[[lng,lat],...]}]; each run is drawn on its own (separate sections are never joined).
+  async function setSections(runs,{fitTo=false}={}){
+    await ready;if(!dlg.open||failed)return;
+    if(g){g.setSections?.(runs,{fitTo});return;}if(!map)return;
+    const group=lfGroup('sections');const all=[];
+    for(const run of runs){const c=run.coordinates.map(([x,y])=>[y,x]);all.push(...c);
+      window.L.polyline(c,{color:'#ffffff',weight:11,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(group);
+      window.L.polyline(c,{color:run.color||'#D7872B',weight:6,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(group);
+      for(const end of [c[0],c.at(-1)])window.L.circleMarker(end,{radius:4.5,color:run.color||'#B86A1B',weight:2.5,fillColor:'#ffffff',fillOpacity:1,interactive:false}).addTo(group);}
+    if(fitTo&&all.length)map.fitBounds(all,{padding:[50,50],maxZoom:17,animate:false});
+  }
   let selected;
   async function highlight(geometry){await ready;if(!dlg.open||failed)return;if(g){g.highlight(geometry);return;}if(!map)return;selected?.remove();selected=window.L.polyline(geometry.map(([x,y])=>[y,x]),{color:'#6FB482',weight:6}).addTo(map);map.fitBounds(selected.getBounds(),{maxZoom:17,padding:[18,18]});}
-  return {pending(text){dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
+  // In the editing state the fit button frames the chosen endpoints instead of the old route.
+  const fitRoute=fit.onclick;fit.onclick=()=>{if(dlg.classList.contains('journey-editing')&&ends)fitEnds();else fitRoute?.();};
+  return {showEndpoints,previewPlace,setSections,fitRoute:()=>reset(),pickOnMap:field=>{if(!point||bindForm)startPick(field);},pending(text){dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
 }

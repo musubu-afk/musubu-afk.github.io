@@ -1,5 +1,5 @@
 import {placeLayer,placeMarker} from './nearby-places.js?v=journey-poi1';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=t91';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=u1';
 let vectorLoader;
 function loadVector(){
   if(window.maplibregl&&window.L?.maplibreGL)return Promise.resolve();
@@ -58,14 +58,14 @@ export function makeMap(node,point,lang) {
 export function routeMap(node,q,result,t,places=[]) {
   const L=window.L,map=makeMap(node,q.destination,q.lang);
   L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
-  const paths=routePaths(q,result);
+  const paths=routePaths(q,result),group=L.layerGroup().addTo(map);
   const bounds=L.latLngBounds([q.origin,q.destination].map(p=>[p.lat,p.lng]));
   const point=p=>[p.lat,p.lng];
   for(const path of paths){
     const coordinates=path.coordinates.map(([lng,lat])=>[lat,lng]);bounds.extend(L.latLngBounds(coordinates));
     const width=q.mode==='walk'?5:6;
-    if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false}).addTo(map);
-    L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false}).addTo(map);
+    if(!path.dotted)L.polyline(coordinates,{color:routeOutline,weight:width+2,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(group);
+    L.polyline(coordinates,{color:path.color,weight:path.dotted?4:width,dashArray:path.dotted?'1 8':null,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(group);
   }
   const pins=routePins(q,result,t);
   let parking=[];
@@ -85,7 +85,7 @@ export function routeMap(node,q,result,t,places=[]) {
   for(const spec of mapPins(q,pins,{t})){
     const label=document.createElement('span');label.textContent=spec.label||spec.role;
     const location=point(spec.point);bounds.extend(location);
-    L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(map)
+    L.circleMarker(location,{radius:spec.kind==='stop'?5:7,color:spec.kind==='start'?'#1761bb':'#256342',fillColor:spec.kind==='stop'?'white':spec.kind==='start'?'#1761bb':'#256342',fillOpacity:1,weight:2}).addTo(group)
       .bindTooltip(label,{permanent:true,direction:'top',offset:[0,-6],className:'journey-pin-label '+spec.kind})
       .on('click',()=>select(spec)).bringToFront();
   }
@@ -103,6 +103,8 @@ export function routeMap(node,q,result,t,places=[]) {
   map.focusRouteStop=spec=>select(spec,true);
   map.fitBounds(bounds,{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});
   const arrows=L.layerGroup().addTo(map);
+  // 사용자 검수 1차: the same map can drop the route (search edited) and show other layers; it is not made again.
+  map.clearRoute=()=>{group.clearLayers();arrows.clearLayers();paths.length=0;pins.length=0;selectedStop?.remove();closePlacePopup(node);refreshPlaces();};
   function drawArrows(){
     arrows.clearLayers();
     for(const path of paths.filter(path=>!path.dotted)){

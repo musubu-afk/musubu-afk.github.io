@@ -820,3 +820,189 @@ dialog.travel-viewer.journey-three[open]{overflow:hidden;grid-template-columns:c
   .route-planner .travel-endpoints>label>button::after{content:'';position:absolute;inset:-2px -4px}
   .route-planner .travel-mode-bar .travel-mode-more::after{content:'';position:absolute;inset:-8px}
 }
+
+/* ===== 사용자 검수 1차 (u1): PC 길찾기 UI. Scoped to the planner, the full-screen viewer and the place detail. ===== */
+/* Dropdown search under the active field (interface.js). */
+.route-planner .travel-dropdown{display:flex;flex-direction:column;gap:0;padding:0;border:1px solid #d6e0d8;border-radius:10px;background:#fff;box-shadow:0 10px 28px rgba(23,45,32,.16);overflow:hidden;min-height:0}
+.route-planner .travel-dropdown[hidden]{display:none}
+.route-planner .travel-dropdown.travel-dropdown-float{position:fixed;z-index:60;margin:0}
+.route-planner .travel-dropdown-head{display:flex;flex-wrap:wrap;gap:2px 4px;padding:5px 6px;border-bottom:1px solid #edf1ee;background:#fafcfa}
+.route-planner .travel-dropdown-head>button{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 9px;border:0;border-radius:7px;background:transparent;color:#2f5a40;font-size:13px;font-weight:600;box-shadow:none}
+.route-planner .travel-dropdown-head>button:hover:not(:disabled){background:#eaf2ec}
+.route-planner .travel-dropdown-head>button:disabled{color:#9aa79f;background:transparent}
+.route-planner .travel-dropdown-head>button[hidden]{display:none}
+.travel-ui-icon{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.route-planner .travel-dropdown .travel-matches{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;padding:4px;scrollbar-width:thin}
+.route-planner .travel-dropdown .travel-matches:empty{display:none}
+.route-planner .travel-dropdown .travel-match{display:flex;align-items:center;gap:2px;margin:0;padding:0;border:0;border-radius:8px}
+.route-planner .travel-option{flex:1;min-width:0;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.route-planner .travel-option:hover,.route-planner .travel-option.travel-option-active{background:#edf5ef}
+.route-planner .travel-option.travel-option-active{box-shadow:inset 3px 0 0 #3f7b57}
+.route-planner .travel-option-text{display:grid;min-width:0;gap:1px}
+.route-planner .travel-option-text>strong{font-size:14.5px;font-weight:600;color:#17261d;line-height:1.35;overflow-wrap:anywhere}
+.route-planner .travel-option-text>small{font-size:12px;color:#66756c;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.travel-kind-icon{width:30px;height:30px;padding:6px;box-sizing:border-box;border-radius:50%;background:#eef3ef;color:#3b6149;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.travel-kind-icon:is([data-kind=train],[data-kind=subway],[data-kind=bus]){background:#e9f0fb;color:#2d5ea8}
+.travel-kind-icon[data-kind=airport]{background:#eceff8;color:#3c4f8f}
+.travel-kind-icon[data-kind=hotel]{background:#f4eef8;color:#6c4a8a}
+.travel-kind-icon[data-kind=university]{background:#f0eefa;color:#4a4a95}
+.travel-kind-icon[data-kind=attraction]{background:#fbf0e4;color:#9a5a1c}
+.travel-kind-icon[data-kind=park]{background:#e8f4ea;color:#2f7247}
+.travel-kind-icon[data-kind=shop]{background:#fbeeee;color:#9b4646}
+.travel-kind-icon:is([data-kind=address],[data-kind=place]){background:#f0f2f1;color:#56635b}
+.travel-kind-icon[data-kind=user]{background:#fbedf3;color:#a0416d}
+.route-planner .travel-dropdown .travel-match>button.travel-peek{flex:none;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#5c6f63;font-size:0}
+.route-planner .travel-dropdown .travel-match>button.travel-peek:hover{background:#eaf2ec;color:#245c3b}
+.route-planner .travel-dropdown .travel-match-previewed>button.travel-peek{background:#e2eee5;color:#245c3b}
+.route-planner .travel-dropdown-note{margin:0;padding:9px 12px;font-size:12.5px;line-height:1.5;color:#5f6e65}
+.route-planner .travel-dropdown-note:empty{display:none}
+.route-planner .travel-dropdown-credit{display:flex;flex-wrap:wrap;gap:4px 10px;padding:0 12px 6px;font-size:11px}
+.route-planner .travel-dropdown-credit[hidden]{display:none}
+.route-planner .travel-dropdown-preview{padding:6px;border-top:1px solid #edf1ee;display:grid;gap:4px}
+.route-planner .travel-dropdown-preview:empty{display:none}
+.route-planner .travel-dropdown-preview .route-map{height:170px;min-height:0;border-radius:8px}
+.route-planner .travel-dropdown-preview-name{font-size:12px;color:#4f6156}
+.route-planner .travel-dropdown-foot{display:flex;align-items:center;gap:4px;padding:5px 8px 5px 12px;border-top:1px solid #edf1ee;background:#fafcfa}
+.route-planner .travel-dropdown-foot>small{flex:1;font-size:11.5px;line-height:1.4;color:#4f6156}
+.route-planner .travel-dropdown>.journey-info-panel{margin:0 8px 8px}
+.route-planner .travel-dropdown.travel-dropdown-up{box-shadow:0 -8px 24px rgba(23,45,32,.14)}
+@media(max-width:850px){.route-planner .travel-dropdown{box-shadow:none}}
+/* ⓘ details (info-tip.js): click / touch / keyboard, panel in the flow under its line. */
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:24px;min-height:24px;padding:2px 4px;border:0;border-radius:12px;background:transparent;color:#4b6a57;font:inherit;font-size:12.5px;line-height:1.3;cursor:pointer;vertical-align:middle;box-shadow:none;width:auto;height:auto}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info:hover,:is(.route-planner,.travel-viewer,.visit-info) .journey-info[aria-expanded=true]{background:#e9f1eb;color:#22553a}
+.journey-info-icon{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-panel{margin:6px 0 2px;padding:10px 12px;border-radius:8px;background:#f4f7f5;color:#43554a;font-size:12.5px;line-height:1.55;overflow-wrap:anywhere}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-panel[hidden]{display:none}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-panel>:is(p,small){display:block;margin:0 0 6px}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-panel>:last-child{margin-bottom:0}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-panel a{display:inline;color:#2e6146;text-decoration:underline;text-underline-offset:2px;word-break:break-word}
+:is(.route-planner,.travel-viewer,.visit-info) .journey-info-links{display:flex;flex-direction:column;gap:5px;margin:0;padding:0;list-style:none}
+@media(pointer:coarse){:is(.route-planner,.travel-viewer,.visit-info) .journey-info{min-width:44px;min-height:44px}}
+/* Mode strip (mode-strip.js): content-sized modes, thin chevrons only toward the hidden side, edge fade. */
+.route-planner .travel-mode-bar{position:relative}
+.route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes{grid-auto-columns:minmax(max-content,1fr);scroll-snap-type:none;scroll-behavior:smooth;cursor:grab}
+.route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes>button{padding-inline:12px}
+.route-planner .travel-mode-bar>.travel-modes.travel-mode-dragging{cursor:grabbing;user-select:none;scroll-behavior:auto}
+.route-planner .travel-mode-bar>.travel-modes.travel-mode-dragging>button{pointer-events:none}
+.route-planner .travel-mode-bar.travel-mode-fade-end>.travel-modes{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.route-planner .travel-mode-bar.travel-mode-fade-start>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px);mask-image:linear-gradient(90deg,transparent,#000 40px)}
+.route-planner .travel-mode-bar.travel-mode-fade-start.travel-mode-fade-end>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.route-planner .travel-mode-bar>button.travel-mode-chevron{position:absolute;top:0;bottom:0;z-index:3;display:flex;align-items:center;width:32px;min-width:0;height:auto;min-height:0;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#2b4a37;cursor:pointer}
+.route-planner .travel-mode-bar>button.travel-mode-chevron[data-direction=prev]{left:0;justify-content:flex-start;padding-left:2px}
+.route-planner .travel-mode-bar>button.travel-mode-chevron[data-direction=next]{right:0;justify-content:flex-end;padding-right:2px}
+.route-planner .travel-mode-bar>button.travel-mode-chevron[hidden]{display:none}
+.route-planner .travel-mode-bar>button.travel-mode-chevron svg{width:10px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.route-planner .travel-mode-bar>button.travel-mode-chevron:hover{color:#163b26}
+.route-planner .travel-mode-bar>button.travel-mode-chevron:focus-visible{outline:2px solid #487653;outline-offset:-2px}
+@media(pointer:coarse){.route-planner .travel-mode-bar>button.travel-mode-chevron{width:44px}}
+/* Full-screen view while the search is edited (PC): the map stays, the old route and steps leave. */
+@media(min-width:851px){
+  .travel-viewer.journey-three.journey-editing :is(.travel-canvas,.travel-fit,.journey-locate){visibility:visible}
+  .travel-viewer.journey-three.journey-editing>aside,.travel-viewer.journey-three.journey-editing>.journey-panel-toggle{display:none}
+  .travel-viewer.journey-three.journey-editing>.travel-canvas{grid-column:2/-1}
+}
+.travel-canvas>.journey-map-hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;margin:0;max-width:calc(100% - 140px);padding:7px 14px;border-radius:18px;background:rgba(255,255,255,.96);color:#2f4a3a;font-size:13px;box-shadow:0 2px 8px rgba(23,45,32,.16);pointer-events:none;text-align:center}
+.travel-canvas>.journey-map-hint[hidden]{display:none}
+.journey-three .journey-controls>.journey-pick-cancel{background:transparent;border:1px solid #c9d6cc;color:#3c5848}
+.journey-pin-label.preview{background:#fff4dc;color:#5b3f0c;border-color:#d9a648}
+.journey-pin-wrap.preview>i,.journey-three .travel-canvas button.journey-google-pin.preview{background:#e5a93c}
+.journey-section-end{display:block;width:12px;height:12px;box-sizing:border-box;border-radius:50%;background:#fff;border:2.5px solid #B86A1B}
+/* u1 · bike: the step-timeline rules (.journey-three .travel-card li = grid with a 34 px icon column, specificity 0,2,1)
+   also matched the bike lists (.journey-bike li, 0,1,1), so the text of the middle rule items fell into the 34 px
+   column and wrapped every two characters. Lists that are not the timeline get their own plain layout here. */
+.journey-three .travel-card .journey-bike :is(ul,ol){display:block;margin:6px 0 0;padding:0;list-style:none;max-height:none}
+.journey-three .travel-card .journey-bike li{display:block;grid-template-columns:none;border:0;padding:0;margin:0;min-height:0;font-size:13px;font-weight:400;line-height:1.55;color:#33443a}
+.journey-three .travel-card .journey-bike li::before{content:none}
+.travel-viewer .journey-bike .journey-rule-list li,.route-planner .journey-bike .journey-rule-list li{position:relative;padding-inline-start:14px;margin:5px 0}
+.travel-viewer .journey-bike .journey-rule-list li::before,.route-planner .journey-bike .journey-rule-list li::before{content:'';position:absolute;left:3px;top:.62em;width:5px;height:5px;border-radius:50%;background:#6f8b78;border:0}
+.journey-bike-head{display:flex;align-items:center;gap:4px}
+.journey-bike-head>strong{font-size:14px;color:#5b3d00}
+.journey-bike .journey-caution-list{display:grid;gap:6px}
+.journey-three .travel-card .journey-bike li.journey-caution{padding:0;margin:0}
+.journey-caution-item{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;min-height:44px;padding:7px 10px;border:1px solid #ecd9b4;border-radius:8px;background:#fff;color:#4a3200;text-align:start;font:inherit;cursor:pointer}
+.journey-caution-item:hover{border-color:#d7a75a}
+.journey-caution-item:focus-visible{outline:2px solid #1f6b45;outline-offset:2px}
+.journey-caution-item>strong,.journey-caution-title{font-size:13.5px;font-weight:700;color:#4a3200}
+.journey-caution-map{display:block;margin:0;font-size:12px;color:#8a5a12}
+.journey-caution-item>.journey-caution-map::after{content:' ›'}
+.journey-caution-unknown{color:#6b6b6b}
+.journey-caution-active>.journey-caution-item{border-color:#D7872B;background:#fff3e2;box-shadow:inset 4px 0 0 #D7872B}
+.journey-bike p.journey-caution-text{margin:4px 2px 0;font-size:12.5px;line-height:1.5;color:#5b4a2e}
+.journey-section-legend{display:flex;gap:8px;align-items:flex-start}
+.journey-bike p.journey-section-legend{margin-top:8px;font-size:12px;color:#5b4a2e}
+.journey-section-legend::before{content:'';flex:none;width:22px;height:6px;margin-top:.5em;border-radius:3px;background:#D7872B;box-shadow:0 0 0 2px #fff,0 0 0 3px #e7c89a}
+.journey-section-all{margin-top:6px;min-height:32px;padding:4px 12px;border:1px solid #cfdcd3;border-radius:16px;background:#fff;color:#1f5a3c;font:inherit;font-size:12.5px;font-weight:650;cursor:pointer}
+.journey-sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(pointer:coarse){.journey-section-all{min-height:44px}}
+/* u1 · transit: one departure box per ride (board, alighting, riding time, direction, stop list). */
+.journey-three .travel-card .journey-dep-box{grid-column:1/-1;display:grid;gap:3px;min-width:0;margin:6px 0 2px;padding:9px 11px;border:1px solid #d7e4da;border-radius:10px;background:#f6faf7}
+.journey-three .travel-card .journey-dep-box>.journey-live-status{margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.journey-three .travel-card .journey-dep-box>small{display:block;font-size:12.5px;line-height:1.5;color:#3f5246;overflow-wrap:anywhere}
+.journey-three .travel-card .journey-dep-box>.journey-dep-facts{margin-top:4px;padding-top:6px;border-top:1px solid #e1ebe4;color:#2d4636;font-weight:600}
+.journey-three .travel-card .journey-dep-box>.journey-dep-through{font-size:12px;color:#5c6f63}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops{margin:4px 0 0;padding:6px 0 0;border:0;border-top:1px solid #e1ebe4;background:transparent}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary{cursor:pointer;color:#25543c;font-weight:650;font-size:13px;min-height:24px;display:flex;align-items:center}
+@media(pointer:coarse){.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary{min-height:44px}}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary{list-style:none}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary::-webkit-details-marker{display:none}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary::before{content:'▸';display:inline-block;width:14px;color:#4f7a5f}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops[open]>summary::before{content:'▾'}
+/* u1 · sources: required credits in one visible line, the rest behind "ⓘ 교통정보 출처". */
+.travel-viewer .journey-source-body,.route-planner .journey-source-body{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0 6px;border-top:1px solid #e5ebe7}
+.journey-credit-line{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11.5px;line-height:1.6;color:#5c6d62}
+.journey-credit-line a{color:#4d6656}
+.travel-viewer .journey-source-body>.journey-info-panel{flex-basis:100%}
+.travel-viewer .journey-sources-tip,.route-planner .journey-sources-tip{font-size:12px;font-weight:650}
+@media(min-width:851px){.travel-viewer .journey-trip-title{display:none}}
+/* u1 · outside links: two buttons of the same height with an outside-link mark. */
+.journey-link-bar{display:grid;gap:6px}
+.journey-link-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+:is(.route-planner,.travel-viewer) .journey-link-main{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;height:40px;min-width:132px;padding:0 14px;border:1px solid #cfdcd3;border-radius:20px;background:#fff;color:#1f4d33;font-size:13px;font-weight:650;text-decoration:none;cursor:pointer;white-space:nowrap}
+:is(.route-planner,.travel-viewer) .journey-link-google{border-color:#9fc0aa;background:#f2f8f4}
+:is(.route-planner,.travel-viewer) .journey-link-main:hover{border-color:#5f9b74}
+:is(.route-planner,.travel-viewer) .journey-link-main:focus-visible,.journey-link-item:focus-visible{outline:2px solid #1f6b45;outline-offset:2px}
+.journey-out-icon{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.journey-link-menu{position:relative}
+.journey-link-menu>summary{list-style:none}
+.journey-link-menu>summary::-webkit-details-marker{display:none}
+.journey-link-caret{font-size:11px;color:#4f7a5f}
+.journey-link-list{position:absolute;z-index:5;left:0;bottom:calc(100% + 6px);display:grid;min-width:200px;padding:6px;border:1px solid #d5e1d8;border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(20,50,30,.14)}
+.journey-link-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:4px 10px;border-radius:7px;color:#1f4d33;font-size:13px;text-decoration:none}
+.journey-link-item:hover{background:#eef5f0}
+.journey-link-note{display:block;font-size:12px;line-height:1.45;color:#5d6c62}
+.travel-viewer .journey-external{display:grid;gap:8px}
+.travel-viewer .journey-external>strong{font-size:13px;color:#33463a}
+.route-planner .route-links>.journey-link-bar{flex-basis:100%}
+@media(pointer:coarse){:is(.route-planner,.travel-viewer) .journey-link-main{height:44px}.journey-link-item{min-height:44px}}
+.travel-viewer .journey-external a.journey-link-item{padding:4px 10px;border:0;border-radius:7px;font-size:13px}
+.travel-viewer .journey-external a.journey-link-main{padding:0 14px;border:1px solid #cfdcd3;border-radius:20px;font-size:13px}
+.travel-viewer .journey-external a.journey-link-google{border-color:#9fc0aa}
+/* Lists inside an ⓘ panel are plain lists, not timeline steps (same cause as the bike lists above). */
+.journey-three .travel-card .journey-info-panel :is(ul,ol){display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.journey-three .travel-card .journey-info-panel li{display:block;grid-template-columns:none;border:0;padding:0 0 0 12px;margin:0;min-height:0;font-size:12.5px;font-weight:400;line-height:1.5;position:relative}
+.journey-three .travel-card .journey-info-panel li::before{content:'';position:absolute;left:2px;top:.62em;width:4px;height:4px;border-radius:50%;background:#7b9383;border:0}
+.journey-three .travel-card .journey-info-panel small{display:block;font-size:12.5px;line-height:1.5;margin:0 0 4px;color:#43554a}
+:is(.route-planner,.travel-viewer) .journey-link-main{min-width:0;padding:0 12px;font-size:12.5px}
+.travel-viewer .journey-external a.journey-link-main{padding:0 12px;font-size:12.5px}
+:is(.route-planner,.travel-viewer) details.journey-link-menu{margin:0!important;padding:0!important;border:0!important;background:none!important}
+/* u1 · timeline: one axis at x = 1.5 px for every icon, dot and line. Walking and transfers: thin neutral line;
+   a ride: its mode colour from boarding to alighting only (the line above the boarding icon and below the
+   alighting icon belongs to the walk around it). */
+.journey-three .journey-timeline>li{background-position:1px 0}
+.journey-three .journey-timeline>li>svg{left:-9.5px}
+.journey-three .journey-timeline>li.journey-terminal{background-position:1px 16px}
+.journey-three .journey-timeline>li.journey-terminal:last-child{background-position:1px 0}
+.journey-three .journey-timeline>li.journey-terminal::before{left:-3px}
+.journey-three .journey-timeline>li.journey-ride[data-mode]{background:linear-gradient(#a9bdb0,#a9bdb0) 1px 0/1px 5px no-repeat,linear-gradient(var(--axis),var(--axis)) 0 32px/3px calc(100% - 32px) no-repeat}
+.journey-three .journey-timeline>li.journey-alight[data-mode]{background:linear-gradient(var(--axis),var(--axis)) 0 0/3px 5px no-repeat,linear-gradient(#a9bdb0,#a9bdb0) 1px 32px/1px calc(100% - 32px) no-repeat}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary::before{content:'';width:6px;height:6px;margin:0 9px 0 2px;border:solid #4f7a5f;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .15s}
+.journey-three .travel-card .journey-dep-box>details.journey-dep-stops[open]>summary::before{content:'';transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.journey-three .travel-card .journey-dep-box>details.journey-dep-stops>summary::before{transition:none}}
+/* u1 · start/end markers: a circle centred on the exact coordinate on every map (no tail or teardrop that moved
+   the visual tip 5–6 px away from the point the line ends at). Coordinates are unchanged; a gap left where the
+   route engine snapped the start to the nearest road is real and is not bridged. */
+.travel-canvas .journey-google-pin:is(.start,.end)::after{content:none}
+.journey-pin-wrap:is(.start,.end)>i{border-radius:50%;transform:none}
+.journey-link-list{max-width:calc(100vw - 32px);box-sizing:border-box}
+.journey-link-list.journey-link-list-end{left:auto;right:0}
+.journey-link-menu:not([open])>.journey-link-list{display:none}

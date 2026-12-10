@@ -266,6 +266,7 @@ test('rail card buttons outrank the generic .visit-info link colour (white text 
   assert.match(css,/\.journey-rail-card a\.journey-rail-cta\{[^}]*color:white[^}]*text-decoration:none/);
   assert.match(css,/\.journey-rail-card a\.journey-rail-link\{[^}]*text-decoration:none/);
   assert.doesNotMatch(css,/(^|\})a\.journey-rail-(cta|link)\{/m);
-  assert.match(visit,/routes\.css\?v=t91/);
-  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=t91/);
+  // 사용자 검수 1차: cache tag u1 (was t91).
+  assert.match(visit,/routes\.css\?v=u1/);
+  assert.match(fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),/visit\/visit\.css\?v=u1/);
 });

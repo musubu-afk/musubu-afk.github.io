@@ -1,4 +1,4 @@
-@import url('../routes/routes.css?v=t91');
+@import url('../routes/routes.css?v=u1');
 .visit-info {
   color:#202922;
   display:grid;
@@ -128,3 +128,10 @@
 /* Cycling information (Fukuoka): shared-bike ports and bicycle parking kept as separate blocks. */
 .visit-bike-block{display:grid;gap:4px;margin:0 0 10px}.visit-bike-block p{margin:0}
 .visit-bike-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px}
+/* 사용자 검수 1차: bike share / bicycle parking as two short status lines (details behind ⓘ). */
+.visit-bike-line{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:28px}
+.visit-bike-line>strong{font-size:.92rem}
+.visit-bike-state{display:inline-flex;align-items:center;padding:1px 9px;border-radius:10px;background:#eef3ef;color:#33503f;font-size:.8rem;font-weight:700;line-height:1.6}
+.visit-bike-state[data-state=share_port],.visit-bike-state[data-state=park_yes]{background:#e2f1e7;color:#1d5a36}
+.visit-bike-state[data-state=share_check],.visit-bike-state[data-state=park_unknown]{background:#f4efe4;color:#6b4c12}
+.visit-bike-state[data-state=park_none]{background:#efefef;color:#4a4a4a}

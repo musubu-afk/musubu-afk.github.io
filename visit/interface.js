@@ -4,10 +4,12 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=ux71';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=t91';
-import {openViewer} from '../routes/viewer.js?v=t91';
-import {labels as routeLabels} from '../routes/labels.js?v=t91';
+import {mountRoutes} from '../routes/interface.js?v=u1';
+import {openViewer} from '../routes/viewer.js?v=u1';
+import {labels as routeLabels} from '../routes/labels.js?v=u1';
 import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=opt5';
+import {infoTip} from '../routes/info-tip.js?v=u1';
+import {bikeVisitStatus} from '../routes/bike-status.js?v=u1';
 const cleanupRoutes=new WeakMap();
 // Route planner state handed from the old detail to the new one during a language change (same place only).
 // Other listeners may redraw the detail in the same change, so every redraw in that window carries it on.
@@ -122,16 +124,26 @@ function accessPanel(place,p,t,lang){
   });
   // Fukuoka: shared-bike ports and bicycle parking are separate facilities; car parking above is unchanged.
   if(place.region==='fukuoka')entry('bikeInfo','bike',value=>{
+    // 사용자 검수 1차: two short lines (bike share, bicycle parking) with an exact status; the existing details and
+    // official links are behind each ⓘ. Status comes only from recorded facts: no port data → never "port confirmed";
+    // no confirmed lot → "not confirmed" (Ohori Park), never "available".
     const rt=routeLabels(lang),here={lat:place.latitude,lng:place.longitude},inArea=inRentalArea({origin:here,destination:here});
-    const share=el('div',null,'visit-bike-block');share.append(el('strong',rt('shareBike')));
-    share.append(el('p',inArea?rt('bikeReturnHint'):rt('bikeOutsideArea'),'visit-access-note'));
-    if(inArea){share.append(el('p',rt('bikeAvailability'),'visit-access-note'));const links=el('div',null,'visit-bike-links');links.append(link(rt('chariMap')+' ↗',charichari.map),link(rt('chariSite')+' ↗',charichari.site));share.append(links);}
-    const known=bikeParking[place.id],park=el('div',null,'visit-bike-block');park.append(el('strong',rt('bikeParking')));
-    if(known?.lots?.length)for(const lot of known.lots)park.append(el('p',lot.name?.[lang]||lot.name?.en||'',''));else park.append(el('p',rt('bikeParkingNone'),'visit-access-note'));
-    if(known?.source)park.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
-    if(known?.city)park.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
-    const rules=el('div',null,'visit-bike-links');rules.append(link(rt('safety')+' · '+bikeRuleSources[0].label+' ↗',bikeRuleSources[0].url));
-    value.append(share,park,el('p',rt('bikePortVsParking'),'visit-access-note'),rules);
+    const known=bikeParking[place.id];
+    const {share:shareKey,park:parkKey}=bikeVisitStatus(known,inArea);
+    const row=(title,key,label,fill)=>{const line=el('div',null,'visit-bike-line');const state=el('span',rt(key),'visit-bike-state');state.dataset.state=key;
+      const tip=infoTip({label,fill});line.append(el('strong',title),state,tip.button);value.append(line,tip.panel);};
+    row(rt('bikeShareShort'),shareKey,rt('bikeShareInfo'),panel=>{
+      panel.append(el('p',inArea?rt('bikeReturnHint'):rt('bikeOutsideArea')));
+      if(inArea){panel.append(el('p',rt('bikeAvailability')));const links=el('div',null,'visit-bike-links');links.append(link(rt('chariMap')+' ↗',charichari.map),link(rt('chariSite')+' ↗',charichari.site));panel.append(links);}
+      panel.append(el('p',rt('bikePortVsParking')));
+    });
+    row(rt('bikeParkShort'),parkKey,rt('bikeParkInfo'),panel=>{
+      if(known?.lots?.length)for(const lot of known.lots)panel.append(el('p',lot.name?.[lang]||lot.name?.en||''));else panel.append(el('p',rt('bikeParkingNone')));
+      const links=el('div',null,'visit-bike-links');
+      if(known?.source)links.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
+      if(known?.city)links.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
+      links.append(link(rt('safety')+' · '+bikeRuleSources[0].label+' ↗',bikeRuleSources[0].url));panel.append(links);
+    });
   });
   if(p.duration)entry('duration','hours',value=>{value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));if(p.duration.scope)value.append(el('p',p.duration.scope[lang],'visit-access-note'));});
   if(list.childElementCount)body.append(list);

@@ -1,4 +1,13 @@
 const copy={
+ ruleTitle:['경로 주변 공식 통행 규정','ルート周辺の公式な通行ルール','Official rules along this route'],
+ ruleSource:['공식 출처 · {d} 확인','公式出典・{d}確認','Official source · checked {d}'],
+ rule_status_allowed:['자전거 통행로','自転車用園路','Bicycle path'],
+ rule_status_slow:['보행자 우선·서행','歩行者優先・徐行','Pedestrians first · slow'],
+ rule_status_push:['끌고 걷기 추진 구간','押し歩き推進区間','Push-your-bike section'],
+ rule_status_unknown:['공식 규정 미확인','公式ルール未確認','No official rule found'],
+ 'rule_ohori-outer':['오호리공원: 연못 둘레의 바깥쪽 아스팔트 길(폭 4.5 m)이 자전거용입니다. 안쪽 고무칩 길은 달리기용입니다.','大濠公園：池の外周園路（アスファルト・幅4.5 m）が自転車用です。内周のゴムチップ舗装はジョギング用です。','Ohori Park: the outer asphalt path around the pond (4.5 m wide) is for bicycles; the inner rubber-chip path is for running.'],
+ 'rule_ohori-centre':['오호리공원 가운데 섬과 다리: 공식 자료에 자전거 규정이 없습니다. 현지 표지를 따르세요.','大濠公園の中の島と橋：公式資料に自転車のルールの記載はありません。現地の表示に従ってください。','Ohori Park central island and bridges: official pages give no cycling rule. Follow the signs on site.'],
+ 'rule_tenjin-watanabe':['텐진 와타나베도리 서쪽 보도(텐진 교차로~와타나베도리 4초메 교차로, 약 400 m)는 평일 8~19시, 토·일·공휴일 10~19시에 자전거를 끌고 걷는 구간입니다. 이 보도를 지날 때 해당합니다.','天神の渡辺通り西側歩道（天神交差点～渡辺通り四丁目交差点、約400 m）は、平日8～19時、土日祝10～19時の押し歩き推進区間です。この歩道を通る場合に該当します。','Tenjin: the west sidewalk of Watanabe-dori (Tenjin crossing to Watanabe-dori 4-chome crossing, about 400 m) is a push-your-bike section, weekdays 8:00–19:00, weekends and holidays 10:00–19:00. It applies when you use that sidewalk.'],
  locationInfo:['위치정보 이용 안내','位置情報の利用について','How location is used'],
  stationMove:['역 안 이동','駅構内の移動','In-station'],stationMoveHint:['역 출입구와 승강장 사이 이동·승차 준비 추정 시간(MUSUBU 추정)','駅の出入口とホームの間の移動・乗車準備の推定時間（MUSUBU推定）','Estimated time between the station entrance and the platform, incl. getting ready to board (MUSUBU estimate)'],underMinute:['1분 미만','1分未満','under 1 min'],
  infoUnconfirmed:['정보 미확인','情報は未確認','Not confirmed'],

@@ -79,3 +79,6 @@
  .journey-three[data-mobile-page=empty] .route-viewer-form>:is(.route-status,.route-result){display:block}
  .journey-three[data-mobile-page=empty] .mobile-detail-head{display:none}
 }
+@media(max-width:850px){
+ .journey-three .leaflet-control-container .journey-locate{pointer-events:auto}
+}

@@ -1,6 +1,6 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u1';
 import {missingApproach,routePins} from './route-map-style.js?v=u11';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u12';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u13';
 import {loadNaverMaps} from './naver-map.js?v=u11';
 import {loadGoogleMaps} from './google-map.js?v=u11';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
@@ -14,9 +14,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {openViewer} from './viewer.js?v=u12';
+import {openViewer} from './viewer.js?v=u13';
 import {mountPointMap} from './point-map.js?v=u11';
-import {labels} from './labels.js?v=u12';
+import {labels} from './labels.js?v=u13';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -30,7 +30,8 @@ import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1'
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u1';
 import {verifiedPortNear} from './bike-ports.js?v=u11';
-import {bikeRulesFor} from './bike-rules.js?v=u12';
+import {bikeRulesFor} from './bike-rules.js?v=u13';
+import {busReferenceOn,loadBusStops,directCandidates,operatorName} from './bus-reference.js?v=u13';
 import {linkBar} from './link-bar.js?v=u1';
 import {infoTip} from './info-tip.js?v=u1';
 
@@ -718,6 +719,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           if(reopen&&!previousViewer)nearby.click();
         }
       }
+      if(q.region==='fukuoka'&&q.mode==='transit'&&busReferenceOn())output.append(busBox(q,t));
       // The JR/Nishitetsu card already carries these links (Google first) when the subway has no answer.
       if(!output.querySelector('.journey-rail-primary')){
         // Two buttons ([Google 지도] [공식 교통정보]); the notes stay visible under them.
@@ -760,6 +762,26 @@ function formatDuration(seconds,t){const minutes=Math.ceil(seconds/60);return mi
 // so a changed destination never keeps an old link) and to the operators' official sites.
 const OFFICIAL=[['jrkyushu.co.jp',['JR 규슈 공식 안내','JR九州 公式サイト','JR Kyushu']],['nishitetsu.jp',['니시테쓰 시간표','西鉄 時刻表','Nishitetsu timetable']],
   ['subway.city.fukuoka.lg.jp',['후쿠오카시 지하철','福岡市地下鉄','Fukuoka City Subway']]];
+// 1.1 · C (flag ?busref=1, not for visitors): direct-bus candidates from the 2022 official stop data. Stop names,
+// systems and straight-line distances only: no time, no direction, no line on the map.
+function busBox(q,t){
+  const box=node('section',null,'journey-rail-card journey-bus-ref');box.hidden=true;
+  loadBusStops().then(data=>{
+    const list=directCandidates(data,q);
+    box.append(node('strong',t('busRefTitle'),'journey-rail-title'),node('p',t('busRefLead'),'journey-rail-lead'));
+    if(!list.length)box.append(node('p',t('busRefNone')));
+    for(const c of list){
+      const row=node('div',null,'journey-rail-group journey-bus-cand');
+      row.append(node('strong',t('busRefBoard').replace('{s}',c.board.name)+' → '+t('busRefAlight').replace('{s}',c.alight.name)),
+        node('span',operatorName(c.operator,q.lang)+' · '+t('busRefSystems')+' '+c.systems.join(' / ')),
+        node('small',t('busRefWalk').replace('{a}',Math.round(c.board.metres/10)*10).replace('{b}',Math.round(c.alight.metres/10)*10),'journey-rail-distance'));
+      box.append(row);
+    }
+    const a=link(t('busRefCheck')+' ↗','https://www.nishitetsu.jp/bus/');a.className='journey-rail-link';box.append(a);
+    box.append(node('small',t('busRefNoLine')),node('small',t('busRefSource')),node('small',t('busRefFlag')));box.hidden=false;
+  }).catch(()=>{});
+  return box;
+}
 function railBox(q,t){
   // Shown only when the subway has no answer. With a subway route the external links block carries a short note
   // and the Google link instead (no card above the steps).

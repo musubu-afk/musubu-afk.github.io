@@ -1089,3 +1089,19 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .journey-official.rule-unknown .journey-official-tags>b{background:#eef0ef;color:#4f5a54}
 .journey-bike a.journey-official-src{font-size:12px;color:#2e6146;text-decoration:underline;text-underline-offset:2px;width:fit-content}
 .travel-viewer .journey-bike .journey-official-list>li+li,.route-planner .journey-bike .journey-official-list>li+li{border-top:1px solid #dbe8df;padding-top:8px}
+
+/* 2차 B-1 · share-bike ports: grade label, straight line vs walking estimate, actions. */
+.route-planner .journey-port,.travel-viewer .journey-port{margin:0 0 6px}
+.route-planner .journey-port-row,.travel-viewer .journey-port-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:6px 0;border-bottom:1px dashed #d9e3dc}
+.route-planner .journey-port-row strong,.travel-viewer .journey-port-row strong{font-weight:650}
+.route-planner .journey-port-grade,.travel-viewer .journey-port-grade{font-size:.74rem;font-weight:600;padding:1px 7px;border-radius:999px;background:#eef2ef;color:#3c4a41}
+.route-planner .journey-port-grade.grade-a,.travel-viewer .journey-port-grade.grade-a{background:#e2f2e6;color:#1f5a32}
+.route-planner .journey-port-grade.grade-b,.travel-viewer .journey-port-grade.grade-b{background:#fff3d9;color:#6b4a00}
+.route-planner .journey-port-dist,.route-planner .journey-port-note,.travel-viewer .journey-port-dist,.travel-viewer .journey-port-note{flex-basis:100%;color:#4c5a51}
+.route-planner .journey-port-actions,.travel-viewer .journey-port-actions{flex-basis:100%;display:flex;gap:6px}
+.route-planner .journey-port-actions button,.route-planner .journey-port-toggle,.travel-viewer .journey-port-actions button,.travel-viewer .journey-port-toggle{min-height:28px;padding:2px 10px;border:1px solid #b9cbbf;border-radius:8px;background:white;color:#24452f;font:inherit;font-size:.82rem;cursor:pointer}
+.route-planner .journey-port-toggle,.travel-viewer .journey-port-toggle{margin-top:4px}
+.route-planner .journey-port-notice,.travel-viewer .journey-port-notice{font-size:.82rem;color:#6b4a00;margin:2px 0 6px}
+.route-planner .journey-port-plan,.travel-viewer .journey-port-plan{font-size:.85rem;background:#f3f7f4;border-radius:8px;padding:6px 8px}
+@media (pointer:coarse){.route-planner .journey-port-actions button,.route-planner .journey-port-toggle,.travel-viewer .journey-port-actions button,.travel-viewer .journey-port-toggle{min-height:44px}}
+.travel-canvas button.journey-poi-marker.bikeport{background:#1f7a4a;color:white;border-color:white}

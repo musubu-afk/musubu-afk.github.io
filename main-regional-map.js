@@ -1,5 +1,5 @@
-import {loadGoogleMaps} from './routes/google-map.js?v=u11';
-import {loadNaverMaps} from './routes/naver-map.js?v=u11';
+import {loadGoogleMaps} from './routes/google-map.js?v=u13';
+import {loadNaverMaps} from './routes/naver-map.js?v=u13';
 
 // The native SDK draws the actual basemap. Leaflet retains only MUSUBU-owned
 // coordinates, markers, selection and controls, avoiding a rewrite of registration.

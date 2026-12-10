@@ -7,7 +7,8 @@ import {mapLinks} from './access.js';
 import {mountRoutes} from '../routes/interface.js?v=u1';
 import {openViewer} from '../routes/viewer.js?v=u1';
 import {labels as routeLabels} from '../routes/labels.js?v=u1';
-import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking} from '../routes/bike.js?v=opt5';
+import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking,metresText} from '../routes/bike.js?v=opt5';
+import {verifiedPortNear} from '../routes/bike-ports.js?v=u11';
 import {infoTip} from '../routes/info-tip.js?v=u1';
 import {bikeVisitStatus} from '../routes/bike-status.js?v=u1';
 const cleanupRoutes=new WeakMap();
@@ -132,11 +133,15 @@ function accessPanel(place,p,t,lang){
     const {share:shareKey,park:parkKey}=bikeVisitStatus(known,inArea);
     const row=(title,key,label,fill)=>{const line=el('div',null,'visit-bike-line');const state=el('span',rt(key),'visit-bike-state');state.dataset.state=key;
       const tip=infoTip({label,fill});line.append(el('strong',title),state,tip.button);value.append(line,tip.panel);};
-    row(rt('bikeShareShort'),shareKey,rt('bikeShareInfo'),panel=>{
+    row(rt('shareBike'),shareKey,rt('bikeShareInfo'),panel=>{
       panel.append(el('p',inArea?rt('bikeReturnHint'):rt('bikeOutsideArea')));
-      if(inArea){panel.append(el('p',rt('bikeAvailability')));const links=el('div',null,'visit-bike-links');links.append(link(rt('chariMap')+' ↗',charichari.map),link(rt('chariSite')+' ↗',charichari.site));panel.append(links);}
+      if(inArea)panel.append(el('p',rt('bikeAvailability')));
       panel.append(el('p',rt('bikePortVsParking')));
     });
+    // 1.1: the nearest port is named only from verified data (none yet); the official map and app are always offered.
+    if(inArea){const port=verifiedPortNear(here,lang),line=el('div',null,'visit-bike-port');
+      line.append(el('span',port?port.name+' · '+rt('straightLine')+' '+metresText(port.metres):rt('portUnknown'),port?'':'visit-port-unknown'));
+      const links=el('div',null,'visit-bike-links');links.append(link(rt('showOnMap')+' ↗',charichari.map),link(rt('chariOpenApp')+' ↗',charichari.site));line.append(links);value.append(line);}
     row(rt('bikeParkShort'),parkKey,rt('bikeParkInfo'),panel=>{
       if(known?.lots?.length)for(const lot of known.lots)panel.append(el('p',lot.name?.[lang]||lot.name?.en||''));else panel.append(el('p',rt('bikeParkingNone')));
       const links=el('div',null,'visit-bike-links');

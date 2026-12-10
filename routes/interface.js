@@ -22,13 +22,14 @@ import {accessTarget,destinationPick,restoredDestination} from './access-points.
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel} from './summary.js?v=u1';
+import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel,timeBreakdown} from './summary.js?v=u11';
 import {paintTimes,createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=u1';
 import {subwayRoute} from './subway-route.js?v=dep8';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
 import {modeStrip} from './mode-strip.js?v=u1';
 import {locateCautions} from './bike-segments.js?v=u1';
+import {verifiedPortNear} from './bike-ports.js?v=u11';
 import {linkBar} from './link-bar.js?v=u1';
 import {infoTip} from './info-tip.js?v=u1';
 
@@ -91,8 +92,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   matchesBox.id='travel-list-'+mountId;matchesBox.setAttribute('role','listbox');matchesBox.setAttribute('aria-label',t('placeResults'));listNote.setAttribute('role','status');
   credit.append(link('Powered by Geoapify','https://www.geoapify.com/'),link('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'));credit.hidden=true;
   // The notice that the chosen points are sent for the route stays visible; the provider details are behind ⓘ.
-  const foot=node('div',null,'travel-dropdown-foot'),privacy=infoTip({label:t('privacyMore'),fill:box=>box.append(node('p',t('privacy')),node('p',t('gpsNotice')))});
-  foot.append(node('small',t('sendNotice')),privacy.button);
+  // 1.1: one "ⓘ 위치정보 이용 안내" button. The notice and consent needed before the current location is used are not
+  // hidden here: they are asked in the confirmation shown when "현재 위치 사용" is tapped (gpsLookup), every time.
+  const foot=node('div',null,'travel-dropdown-foot'),privacy=infoTip({label:t('locationInfo'),text:t('locationInfo'),className:'journey-info-text',fill:box=>box.append(node('p',t('sendNotice')),node('p',t('privacy')),node('p',t('gpsNotice')))});
+  foot.append(privacy.button);
   actions.append(addressSearch,gps,pick);panel.append(actions,matchesBox,listNote,credit,picker,foot,privacy.panel);panel.hidden=true;
   const mode=node('div',null,'travel-modes');mode.value='transit';mode.setAttribute('role','group');mode.setAttribute('aria-label',t('mode'));
   // Fukuoka has four modes in one row: three fit, car scrolls in from the right (arrow on PC, swipe on mobile).
@@ -291,45 +294,61 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       onPickPoint:(f,p)=>{field=target;choose(p);},onClose:()=>{pickViewer=null;if(target.isConnected)target.focus({preventScroll:true});}});
     pickViewer.showEndpoints(ends);
   };
-  // Bike card: rental estimate basis, route cautions, Charichari official links and traffic-rule sources.
+  // Bike card: route cautions, rental estimate basis, Charichari (official pages only) and traffic-rule sources.
+  // 1.1: short visible lines; the engine, legend and data-limit explanations are behind ⓘ buttons.
   function bikeSections(card,r,q){
     // journey-keep: moved (not copied) into the full-screen view, so its buttons keep working there.
     const box=node('div',null,'journey-bike journey-keep');
-    // Sections to check: each caution with a known position on the route can be shown on the map (orange line).
-    // The route engine note is behind the ⓘ next to the heading; the short caution texts stay visible.
     const checks=node('section',null,'journey-bike-checks'),head=node('div',null,'journey-bike-head');
-    const engine=infoTip({label:t('bikeEngineInfo'),fill:p=>p.append(node('p',t('bikeEngine')))});head.append(node('strong',t('bikeChecks')),engine.button);checks.append(head,engine.panel);
     const found=locateCautions(r,bikeCautions(r)),list=node('ul',null,'journey-caution-list');
-    const legend=node('p',t('sectionLegend'),'journey-section-legend'),whole=button(t('fit')),said=node('p',null,'journey-sr-only');
+    // ⓘ: what the engine does, what each flagged kind means (long texts), and that a footway is not a ban.
+    const engine=infoTip({label:t('bikeChecksInfo'),fill:p=>{p.append(node('p',t('bikeEngine')));for(const c of found)p.append(node('p',t('caution_'+c.key)));p.append(node('p',t('footwayNotBan')),node('p',t('sectionLegend')));}});
+    head.append(node('strong',t('bikeChecks')),engine.button);checks.append(head,engine.panel);
+    const legend=node('p',t('sectionLegendShort'),'journey-section-legend'),whole=button(t('fit')),said=node('p',null,'journey-sr-only');
     legend.hidden=true;whole.className='journey-section-all';whole.hidden=true;said.setAttribute('role','status');
     let active=null;
     const items=[];
     function show(item,c){
       active=item===active?null:item;
       for(const b of items){b.setAttribute('aria-pressed',String(b===active));b.closest('li').classList.toggle('journey-caution-active',b===active);}
-      if(active){viewer?.setSections?.(c.runs,{fitTo:true});said.textContent=t('sectionShown').replace('{c}',t(c.key==='push'?'step_push':'step_'+c.key)).replace('{n}',c.runs.length);}
+      if(active){viewer?.setSections?.(c.runs,{fitTo:true});said.textContent=t('sectionShown').replace('{c}',t('short_'+c.key)).replace('{n}',c.runs.length);}
       else{viewer?.setSections?.([]);said.textContent='';}
       legend.hidden=whole.hidden=!active;
     }
     whole.onclick=()=>{if(active)show(active);viewer?.fitRoute?.();};
     for(const c of found){
-      const li=node('li',null,'journey-caution'),title=t(c.key==='push'?'step_push':'step_'+c.key)+(c.metres?' · '+metresText(c.metres):'');
+      const li=node('li',null,'journey-caution'),title=t('short_'+c.key)+(c.metres?' · '+metresText(c.metres):''),sub=node('small',t('sub_'+c.key),'journey-caution-sub');
       if(c.located){
         const b=button('');b.className='journey-caution-item';b.setAttribute('aria-pressed','false');
-        b.append(node('strong',title),node('small',t('sectionCount').replace('{n}',c.runs.length)+' · '+t('showOnMap'),'journey-caution-map'));
+        const where=(c.runs.length>1?t('sectionCount').replace('{n}',c.runs.length)+' · ':'')+t('showOnMap');
+        b.append(node('strong',title),sub,node('small',where,'journey-caution-map'));
         b.onclick=()=>show(b,c);items.push(b);li.append(b);
-      }else li.append(node('strong',title,'journey-caution-title'),node('small',t('sectionUnknown'),'journey-caution-map journey-caution-unknown'));
-      li.append(node('p',t('caution_'+c.key),'journey-caution-text'));list.append(li);
+      }else li.append(node('strong',title,'journey-caution-title'),sub,node('small',t('sectionUnknown'),'journey-caution-map journey-caution-unknown'));
+      list.append(li);
     }
     if(!found.length)list.append(node('li',t('bikeNone'),'journey-caution'));
     checks.append(list,legend,whole,said);box.append(checks);
-    const fee=node('details',null,'journey-bike-fee');fee.append(node('summary',t('rentalBasisTitle')));
-    if(inRentalArea(q))fee.append(node('p',t('rentalBasis')),node('p',t('rentalNote')),node('p',t('rentalArea')));else fee.append(node('p',t('rentalOutside')),node('p',t('rentalArea')));
-    fee.append(link('チャリチャリ · '+charichari.checked,charichari.site));box.append(fee);
+    // Rental estimate basis: the official per-minute rates and the formula stay visible; the official source and
+    // MUSUBU's own rounding (kept apart from the official rates) are behind ⓘ.
+    const fee=node('section',null,'journey-bike-fee');
+    if(inRentalArea(q)){
+      const rates=node('ul',null,'journey-bike-rates');
+      rates.append(node('li',t('rentalStdRate').replace('{p}',charichari.standardYenPerMinute)),node('li',t('rentalEleRate').replace('{p}',charichari.electricYenPerMinute)));
+      const detail=infoTip({label:t('rentalDetail'),text:t('rentalDetail'),className:'journey-info-text',fill:p=>p.append(node('p',t('rentalBasis')),node('p',t('rentalRounding')),node('p',t('rentalNote')),node('p',t('rentalArea')),link(t('chariAppLink')+' ↗',charichari.site))});
+      fee.append(node('strong',t('rentalTitle')),rates,node('p',t('rentalFormula'),'journey-bike-formula'),node('small',t('rentalDiffer')),detail.button,detail.panel);
+    }else fee.append(node('strong',t('rentalTitle')),node('p',t('rentalOutside')),node('small',t('rentalArea')));
+    box.append(fee);
+    // Shared bikes: a port is named only from verified data; otherwise "not confirmed" and the official map/app.
     const share=node('section',null,'journey-bike-share');share.append(node('strong',t('shareBike')));
-    const ports=node('dl');for(const [key,hint] of [['bikeRental','bikeRentalHint'],['bikeReturn','bikeReturnHint']]){ports.append(node('dt',t(key)),node('dd',t(hint)));}
-    share.append(ports,node('small',t('bikeAvailability')),node('small',t('bikePortVsParking')));
-    const links=node('div',null,'journey-bike-links');links.append(link(t('chariMap')+' ↗',charichari.map),link(t('chariSite')+' ↗',charichari.site));share.append(links);box.append(share);
+    const ports=node('dl');
+    for(const [key,p] of [['bikeRental',q.origin],['bikeReturn',q.destination]]){
+      const port=verifiedPortNear(p,lang);ports.append(node('dt',t(key)));
+      if(port)ports.append(node('dd',port.name+' · '+t('straightLine')+' '+metresText(port.metres)));
+      else ports.append(node('dd',t('infoUnconfirmed'),'journey-port-unknown'));
+    }
+    const links=node('div',null,'journey-bike-links journey-bike-actions');links.append(link(t('showOnMap')+' ↗',charichari.map),link(t('chariOpenApp')+' ↗',charichari.site));
+    const shareInfo=infoTip({label:t('shareBike'),fill:p=>p.append(node('p',t('bikeRentalHint')),node('p',t('bikeReturnHint')),node('p',t('bikeAvailability')),node('p',t('bikePortVsParking')))});
+    share.firstChild.after(shareInfo.button);share.append(shareInfo.panel,ports,links);box.append(share);
     // Traffic rules: the same official sentences as short bullets (a plain list, not the step timeline).
     const rules=node('details',null,'journey-bike-rules');rules.append(node('summary',t('safety')));const ul=node('ul',null,'journey-rule-list');for(const line of t('bikeRules').split('|'))ul.append(node('li',line));
     rules.append(ul,node('small',t('bikeRulesSource')));const refs=node('div',null,'journey-bike-links');for(const s of bikeRuleSources)refs.append(link(s.label+' ↗',s.url));rules.append(refs);box.append(rules);
@@ -511,6 +530,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         const stopPins=q.mode==='transit'?routePins(q,r,t):[];
         // Time between steps, only for NAVITIME average routes, keyed by the step it follows (or 'end').
         const gaps=new Map();if(r.timing==='average'){let after=-1;for(const part of averageSegments(r)){if(part.leg){after=r.legs.indexOf(part.leg);continue;}const at=after===r.legs.length-1?'end':after;gaps.set(at,[...(gaps.get(at)||[]),part]);}}
+        // 1.1: a timed trip's walking steps use the minutes of the card's gauge (street walk and in-station time apart).
+        const split=new Map();if(info.times&&!info.times.missed)for(const p of timeBreakdown(r,info.times)||[])if(p.leg){const e=split.get(p.leg)||{};if(p.kind==='walk')e.walk=p.min;else if(p.type==='station')e.station=p.min;split.set(p.leg,e);}
+        const mins=m=>m>0?minutesText(m,t):t('underMinute');
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||leg.mode==='bike'||(q.mode==='walk'&&leg.mode==='walk');
           const clean=text=>typeof text==='string'&&!/^\s*[-–—]*\s*$/.test(text)?text.trim():'';
@@ -524,8 +546,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;
           // Subway access/egress walks carry walkS (walking) and stationS (estimated in-station time) separately.
           const own=leg.mode==='walk'&&Number.isFinite(leg.walkS)?leg.walkS:leg.durationS;
-          const duration=Number.isFinite(own)&&!(own===0&&Number.isFinite(leg.walkS))?(own<60?Math.round(own)+t('second'):formatDuration(own,t)):'';
-          const inStation=leg.mode==='walk'&&leg.role!=='transfer'&&leg.stationS>0?t('stationTime')+' '+formatDuration(leg.stationS,t):'';
+          const walkParts=leg.mode==='walk'?split.get(leg):null,partMin=walkParts&&(leg.role==='transfer'?walkParts.station:walkParts.walk);
+          const duration=Number.isInteger(partMin)?mins(partMin):Number.isFinite(own)&&!(own===0&&Number.isFinite(leg.walkS))?(own<60?Math.round(own)+t('second'):formatDuration(own,t)):'';
+          const inStation=leg.mode==='walk'&&leg.role!=='transfer'&&leg.stationS>0?t('stationTime')+' '+(Number.isInteger(walkParts?.station)?mins(walkParts.station):formatDuration(leg.stationS,t)):'';
           const distance=Number.isFinite(leg.distanceM)?(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'):'';
           // Subway and shuttle legs carry their full official name ("지하철 공항선(空港線)", "무료 셔틀버스 (국제선 → 국내선)").
           const named=transitSegment&&(leg.mode==='shuttle'||(leg.mode==='rail'&&r.provider==='fukuoka-subway'));
@@ -623,7 +646,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         // 사용자 검수 1차: required credits stay visible in one short line (map and route data, CC BY with "加工",
         // operators); the full source names, terms and the basis notes are behind one "ⓘ 교통정보 출처" button.
         const source=node('div',null,'journey-route-credit journey-source-body'),line=node('span',null,'journey-credit-line'),full=[];
-        const credit=(text,url)=>{line.append(url?link(text,url):node('span',text));};
+        // 1.1: the names stay visible as plain text in one line (terms that could not be confirmed to allow a click-to-show
+        // credit, and 国土数値情報's 出典 + 加工 rule); every link, licence and note is behind the one ⓘ.
+        const credit=(text,url)=>{if(line.hasChildNodes())line.append(' · ');line.append(node('span',text));if(url&&!full.some(([,u])=>u===url))full.push([text,url]);};
         if(r.provider==='google'){
           credit('Google Maps');
           for(const agency of new Map(r.legs.flatMap(leg=>(leg.agencies||[]).map(a=>[a.name,a]))).values()){
@@ -632,12 +657,12 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           if(q.destination.bridgeAccess)credit('© OpenStreetMap','https://www.openstreetmap.org/node/9054780178');
           full.push([t('terms'),'https://maps.google.com/help/terms_maps/'],[t('privacyLink'),'https://policies.google.com/privacy']);
         }else if(r.provider==='fukuoka-subway'){
-          const short=['福岡市交通局','BODIK (CC BY)','国土数値情報 (CC BY 4.0, 加工)'];
-          SUBWAY_SOURCES.forEach((s,i)=>{credit(short[i]||s.label,s.url);full.push([s.label,s.url]);});
+          const short=['福岡市交通局','BODIK','国土数値情報 (加工)'];
+          SUBWAY_SOURCES.forEach((s,i)=>{line.append(...(line.hasChildNodes()?[' · ']:[]),node('span',short[i]||s.label));full.push([s.label,s.url]);});
           if(r.legs.some(l=>l.mode==='shuttle')){credit(t('shuttleSource'),SHUTTLE_SOURCE.url);}
-          if(r.legs.some(l=>l.confirmedBy==='ors')){credit('© openrouteservice · HeiGIT','https://openrouteservice.org/');credit('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright');}
+          if(r.legs.some(l=>l.confirmedBy==='ors')){credit('© openrouteservice','https://openrouteservice.org/');credit('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright');}
         }else if(r.provider==='fossgis'||r.provider==='ors'){
-          credit(r.provider==='fossgis'?'OSRM · FOSSGIS':'© openrouteservice · HeiGIT',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/');
+          credit(r.provider==='fossgis'?'OSRM · FOSSGIS':'© openrouteservice',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/');
           credit('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright');
         }
         // Basis and scope notes (subway / shuttle), formerly a separate "교통정보 출처 및 이용 안내" section above the steps.
@@ -777,6 +802,8 @@ function showResult(output,r,q,t){
     if(shuttle)for(const key of ['shuttleBasis','shuttleEstimate',shuttle.interval?'shuttleInterval':null,'shuttleNoLine'])if(key)body.append(node('small',t(key)));
     more.append(body);output.append(more);
   }
-  if(notes.some(Boolean))output.append(node('small',notes.filter(Boolean).join(' · ')));
+  // 1.1: for bike routes the engine and data notes are behind one "ⓘ 경로 계산 및 이용 안내" button.
+  if(notes.some(Boolean)&&q.mode==='bike'){const tip=infoTip({label:t('bikeRouteInfo'),text:t('bikeRouteInfo'),className:'journey-info-text',fill:p=>{for(const n of notes.filter(Boolean))p.append(node('p',n));}});const wrap=node('div',null,'journey-route-info');wrap.append(tip.button,tip.panel);output.append(wrap);}
+  else if(notes.some(Boolean))output.append(node('small',notes.filter(Boolean).join(' · ')));
 
 }

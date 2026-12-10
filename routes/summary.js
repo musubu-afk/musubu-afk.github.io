@@ -71,6 +71,40 @@ export function timeSegments(r,times){
   if(Math.abs(end-clock)>120000||Math.abs(sum-(end-Date.parse(times.leaveAt))/1000-times.preWaitS)>120)return null;
   return out;
 }
+// 1.1: one breakdown for the gauge and every minute shown with it. Walking legs are split into the street walk
+// (walkS) and the estimated time between street and platform (stationS: gates, stairs, boarding preparation); a walk
+// between two lines inside the station is "station" too. Waits before a ride are their own part. Minutes are given
+// out so that the parts add up exactly to the minutes shown as the total (largest remainder), never each rounded
+// on its own: "출발 전 대기 4분 + 도보 3분 + 지하철 8분 + 역 이동 2분 + 도보 9분" = "총 26분".
+export function allocateMinutes(seconds,targetMin){
+  const sum=seconds.reduce((a,b)=>a+b,0);
+  if(!(sum>0)||!(targetMin>=0))return seconds.map(()=>0);
+  const exact=seconds.map(x=>x/sum*targetMin),out=exact.map(Math.floor);
+  let left=targetMin-out.reduce((a,b)=>a+b,0);
+  const order=exact.map((x,i)=>[x-Math.floor(x),seconds[i],i]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]||a[2]-b[2]);
+  for(const [,,i] of order){if(left<=0)break;out[i]++;left--;}
+  return out;
+}
+export function timeBreakdown(r,times){
+  const segs=timeSegments(r,times);
+  if(!segs)return null;
+  const parts=[];
+  for(const p of segs){
+    if(p.type!=='leg'||p.leg.mode!=='walk'){parts.push({...p,kind:p.type==='leg'?(p.leg.mode==='rail'&&Array.isArray(p.leg.lines)?'subway':p.leg.mode):p.type});continue;}
+    const l=p.leg;
+    if(l.role==='transfer'){parts.push({type:'station',kind:'station',leg:l,seconds:p.seconds});continue;}
+    const walk=number(l.walkS)?Math.min(l.walkS,p.seconds):p.seconds,station=p.seconds-walk;
+    const w={type:'leg',kind:'walk',leg:l,seconds:walk},st={type:'station',kind:'station',leg:l,seconds:station};
+    // Street → platform on the way in; platform → street on the way out.
+    const order=l.role==='egress'||parts.some(x=>x.type==='leg'&&x.kind!=='walk')?[st,w]:[w,st];
+    for(const x of order)if(x.seconds>0)parts.push(x);
+  }
+  const pre=parts[0]?.type==='prewait'?parts[0]:null,rest=pre?parts.slice(1):parts;
+  const mins=allocateMinutes(rest.map(x=>x.seconds),times.routeMin);
+  rest.forEach((x,i)=>{x.min=mins[i];});
+  if(pre)pre.min=times.preWaitMin;
+  return parts;
+}
 // Clock time in the trip's own time zone, 24-hour: "16:05"; another day than today: "내일 06:15", "12월 15일 09:00".
 const ZONE=q=>q.region==='nonsan'||q.country==='KR'?'Asia/Seoul':'Asia/Tokyo';
 const dayOf=(at,q)=>new Intl.DateTimeFormat('sv-SE',{timeZone:ZONE(q)}).format(at);
@@ -150,6 +184,8 @@ export function routeInfo(r,q,t,now=Date.now()){
   else if(r.provider==='fossgis')for(const l of legs){if(l.label&&!names.has(l.label)){names.add(l.label);roads.push(l.label);}}
   const routeText=roads.slice(0,5).join(' → ')+(roads.length>5?' …':'');
   const times=q.mode==='transit'?journeyTimes(r,q,now):null;
+  // Timed trips: the walking minutes are the street-walk parts of the same breakdown as the gauge.
+  if(times&&!times.missed){const parts=timeBreakdown(r,times);if(parts){const m=parts.filter(x=>x.kind==='walk').reduce((a,x)=>a+x.min,0);const i=cost.indexOf(walkText);walkMin=m;walkText=m>0?t('walk')+' '+minutesText(m,t):'';if(i>=0){if(walkText)cost[i]=walkText;else cost.splice(i,1);}}}
   const duration = q.mode === "transit" ? r.travelDurationS : r.durationS;
   const timeNote = times ? t('includesWait') : q.mode === "transit" && number(duration) ? t(r.timing === "average" ? "averageTotal" : "excludesWait") : "";
   // Transit with known times: the total including waiting is the main figure. Distance only when it is known.

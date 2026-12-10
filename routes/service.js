@@ -18,8 +18,8 @@ export function externalLinks(q){
   if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'},
     {label:'福岡市地下鉄',url:'https://subway.city.fukuoka.lg.jp/'},{label:'JR九州',url:'https://www.jrkyushu.co.jp/'});
   // Shared bikes: official Charichari pages only (no availability data or deep link with coordinates is used).
-  if(q.country==='JP' && mode==='bike')links.push({label:'チャリチャリ · ポートマップ',url:'https://charichari.bike/map?region=FUK'},
-    {label:'チャリチャリ',url:'https://charichari.bike/'});
+  if(q.country==='JP' && mode==='bike')links.push({label:'チャリチャリ · ポートマップ',labelKey:'chariMapLink',url:'https://charichari.bike/map?region=FUK'},
+    {label:'チャリチャリ',labelKey:'chariAppLink',url:'https://charichari.bike/'});
   if(q.country==='KR' && Number.isFinite(origin.lat)) {
     const naver=new URL('nmap://route/'+{transit:'public',car:'car',walk:'walk'}[mode]);
     naver.search=new URLSearchParams({slat:origin.lat,slng:origin.lng,sname:origin.name||'',dlat:destination.lat,

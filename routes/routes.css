@@ -1042,3 +1042,39 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .route-planner .travel-preview-actions .travel-preview-select{flex:1;background:#2E7D4F;color:#fff;border-color:#2E7D4F;font-weight:600;min-height:40px}
 /* In the full-screen view the form shows only failure aids from the card area (JR/bus card, bike notes). */
 .route-viewer-form>.route-result>:not(.journey-rail-primary):not(.journey-bike-blocked){display:none!important}
+/* 1.1 bike card: short caution lines, visible rental rates, bike-share ports (verified only) */
+.journey-caution-item>.journey-caution-sub,.journey-caution>.journey-caution-sub{display:block;margin:1px 0 0;font-size:12.5px;color:#6b5320}
+.journey-bike-fee{display:grid;gap:2px}
+.journey-bike-fee>strong,.journey-bike-share>strong{font-size:14px}
+.journey-bike .journey-bike-rates{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:1px}
+.journey-bike .journey-bike-rates>li{list-style:none;font-size:13.5px;font-weight:600;color:#26372c}
+.journey-bike p.journey-bike-formula{margin:4px 0 0;font-size:12.5px;color:#43554a}
+.journey-bike-fee>.journey-info-text{justify-self:start;margin-top:2px;padding-inline:0}
+.journey-bike-share{display:block}
+.journey-bike-share>strong+.journey-info{margin-inline-start:2px}
+.journey-bike dd.journey-port-unknown{color:#6a6f6b}
+.journey-bike-actions>a{display:inline-flex;align-items:center;min-height:32px;padding:4px 10px;border:1px solid #cfdcd3;border-radius:16px;text-decoration:none;color:#22553a;font-size:13px}
+.journey-route-info{margin-top:6px}
+.journey-route-info>.journey-info-text{padding-inline:0}
+@media(pointer:coarse){.journey-bike-actions>a{min-height:44px}}
+/* 1.1 time gauge legend: every part of the bar in order, with the same minutes (they add up to the total) */
+.journey-gauge-box{display:flex;flex-direction:column;gap:4px;min-width:0}
+.journey-gauge-wrap [data-mode=station],.journey-gauge-legend [data-mode=station]>i{background:repeating-linear-gradient(90deg,var(--j-walk) 0 4px,#c4d6ca 4px 6px);color:#2e4a39}
+.journey-gauge-legend{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px;line-height:1.35;color:#43554a}
+.journey-gauge-key{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.journey-gauge-key>i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;background:var(--j-walk);border:1px solid rgba(0,0,0,.08)}
+.journey-gauge-key[data-mode=bus]>i{background:var(--j-bus)}.journey-gauge-key[data-mode=subway]>i{background:var(--j-subway)}
+.journey-gauge-key[data-mode=rail]>i{background:var(--j-rail)}.journey-gauge-key[data-mode=shuttle]>i{background:var(--j-shuttle)}
+.journey-gauge-key[data-mode=wait]>i{background:var(--j-wait)}
+.journey-gauge-key[data-mode=prewait]>i{background:repeating-linear-gradient(135deg,#f7ecd6 0 3px,#efdfbf 3px 6px);border-color:#d8b77a}
+/* 1.1 · mode strip: the chevrons sit beside the row (in the flow), never over a mode, so no label or icon is
+   covered or cut under them. Hidden chevrons take no space; the edge fade is short and only toward the hidden side. */
+.route-planner .travel-mode-bar.travel-mode-scroll{display:flex;align-items:stretch;gap:2px}
+.route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes{flex:1 1 auto;min-width:0}
+.route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron{position:static;flex:0 0 22px;width:22px;justify-content:center;padding:0;border-radius:6px}
+.route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron[hidden]{display:none}
+.route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron:hover{background:#eef4ef}
+.route-planner .travel-mode-bar.travel-mode-scroll.travel-mode-fade-end>.travel-modes{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
+.route-planner .travel-mode-bar.travel-mode-scroll.travel-mode-fade-start>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px);mask-image:linear-gradient(90deg,transparent,#000 14px)}
+.route-planner .travel-mode-bar.travel-mode-scroll.travel-mode-fade-start.travel-mode-fade-end>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+@media(pointer:coarse){.route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron{flex-basis:36px;width:36px}}

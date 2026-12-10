@@ -1,6 +1,6 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u1';
 import {missingApproach,routePins} from './route-map-style.js?v=u11';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u13';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
 import {loadNaverMaps} from './naver-map.js?v=u13';
 import {loadGoogleMaps} from './google-map.js?v=u13';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
@@ -14,9 +14,10 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {openViewer} from './viewer.js?v=u13';
+import {openViewer} from './viewer.js?v=u14';
+import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=u13';
-import {labels} from './labels.js?v=u13';
+import {labels} from './labels.js?v=u14';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -30,7 +31,7 @@ import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1'
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u1';
 import {verifiedPortNear,portsNear,noticesNear,compoundBikePlan,loadBikePorts,GRADE_LABEL} from './bike-ports.js?v=u13';
-import {bikeRulesFor} from './bike-rules.js?v=u12';
+import {bikeRulesFor} from './bike-rules.js?v=u14';
 import {linkBar} from './link-bar.js?v=u1';
 import {infoTip} from './info-tip.js?v=u1';
 
@@ -384,6 +385,17 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     const links=node('div',null,'journey-bike-links journey-bike-actions');links.append(link(t('showOnMap')+' ↗',charichari.map),link(t('chariOpenApp')+' ↗',charichari.site));
     const shareInfo=infoTip({label:t('shareBike'),fill:p=>p.append(node('p',t('bikeRentalHint')),node('p',t('bikeReturnHint')),node('p',t('bikeAvailability')),node('p',t('bikePortVsParking')))});
     share.firstChild.after(shareInfo.button);share.append(shareInfo.panel,ports,links);box.append(share);
+    // 2차 B-2: municipal bicycle parking near the destination (own bicycle; not a share-bike port). Text only —
+    // the city pages show lot positions as a drawing, so nothing is placed on the map.
+    const lots=bikeParkingNear(q.destination,lang);
+    if(lots.length){const sec=node('section',null,'journey-bike-parking');sec.append(node('strong',t('parkTitle')),node('small',t('parkNotPort'),'journey-park-note'));
+      for(const l of lots){const facts=[l.hours==='24h'?t('park24h'):t('parkHours').replace('{h}',l.hours),
+          l.capacity?t('parkCapacity').replace('{n}',l.capacity)+(l.capacityNote?' '+t('parkTwoLots'):''):t('infoUnconfirmed'),
+          l.feeYen?t(l.feeUnit==='24h'?'parkFee24h':'parkFeeDay').replace('{p}',l.feeYen):t('parkFeeUnknown'),
+          l.mopeds===false?t('parkNoMoped'):''].filter(Boolean);
+        const row=node('div',null,'journey-park-row');row.append(node('b',l.name),node('small',facts.join(' · ')),node('small',t('parkWhere'),'journey-park-note'));
+        const src=link(t('ruleSource').replace('{d}',l.checked)+' ↗',l.source.url);src.className='journey-official-src';row.append(src);sec.append(row);}
+      box.append(sec);}
     // Traffic rules: the same official sentences as short bullets (a plain list, not the step timeline).
     const rules=node('details',null,'journey-bike-rules');rules.append(node('summary',t('safety')));const ul=node('ul',null,'journey-rule-list');for(const line of t('bikeRules').split('|'))ul.append(node('li',line));
     rules.append(ul,node('small',t('bikeRulesSource')));const refs=node('div',null,'journey-bike-links');for(const s of bikeRuleSources)refs.append(link(s.label+' ↗',s.url));rules.append(refs);box.append(rules);

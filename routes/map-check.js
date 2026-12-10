@@ -1,5 +1,5 @@
-import {openViewer} from './viewer.js?v=u13';
-import {labels} from './labels.js?v=u13';
+import {openViewer} from './viewer.js?v=u14';
+import {labels} from './labels.js?v=u14';
 const params=new URLSearchParams(location.search),region=params.get('mapcheck');
 if(['nonsan','fukuoka'].includes(region)){
   const start=()=>{

@@ -305,5 +305,14 @@ const copy={
  kind_realtime:['실시간','リアルタイム','Live'],kind_provider_estimate:['예정 시각','予定時刻','Scheduled'],kind_scheduled:['공식 시간표','公式時刻表','Timetable'],
  kind_headway_estimate:['배차 간격 기준','運行間隔から推定','Frequency estimate'],kind_unavailable:['정보 없음','情報なし','No data'],
  kind_missed:['갱신 필요','要更新','Needs update'],kind_last:['막차','最終便','Last service'],kind_nextDay:['다음 날 첫차','翌日の始発','First service tomorrow'],
+ // 2차 B-1: share-bike ports (grade labels are the four screen phrases; never "available").
+ portGradeA:['공식 확인','公式に確認','Officially confirmed'],portGradeB:['위치 확인 · 운영 여부 미확인','位置は確認・運用は未確認','Location confirmed · operation not confirmed'],
+ portGradeC:['공개 지도 기반 참고','公開地図にもとづく参考','Reference from a public map'],portGradeD:['정보 확인 필요','情報の確認が必要','Needs checking'],
+ walkEstimate:['도보 약 {m}(추정, 약 {n}분)','徒歩 約{m}（推定・約{n}分）','about {m} on foot (estimate, about {n} min)'],
+ portAtGate:['위치: 문 앞 기준(거치대의 정확한 위치 아님)','位置：門の位置を基準（ラックの正確な位置ではありません）','Location: at the gate (not the exact rack position)'],
+ portOnMap:['지도에서 보기','地図で見る','View on map'],portOthers:['다른 포트 {n}곳','ほかのポート {n}か所','{n} other port(s)'],sharePort:['공유자전거 포트','シェアサイクルポート','Share-bike port'],
+ portNoticeTemp:['공식 안내된 기간 한정 포트(~{d}), 정확한 위치 미확인','公式案内の期間限定ポート（〜{d}）・正確な位置は未確認','Officially announced temporary port (until {d}); exact location not confirmed'],
+ portNoticeReported:['포트 설치 발표({d}), 위치·현재 운영 미확인','ポート設置の発表（{d}）・位置と現在の運用は未確認','Port installation announced ({d}); location and current operation not confirmed'],
+ portPlan:['포트까지 도보 약 {a}분(추정) → 자전거 {b}분 → 포트에서 도보 약 {c}분(추정). 대여료는 자전거 시간만 계산하며, 실시간 대수 정보가 없어 이용 가능 여부는 앱에서 확인하세요.','ポートまで徒歩 約{a}分（推定）→ 自転車 {b}分 → ポートから徒歩 約{c}分（推定）。料金は自転車の時間だけで計算します。リアルタイムの台数情報がないため、利用できるかはアプリで確認してください。','About {a} min walk to the port (estimate) → {b} min by bike → about {c} min walk from the port (estimate). The fee counts the ride only; with no live bike counts, check availability in the app.'],
 };
 export const labels=lang=>key=>copy[key]?.[{ko:0,ja:1,en:2}[lang]??2]??key;

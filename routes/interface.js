@@ -1,8 +1,8 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u1';
 import {missingApproach,routePins} from './route-map-style.js?v=u11';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u12';
-import {loadNaverMaps} from './naver-map.js?v=u11';
-import {loadGoogleMaps} from './google-map.js?v=u11';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u13';
+import {loadNaverMaps} from './naver-map.js?v=u13';
+import {loadGoogleMaps} from './google-map.js?v=u13';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
@@ -14,9 +14,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {openViewer} from './viewer.js?v=u12';
-import {mountPointMap} from './point-map.js?v=u11';
-import {labels} from './labels.js?v=u12';
+import {openViewer} from './viewer.js?v=u13';
+import {mountPointMap} from './point-map.js?v=u13';
+import {labels} from './labels.js?v=u13';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -29,7 +29,7 @@ import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u1';
-import {verifiedPortNear} from './bike-ports.js?v=u11';
+import {verifiedPortNear,portsNear,noticesNear,compoundBikePlan,loadBikePorts,GRADE_LABEL} from './bike-ports.js?v=u13';
 import {bikeRulesFor} from './bike-rules.js?v=u12';
 import {linkBar} from './link-bar.js?v=u1';
 import {infoTip} from './info-tip.js?v=u1';
@@ -67,6 +67,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   if(!coordinate(place)||!window.MUSUBU_PHASE_THREE_MODEL.publicPlace(place)||window.MUSUBU_PHASE_THREE_MODEL.testPlace(place))return;
   const mountId=++mountSeq;
   const t=labels(lang), region=place.region, destination={id:place.id,name:window.MUSUBU_EXPLORE.view(place).name,lat:place.latitude,lng:place.longitude,address:window.MUSUBU_EXPLORE.view(place).address};
+  if(region==='fukuoka')loadBikePorts().catch(()=>{}); // 2차 B-1: small static file, once per page
   const choices=places(region,lang),stopRequests=new Map();
   function loadStops(bus){
     const key=JSON.stringify(bus);
@@ -355,11 +356,31 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     // Shared bikes: a port is named only from verified data; otherwise "not confirmed" and the official map/app.
     const share=node('section',null,'journey-bike-share');share.append(node('strong',t('shareBike')));
     const ports=node('dl');
+    // 2차 B-1: confirmed ports (routes/data/fukuoka-bike-ports.json) near each end — straight line and the walking
+    // estimate apart, a grade label, [지도에서 보기] and [다른 포트]. No port → "not confirmed"; never "available".
+    const near={};
     for(const [key,p] of [['bikeRental',q.origin],['bikeReturn',q.destination]]){
-      const port=verifiedPortNear(p,lang);ports.append(node('dt',t(key)));
-      if(port)ports.append(node('dd',port.name+' · '+t('straightLine')+' '+metresText(port.metres)));
-      else ports.append(node('dd',t('infoUnconfirmed'),'journey-port-unknown'));
+      const list=portsNear(p,{lang}),first=list[0]||verifiedPortNear(p,lang);near[key]=list[0]||null;ports.append(node('dt',t(key)));
+      if(!first){ports.append(node('dd',t('infoUnconfirmed'),'journey-port-unknown'));}
+      else{
+        const dd=node('dd',null,'journey-port');
+        const row=port=>{const line=node('div',null,'journey-port-row');
+          line.append(node('strong',port.name),node('b',t(GRADE_LABEL[port.grade]||'portGradeD'),'journey-port-grade grade-'+(port.grade||'D').toLowerCase()),
+            node('small',t('straightLine')+' '+metresText(port.metres)+(port.walkEstimate?' · '+t('walkEstimate').replace('{m}',metresText(port.walkEstimate)).replace('{n}',Math.max(1,Math.round(port.walkSeconds/60))):''),'journey-port-dist'));
+          if(port.position==='gate')line.append(node('small',t('portAtGate'),'journey-port-note'));
+          const acts=node('div',null,'journey-port-actions'),see=button(t('portOnMap'));see.className='journey-port-see';
+          see.onclick=()=>{const pt={lat:port.lat,lng:port.lng,name:port.name,address:port.address};if(viewer?.previewPlace)viewer.previewPlace(pt,{kind:t('sharePort')});else{closePicker();viewer=openViewer({point:pt,t,region,lang,onClose:()=>{viewer=null;}});}};
+          acts.append(see);line.append(acts);return line;};
+        dd.append(row(first));
+        if(list.length>1){const more=button(t('portOthers').replace('{n}',list.length-1)),rest=node('div',null,'journey-port-more');more.className='journey-port-toggle';more.setAttribute('aria-expanded','false');rest.hidden=true;
+          for(const port of list.slice(1))rest.append(row(port));more.onclick=()=>{rest.hidden=!rest.hidden;more.setAttribute('aria-expanded',String(!rest.hidden));};dd.append(more,rest);}
+        ports.append(dd);
+      }
+      for(const n of noticesNear(p,{lang,landmarks}))ports.append(node('dd',n.name+' · '+t(n.kind==='temporary'?'portNoticeTemp':'portNoticeReported').replace('{d}',n.until||n.from||''),'journey-port-notice'));
     }
+    // Walk → port → bike → port → walk: only with two different confirmed ports; the ride time is this route's.
+    const plan=compoundBikePlan({rental:near.bikeRental,ret:near.bikeReturn,rideSeconds:r.durationS,rideMetres:r.distanceM,yenPerMinute:charichari.standardYenPerMinute});
+    if(plan){const c=node('p',null,'journey-port-plan');c.textContent=t('portPlan').replace('{a}',Math.round(plan.parts[0].seconds/60)).replace('{b}',plan.rideMinutes).replace('{c}',Math.round(plan.parts[2].seconds/60));share.append(c);}
     const links=node('div',null,'journey-bike-links journey-bike-actions');links.append(link(t('showOnMap')+' ↗',charichari.map),link(t('chariOpenApp')+' ↗',charichari.site));
     const shareInfo=infoTip({label:t('shareBike'),fill:p=>p.append(node('p',t('bikeRentalHint')),node('p',t('bikeReturnHint')),node('p',t('bikeAvailability')),node('p',t('bikePortVsParking')))});
     share.firstChild.after(shareInfo.button);share.append(shareInfo.panel,ports,links);box.append(share);

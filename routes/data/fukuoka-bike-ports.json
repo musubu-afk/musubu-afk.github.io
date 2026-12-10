@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "checked": "2026-12-10",
+  "note": "Charichari ports MUSUBU may name. Charichari publishes no open port data and its terms (第22条) grant no reuse licence, so nothing here is copied from the official port map; names and addresses come from official notices, positions from a separately licensed source and are labelled with their precision. The official map was only viewed to confirm that a noticed port still exists.",
+  "grades": {
+    "A": "operator or facility notice names the port, and the operator's current map shows it on the checked date",
+    "B": "position confirmed, current operation not confirmed",
+    "C": "public map (OpenStreetMap) only — reference, never shown as official",
+    "D": "information to be confirmed"
+  },
+  "ports": [
+    {
+      "id": "cc-ksu-main-gate",
+      "service": "charichari",
+      "officialName": "九州産業大学 正門前",
+      "names": {
+        "ja": "九州産業大学 正門前",
+        "ko": "규슈산업대학 정문 앞 (九州産業大学 正門前)",
+        "en": "Kyushu Sangyo University Main Gate (九州産業大学 正門前)"
+      },
+      "lat": 33.6693058,
+      "lng": 130.444296,
+      "position": "gate",
+      "positionSource": {
+        "label": "OpenStreetMap node 3739980498 (九州産業大学 正門, barrier=entrance)",
+        "url": "https://www.openstreetmap.org/node/3739980498",
+        "licence": "ODbL 1.0",
+        "checked": "2026-12-10"
+      },
+      "address": "福岡市東区松香台2丁目3",
+      "status": "operating",
+      "since": "2024-09-02",
+      "hours": null,
+      "bikeTypes": null,
+      "docks": null,
+      "sources": [
+        {
+          "label": "チャリチャリ お知らせ 「九州産業大学に駐輪ポートを設置しました！」 2024.09.02 (ポート設置箇所 2024年9月1日現在)",
+          "url": "https://charichari.bike/blog/fuk-20240902",
+          "checked": "2026-12-10"
+        },
+        {
+          "label": "九州産業大学 ニュース 2024.9.4 「チャリチャリ」のポートを正門と北門に設置 (9月2日運用開始)",
+          "url": "https://www.kyusan-u.ac.jp/news/ksu_charichari/",
+          "checked": "2026-12-10"
+        }
+      ],
+      "currentCheck": {
+        "how": "viewed on the operator's official port map (not copied)",
+        "url": "https://charichari.bike/map?region=FUK",
+        "date": "2026-12-10"
+      },
+      "licence": "names/address: short factual notice text; position: OpenStreetMap contributors, ODbL 1.0",
+      "realtime": false,
+      "grade": "A"
+    },
+    {
+      "id": "cc-ksu-north-gate",
+      "service": "charichari",
+      "officialName": "九州産業大学 北門前",
+      "names": {
+        "ja": "九州産業大学 北門前",
+        "ko": "규슈산업대학 북문 앞 (九州産業大学 北門前)",
+        "en": "Kyushu Sangyo University North Gate (九州産業大学 北門前)"
+      },
+      "lat": 33.673221,
+      "lng": 130.4423935,
+      "position": "gate",
+      "positionSource": {
+        "label": "OpenStreetMap node 13806690124 (九州産業大学 北門)",
+        "url": "https://www.openstreetmap.org/node/13806690124",
+        "licence": "ODbL 1.0",
+        "checked": "2026-12-10"
+      },
+      "address": "福岡市東区松香台2丁目3",
+      "status": "operating",
+      "since": "2024-09-02",
+      "hours": null,
+      "bikeTypes": null,
+      "docks": null,
+      "sources": [
+        {
+          "label": "チャリチャリ お知らせ 「九州産業大学に駐輪ポートを設置しました！」 2024.09.02 (ポート設置箇所 2024年9月1日現在)",
+          "url": "https://charichari.bike/blog/fuk-20240902",
+          "checked": "2026-12-10"
+        },
+        {
+          "label": "九州産業大学 ニュース 2024.9.4 「チャリチャリ」のポートを正門と北門に設置 (9月2日運用開始)",
+          "url": "https://www.kyusan-u.ac.jp/news/ksu_charichari/",
+          "checked": "2026-12-10"
+        }
+      ],
+      "currentCheck": {
+        "how": "viewed on the operator's official port map (not copied)",
+        "url": "https://charichari.bike/map?region=FUK",
+        "date": "2026-12-10"
+      },
+      "licence": "names/address: short factual notice text; position: OpenStreetMap contributors, ODbL 1.0",
+      "realtime": false,
+      "grade": "A"
+    }
+  ],
+  "areaNotices": [
+    {
+      "id": "cc-momochi-ice-2026",
+      "service": "charichari",
+      "kind": "temporary",
+      "names": {
+        "ja": "シーサイドももち ICE SKATING PARK（期間限定ポート）",
+        "ko": "시사이드 모모치 아이스 스케이팅 파크 기간 한정 포트 (シーサイドももち ICE SKATING PARK)",
+        "en": "Seaside Momochi Ice Skating Park temporary port (シーサイドももち ICE SKATING PARK)"
+      },
+      "address": "福岡市早良区百道浜2丁目3-3（福岡タワー前 百道1号緑道広場）",
+      "from": "2026-11-20",
+      "until": "2027-02-23",
+      "anchor": "lm-fukuoka-tower",
+      "radius": 800,
+      "position": "unknown",
+      "source": {
+        "label": "チャリチャリ お知らせ 期間限定ポート（シーサイドももち ICE SKATING PARK）",
+        "url": "https://charichari.bike/blog/promotions-fuk-20261120",
+        "checked": "2026-12-10"
+      },
+      "grade": "D"
+    },
+    {
+      "id": "cc-fukuoka-airport-2024",
+      "service": "charichari",
+      "kind": "reported",
+      "names": {
+        "ja": "福岡空港（2024年4月16日ポート設置の発表）",
+        "ko": "후쿠오카공항 (2024-04-16 포트 설치 발표)",
+        "en": "Fukuoka Airport (port installation announced for 2024-04-16)"
+      },
+      "address": null,
+      "from": "2024-04-16",
+      "until": null,
+      "anchors": [
+        "lm-fukuoka-airport-domestic",
+        "lm-fukuoka-airport-international"
+      ],
+      "radius": 600,
+      "position": "unknown",
+      "source": {
+        "label": "チャリチャリ プレスリリース「2024年4月16日（火）より福岡空港へポートを設置」(PR TIMES; title confirmed in search results, page body not reachable from this environment)",
+        "url": "https://prtimes.jp/main/html/rd/p/000000111.000048038.html",
+        "checked": "2026-12-10"
+      },
+      "grade": "D"
+    }
+  ]
+}

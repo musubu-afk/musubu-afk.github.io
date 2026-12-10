@@ -82,3 +82,14 @@
 @media(max-width:850px){
  .journey-three .leaflet-control-container .journey-locate{pointer-events:auto}
 }
+
+@media(max-width:850px){
+ .journey-three .travel-canvas .leaflet-bottom.leaflet-right>button.travel-fit{
+  position:absolute;
+  right:57px;
+  bottom:27px;
+  margin:0;
+  pointer-events:auto;
+ }
+ .journey-three .journey-native-fit{right:62px}
+}

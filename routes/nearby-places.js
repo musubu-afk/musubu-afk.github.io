@@ -1,4 +1,5 @@
 import {stations} from './service.js?v=u11';
+import {loadedPorts,usablePort,portName} from './bike-ports.js?v=u13';
 
 const minZoom=14,maxMarkers=12;
 const projectionDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -23,6 +24,12 @@ export function nearbyPlaces(region,lang,t,lots=[]){
   for(const p of lots.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng))){
     candidates.push({key:'parking:'+p.lat+','+p.lng,kind:'parking',point:p,name:p.name,category:t('lot'),
       lines:[p.address,p.description],detail:{href:parkingDetailsUrl(p)}});
+  }
+  // 2차 B-1: confirmed share-bike ports (grade A/B) as their own marker; the card names the grade and the source.
+  if(region==='fukuoka')for(const p of loadedPorts().filter(usablePort)){
+    candidates.push({key:'port:'+p.id,kind:'bikeport',point:{lat:p.lat,lng:p.lng},name:portName(p,lang),
+      category:t('sharePort')+' · '+t('portGrade'+p.grade),lines:[p.address,p.position==='gate'?t('portAtGate'):''].filter(Boolean),
+      detail:{href:p.sources?.[0]?.url||'https://charichari.bike/map?region=FUK'}});
   }
   return candidates;
 }
@@ -61,6 +68,7 @@ export function placeMarker(spec){
   button.className='journey-poi-marker '+spec.kind;button.type='button';button.title=spec.name;
   button.setAttribute('aria-label',spec.name);
   if(spec.kind==='parking')button.textContent='P';
+  else if(spec.kind==='bikeport')button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M3.6 11.2a2.4 2.4 0 1 0 0-.01M12.4 11.2a2.4 2.4 0 1 0 0-.01M3.6 11.2 6.4 5.6h4.2l1.8 5.6M6.4 5.6 8.2 11.2h-4.6M9.6 3.6h2"/></svg>';
   else button.innerHTML='<svg aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0.8a5 5 0 0 0-5 5c0 3.4 5 9.3 5 9.3s5-5.9 5-9.3a5 5 0 0 0-5-5Zm0 7.1a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2Z"/></svg>';
   return button;
 }

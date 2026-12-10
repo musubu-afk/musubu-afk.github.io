@@ -1,7 +1,7 @@
 import {minutesText,timeLabel,timeBreakdown,averageSegments} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
-import {busQuery} from './stops.js?v=u1';
+import {busQuery} from './stops.js?v=u15';
 import {liveRecord} from './departures.js?v=dep8';
 
 const copy={

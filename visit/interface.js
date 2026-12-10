@@ -4,11 +4,11 @@ import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
 import {translator} from './labels.js?v=ux71';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=u12';
-import {openViewer} from '../routes/viewer.js?v=u12';
-import {labels as routeLabels} from '../routes/labels.js?v=u12';
+import {mountRoutes} from '../routes/interface.js?v=u15';
+import {openViewer} from '../routes/viewer.js?v=u15';
+import {labels as routeLabels} from '../routes/labels.js?v=u14';
 import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking,metresText} from '../routes/bike.js?v=opt5';
-import {verifiedPortNear} from '../routes/bike-ports.js?v=u11';
+import {verifiedPortNear,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
 import {infoTip} from '../routes/info-tip.js?v=u1';
 import {bikeVisitStatus} from '../routes/bike-status.js?v=u1';
 const cleanupRoutes=new WeakMap();
@@ -139,7 +139,7 @@ function accessPanel(place,p,t,lang){
       panel.append(el('p',rt('bikePortVsParking')));
     });
     // 1.1: the nearest port is named only from verified data (none yet); the official map and app are always offered.
-    if(inArea){const port=verifiedPortNear(here,lang),line=el('div',null,'visit-bike-port');
+    if(inArea){const port=verifiedPortNear(here,lang,500,[...loadedPorts().filter(usablePort)]),line=el('div',null,'visit-bike-port');
       line.append(el('span',port?port.name+' · '+rt('straightLine')+' '+metresText(port.metres):rt('portUnknown'),port?'':'visit-port-unknown'));
       const links=el('div',null,'visit-bike-links');links.append(link(rt('showOnMap')+' ↗',charichari.map),link(rt('chariOpenApp')+' ↗',charichari.site));line.append(links);value.append(line);}
     row(rt('bikeParkShort'),parkKey,rt('bikeParkInfo'),panel=>{

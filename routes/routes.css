@@ -1078,3 +1078,14 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .route-planner .travel-mode-bar.travel-mode-scroll.travel-mode-fade-start>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px);mask-image:linear-gradient(90deg,transparent,#000 14px)}
 .route-planner .travel-mode-bar.travel-mode-scroll.travel-mode-fade-start.travel-mode-fade-end>.travel-modes{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 @media(pointer:coarse){.route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron{flex-basis:36px;width:36px}}
+/* 1.1 · B: official rules along a bike route (bike-rules.js). */
+.journey-bike .journey-bike-official{display:grid;gap:6px;padding:10px 12px;border:1px solid #cfe0d4;border-radius:10px;background:#f6fbf7}
+.journey-bike .journey-bike-official>strong{font-size:14px;color:#24523a}
+.travel-viewer .journey-bike .journey-official-list,.route-planner .journey-bike .journey-official-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.travel-viewer .journey-bike .journey-official-list>li,.route-planner .journey-bike .journey-official-list>li{display:grid;gap:3px;padding:0;margin:0;font-size:13px;line-height:1.55;color:#2f4237}
+.journey-official-tags{display:flex;flex-wrap:wrap;gap:4px}
+.journey-official-tags>b{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11.5px;font-weight:700;background:#e3f1e7;color:#245a3b}
+.journey-official.rule-push .journey-official-tags>b{background:#fdf0dc;color:#7a4a05}
+.journey-official.rule-unknown .journey-official-tags>b{background:#eef0ef;color:#4f5a54}
+.journey-bike a.journey-official-src{font-size:12px;color:#2e6146;text-decoration:underline;text-underline-offset:2px;width:fit-content}
+.travel-viewer .journey-bike .journey-official-list>li+li,.route-planner .journey-bike .journey-official-list>li+li{border-top:1px solid #dbe8df;padding-top:8px}

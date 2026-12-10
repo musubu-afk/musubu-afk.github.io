@@ -1,6 +1,6 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u1';
 import {missingApproach,routePins} from './route-map-style.js?v=u11';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u11';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u12';
 import {loadNaverMaps} from './naver-map.js?v=u11';
 import {loadGoogleMaps} from './google-map.js?v=u11';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
@@ -14,9 +14,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {openViewer} from './viewer.js?v=u11';
+import {openViewer} from './viewer.js?v=u12';
 import {mountPointMap} from './point-map.js?v=u11';
-import {labels} from './labels.js?v=u11';
+import {labels} from './labels.js?v=u12';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -30,6 +30,7 @@ import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1'
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u1';
 import {verifiedPortNear} from './bike-ports.js?v=u11';
+import {bikeRulesFor} from './bike-rules.js?v=u12';
 import {linkBar} from './link-bar.js?v=u1';
 import {infoTip} from './info-tip.js?v=u1';
 
@@ -328,6 +329,19 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     }
     if(!found.length)list.append(node('li',t('bikeNone'),'journey-caution'));
     checks.append(list,legend,whole,said);box.append(checks);
+    // 1.1 · B: official rules of the places this route passes (only what an official page states, with its date).
+    const official=bikeRulesFor(q,r);
+    if(official.length){
+      const sec=node('section',null,'journey-bike-official');sec.append(node('strong',t('ruleTitle')));
+      const ol=node('ul',null,'journey-official-list');
+      for(const rule of official){
+        const li=node('li',null,'journey-official '+rule.status.map(s=>'rule-'+s).join(' ')),tags=node('span',null,'journey-official-tags');
+        for(const s of rule.status)tags.append(node('b',t('rule_status_'+s)));
+        const src=link(t('ruleSource').replace('{d}',rule.checked)+' ↗',rule.source.url);src.className='journey-official-src';
+        li.append(tags,node('span',t('rule_'+rule.id),'journey-official-text'),src);ol.append(li);
+      }
+      sec.append(ol);box.append(sec);
+    }
     // Rental estimate basis: the official per-minute rates and the formula stay visible; the official source and
     // MUSUBU's own rounding (kept apart from the official rates) are behind ⓘ.
     const fee=node('section',null,'journey-bike-fee');

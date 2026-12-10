@@ -1,6 +1,7 @@
 import {busQuery} from './stops.js?v=u1';
-import {loadSubway} from './fukuoka-subway.js?v=dep8';
-import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
+import {loadSubway} from './fukuoka-subway.js?v=u15';
+import {loadBusGtfs} from './bus-gtfs.js?v=u15';
+import {subwayRecord,shuttleRecord,providerRecord,liveRecord,gtfsBusRecord,boardLines,clock} from './departures.js?v=u15';
 import {labels} from './labels.js?v=u15';
 
 const copy={
@@ -42,9 +43,10 @@ function note(entry){
 }
 export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
   const controller=new AbortController(),words=copy[q.lang]||copy.en,t=labels(q.lang);
-  let netTimer,tickTimer,subway=null;
+  let netTimer,tickTimer,subway=null,busData=null;
   if(entries.some(e=>e.route?.provider==='fukuoka-subway'&&e.leg.mode==='rail'))
     loadSubway().then(d=>{subway=d;paint();}).catch(()=>{});
+  if(entries.some(e=>e.leg.gtfs))loadBusGtfs().then(d=>{busData=d;paint();}).catch(()=>{});
   const busKey=leg=>JSON.stringify(busQuery(leg));
   const liveable=leg=>{
     const bus=busQuery(leg),date=Date.parse(leg.departAt);
@@ -55,6 +57,7 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
     const {leg,route,legIndex}=e;
     if(leg.mode==='shuttle'&&route)return shuttleRecord(route,legIndex,now);
     if(route?.provider==='fukuoka-subway'&&leg.mode==='rail')return subway?subwayRecord(subway,route,legIndex,now):null;
+    if(leg.gtfs&&route)return busData?gtfsBusRecord(busData,route,legIndex,now):null;
     if(liveable(leg)){
       const cached=cache.get(busKey(leg));
       const live=cached&&liveRecord(leg,cached.data,now);

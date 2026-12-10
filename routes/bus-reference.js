@@ -5,7 +5,7 @@
 // stops: it only finds systems named at a stop near the start AND at a stop near the end (a direct-bus candidate in
 // the 2022 data), with the real stop positions and straight-line distances, to be checked on the operator's timetable.
 // Nishitetsu publishes no open GTFS (checked 2026-12-10); no private API or scraped feed is used.
-import {metres} from './fukuoka-subway.js?v=dep8';
+import {metres} from './fukuoka-subway.js?v=u15';
 
 // Off unless the page URL carries ?busref=1 (development check). Not for visitors until the data is confirmed current.
 export const BUS_REFERENCE_DEFAULT=false;

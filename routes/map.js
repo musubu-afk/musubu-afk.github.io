@@ -1,4 +1,4 @@
-import {placeLayer,placeMarker} from './nearby-places.js?v=u13';
+import {placeLayer,placeMarker} from './nearby-places.js?v=u15';
 import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,directionMarkers,directionIcon} from './route-map-style.js?v=u11';
 let vectorLoader;
 function loadVector(){

@@ -1,22 +1,23 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u1';
 import {missingApproach,routePins} from './route-map-style.js?v=u11';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u15';
-import {loadNaverMaps} from './naver-map.js?v=u13';
-import {loadGoogleMaps} from './google-map.js?v=u13';
+import {loadNaverMaps} from './naver-map.js?v=u15';
+import {loadGoogleMaps} from './google-map.js?v=u15';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
 import {estimates} from './estimates.js?v=fukuoka-access2';
-import {calculateRoute,stations,externalLinks} from './service.js?v=u11';
-import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=dep8';
+import {calculateRoute,stations,externalLinks} from './service.js?v=u15';
+import {SUBWAY_SOURCES,loadSubway,relabel} from './fukuoka-subway.js?v=u15';
 import {landmarks,rankLocal} from './landmarks.js?v=air1';
-import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
-import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
+import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=u15';
+import {loadRail,railHint,railParts} from './rail-hint.js?v=u15';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
 import {openViewer} from './viewer.js?v=u15';
+import {busGtfsOn,loadBusGtfs,busStopChoices} from './bus-gtfs.js?v=u15';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
-import {mountPointMap} from './point-map.js?v=u13';
+import {mountPointMap} from './point-map.js?v=u15';
 import {labels} from './labels.js?v=u15';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
@@ -25,7 +26,7 @@ import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
 import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel,timeBreakdown} from './summary.js?v=u11';
 import {paintTimes,createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=u11';
-import {subwayRoute} from './subway-route.js?v=dep8';
+import {subwayRoute} from './subway-route.js?v=u15';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
 import {modeStrip} from './mode-strip.js?v=u11';
@@ -71,6 +72,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   const t=labels(lang), region=place.region, destination={id:place.id,name:window.MUSUBU_EXPLORE.view(place).name,lat:place.latitude,lng:place.longitude,address:window.MUSUBU_EXPLORE.view(place).address};
   if(region==='fukuoka')loadBikePorts().catch(()=>{}); // 2차 B-1: small static file, once per page
   const choices=places(region,lang),stopRequests=new Map();
+  // 2차 C-2 (?busgtfs=1): stops of the official bus GTFS join the local choices once the file is loaded.
+  if(region==='fukuoka'&&busGtfsOn())loadBusGtfs().then(d=>choices.push(...busStopChoices(d,lang))).catch(()=>{});
   function loadStops(bus){
     const key=JSON.stringify(bus);
     if(!stopRequests.has(key)){
@@ -708,6 +711,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const short=['福岡市交通局','BODIK','国土数値情報 (加工)'];
           SUBWAY_SOURCES.forEach((s,i)=>{line.append(...(line.hasChildNodes()?[' · ']:[]),node('span',short[i]||s.label));full.push([s.label,s.url]);});
           if(r.legs.some(l=>l.mode==='shuttle')){credit(t('shuttleSource'),SHUTTLE_SOURCE.url);}
+          // 2차 C-2 (flag): official bus GTFS (CC BY 4.0) — the source and the edit note travel with every bus step.
+          for(const src of new Map(r.legs.filter(l=>l.gtfs&&l.source).map(l=>[l.source.url,l.source])).values())credit(src.label+' ('+src.licence+', 加工)',src.url);
           if(r.legs.some(l=>l.confirmedBy==='ors')){credit('© openrouteservice','https://openrouteservice.org/');credit('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright');}
         }else if(r.provider==='fossgis'||r.provider==='ors'){
           credit(r.provider==='fossgis'?'OSRM · FOSSGIS':'© openrouteservice',r.provider==='fossgis'?'https://routing.openstreetmap.de/about.html':'https://openrouteservice.org/');

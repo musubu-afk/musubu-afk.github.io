@@ -5,7 +5,7 @@
 // listed times. The page gives no riding time: RIDE_S (about 10 minutes since the dedicated road opened on
 // 2024-12-03, as the airport company was reported saying) and TERMINAL_S (terminal ↔ bus stop) are MUSUBU estimates.
 // No route shape is published, so no line is drawn for the shuttle.
-import {jstSeconds} from './fukuoka-subway.js?v=dep8';
+import {jstSeconds} from './fukuoka-subway.js?v=u15';
 
 export const SHUTTLE_SOURCE={label:'福岡空港 国内線・国際線連絡バス 時刻表',url:'https://www.fukuoka-airport.jp/access/bus2.html',checked:'2026-12-08'};
 export const RIDE_S=600, TERMINAL_S=180, INTERVAL_MAX_S=360;

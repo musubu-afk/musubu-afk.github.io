@@ -6,8 +6,9 @@
 //         'unavailable'       nothing can be stated
 // A field that a source does not give stays null and is not shown; nothing is filled in by guessing.
 // Countdowns are computed in the browser from the stored times: refreshing them never calls a service.
-import {legDepartures,nextServiceDate,jstDate} from './fukuoka-subway.js?v=dep8';
-import {shuttleBoard} from './airport-shuttle.js?v=dep8';
+import {legDepartures,nextServiceDate,jstDate} from './fukuoka-subway.js?v=u15';
+import {shuttleBoard} from './airport-shuttle.js?v=u15';
+import {busDepartures,jstDate as busDate} from './bus-gtfs.js?v=u15';
 
 export const KINDS=['realtime','provider_estimate','scheduled','headway_estimate','unavailable'];
 // A live prediction older than this is not shown as live any more (the 90 s refresh normally renews it).
@@ -62,6 +63,27 @@ export function subwayRecord(data,route,legIndex,now=Date.now()){
     following:rows,recommended:rows.find(r=>r.recommended)||{departAt:rec,arriveAt:Date.parse(leg.arriveAt)},
     firstCatchable,catchable:lead===null?null:rec>=ready,leadS:lead,last,nextDay,
     source:{label:'福岡市交通局 時刻表',url:'https://subway.city.fukuoka.lg.jp/subway/about/data/'},updatedAt:null,estimated:false});
+}
+
+// 2차 C-2 (flag): a bus step from the official GTFS — same record as the subway's, kind 'scheduled', no live data.
+export function gtfsBusRecord(data,route,legIndex,now=Date.now()){
+  const leg=route.legs[legIndex];
+  if(!data||!leg?.gtfs)return arrivalRecord({mode:'bus'});
+  const rec=Date.parse(leg.departAt),date=busDate(rec),midnight=Date.parse(date+'T00:00:00+09:00'),lead=leadSeconds(route,legIndex);
+  const ready=lead!==null?now+lead*1000:rec;
+  let rows=busDepartures(data,{date,boardStop:leg.boardStop,alightStop:leg.alightStop,fromS:Math.floor((Math.min(ready,rec)-midnight)/1000),count:4})
+    .map(d=>({...d,recommended:d.departAt===rec}));
+  let last=false,nextDay=false;
+  if(rows.length&&rows.length<4){last=true;const tomorrow=busDate(midnight+36*3600e3);
+    const first=busDepartures(data,{date:tomorrow,boardStop:leg.boardStop,alightStop:leg.alightStop,count:1})[0];
+    if(first)rows.push({...first,recommended:false,nextDay:true});}
+  const lastToday=last?rows.filter(r=>!r.nextDay).at(-1)?.departAt??null:null;
+  for(const r of rows)r.last=r.departAt===lastToday;
+  if(rows.some(r=>r.nextDay))nextDay=false;
+  return arrivalRecord({kind:'scheduled',mode:'bus',line:[leg.label],direction:leg.headsign||null,board:leg.board,alight:leg.alight,
+    departAt:rec,arriveAt:Date.parse(leg.arriveAt),stops:leg.stops??null,following:rows,
+    recommended:rows.find(r=>r.recommended)||{departAt:rec,arriveAt:Date.parse(leg.arriveAt)},firstCatchable:rows.find(r=>r.departAt>=ready)||null,
+    catchable:lead===null?null:rec>=ready,leadS:lead,last,nextDay,source:leg.source||null,updatedAt:null,estimated:false});
 }
 
 // Airport shuttle leg: listed departures (scheduled) or the 5–6 minute spacing (headway_estimate, no countdown).

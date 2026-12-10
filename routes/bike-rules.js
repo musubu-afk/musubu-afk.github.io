@@ -19,12 +19,18 @@ export const BIKE_RULES=[
   {id:'ohori-centre',place:'ceb3134d-f2f8-4203-b3ac-4df8a935edd0',status:['unknown'],shown:true,needs:'caution',lineOnly:true,
     near:{at:{lat:33.5862,lng:130.3765},m:300},
     source:{url:'https://www.ohorikouen.jp/map/',quote:null},
-    note:'The official map and English page name the island (中の島) and its bridges but give no riding, pushing or ban rule.',
+    note:'The official map and English page name the island (中の島) and its bridges but give no riding, pushing or ban rule. The guide page bans cars and motorcycles only (公園内へ車・バイクの乗り入れはできません); bicycles are not named there (rechecked 2026-12-10).',
+    guide:{url:'https://www.ohorikouen.jp/guide/',quote:'公園内へ車・バイクの乗り入れはできません'},
     checked:'2026-12-10'},
   {id:'tenjin-watanabe',status:['push'],shown:true,
     // 天神 station (K08, official subway data): the section starts at 天神交差点 next to it.
     near:{at:{lat:33.59132167,lng:130.39850167},m:300},
     hours:{weekday:'08:00-19:00',holiday:'10:00-19:00'},lengthM:400,penalty:false,
+    // 2차 B-2: both ends are named intersections in OSM (ODbL) — 天神 node 310797965 and 渡辺通4丁目 node 358982851,
+    // 441 m apart (official text: about 400 m). OSM maps only about 188 m of the west sidewalk as a footway, so the
+    // section is not drawn and the route is not changed (a push-recommended sidewalk, no penalty; the roadway is open).
+    ends:[{name:'天神',osm:'node/310797965',lat:33.5913537,lng:130.3988213},{name:'渡辺通4丁目',osm:'node/358982851',lat:33.5879027,lng:130.4011593}],
+    drawn:false,routing:'note-only',
     source:{url:'https://www.city.fukuoka.lg.jp/shimin/seikatsuanzen/shisei/jitensya-kotsurule.html',quote:'渡辺通り西側歩道（天神交差点から渡辺通り四丁目交差点までの約400M）',updated:'2026-02-17'},
     also:{url:'https://www.city.fukuoka.lg.jp/d1w_reiki/reiki_honbun/q003RG00001245.html',quote:'告示第72号 渡辺通り西側歩道押し歩き推進区間（平成25年4月1日指定）'},
     checked:'2026-12-10'},

@@ -1,7 +1,7 @@
-import {googleMap} from './google-map.js?v=u11';
-import {naverMap} from './naver-map.js?v=u11';
+import {googleMap} from './google-map.js?v=u13';
+import {naverMap} from './naver-map.js?v=u13';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
-import {makeMap} from './map.js?v=u11';
+import {makeMap} from './map.js?v=u13';
 export function mountPointMap(canvas,{point,region,lang,t,onPick}){
   let active=true,native=null,leaf=null,obs=null;
   const config=window.MUSUBU_MAP_CONFIG||{},provider=chooseJourneyMap(region,null,config);

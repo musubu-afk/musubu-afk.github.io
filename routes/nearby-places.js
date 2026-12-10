@@ -1,4 +1,4 @@
-import {stations} from './service.js?v=u11';
+import {stations} from './service.js?v=u15';
 import {loadedPorts,usablePort,portName} from './bike-ports.js?v=u13';
 
 const minZoom=14,maxMarkers=12;

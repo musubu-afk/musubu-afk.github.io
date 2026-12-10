@@ -367,6 +367,7 @@ export function relabel(data, route, lang) {
     }
     if (leg.role === 'transfer' && Number.isInteger(leg.station)) return { ...leg, transferAt: name(leg.station) };
     if (leg.mode === 'shuttle' && leg.i18n?.[lang]) return { ...leg, ...leg.i18n[lang] };
+    if (leg.mode === 'bus' && leg.gtfs && leg.i18n?.[lang]) return { ...leg, ...leg.i18n[lang] };
     return leg;
   });
   return { ...route, legs, ...(route.alternatives ? { alternatives: route.alternatives.map(a => relabel(data, a, lang)) } : {}) };

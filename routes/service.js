@@ -1,4 +1,19 @@
-import {subwayRoute} from './subway-route.js?v=dep8';
+import {subwayRoute} from './subway-route.js?v=u15';
+import {busGtfsOn,loadBusGtfs} from './bus-gtfs.js?v=u15';
+import {planBusSubway} from './bus-route.js?v=u15';
+import {loadSubway} from './fukuoka-subway.js?v=u15';
+// Bus options join the subway result by arrival time; a bus failure never hides the subway result.
+async function withBus(q,r){
+  try{
+    const [bus,sub]=await Promise.all([loadBusGtfs(),loadSubway()]);
+    const b=planBusSubway(bus,sub,{origin:q.origin,destination:q.destination,departAt:Date.parse(q.departureTime),lang:q.lang});
+    if(!b.ok)return r;
+    const all=[...(r.ok?[{...r,alternatives:undefined},...(r.alternatives||[])]:[]),...b.options];
+    all.sort((x,y)=>Date.parse(x.arrivalAt)-Date.parse(y.arrivalAt)||x.transfers-y.transfers);
+    const [main,...alts]=all.slice(0,4);
+    return {...main,ok:true,alternatives:alts,walkUnconfirmed:all.some(o=>o.legs?.some(l=>l.mode==='walk'&&l.estimated)),queriedAt:new Date().toISOString()};
+  }catch{return r;}
+}
 export const stations = [
   {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station'],stationType:'train'},
   {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station'],stationType:'train'},
@@ -35,7 +50,11 @@ export async function calculateRoute(q,{account=window.MUSUBU_ACCOUNT,signal,wal
   if(!Number.isFinite(q.origin.lat))return {...fallback,reason:'address'};
   // Fukuoka transit: official subway timetable in the browser; ORS confirms only the walking parts.
   if(q.region==='fukuoka'&&q.mode==='transit'){
-    try{return {...fallback,...await subwayRoute(q,{signal,walk:walk||((w,s)=>calculateRoute(w,{account,signal:s}))})};}
+    try{
+      const r=await subwayRoute(q,{signal,walk:walk||((w,s)=>calculateRoute(w,{account,signal:s}))});
+      // 2차 C-2 (?busgtfs=1 only): add the official-GTFS bus and bus+subway options, computed in the browser.
+      if(busGtfsOn())return {...fallback,...await withBus(q,r)};
+      return {...fallback,...r};}
     catch(e){if(signal?.aborted)throw e;return {...fallback,reason:'unavailable'};}
   }
   try{

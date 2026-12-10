@@ -1,4 +1,4 @@
-import {placeLayer,placeMarker} from './nearby-places.js?v=u13';
+import {placeLayer,placeMarker} from './nearby-places.js?v=u15';
 import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon,PICK_PIN} from './route-map-style.js?v=u11';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';

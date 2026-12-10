@@ -84,12 +84,13 @@
 }
 
 @media(max-width:850px){
+ .journey-three .travel-canvas .leaflet-bottom.leaflet-right{left:0}
  .journey-three .travel-canvas .leaflet-bottom.leaflet-right>button.travel-fit{
   position:absolute;
-  right:57px;
+  left:12px;
   bottom:27px;
   margin:0;
   pointer-events:auto;
  }
- .journey-three .journey-native-fit{right:62px}
+ .journey-three .journey-native-fit{left:12px;right:auto}
 }

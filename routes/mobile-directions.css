@@ -58,7 +58,8 @@
   order:-1;display:grid;place-items:center;box-sizing:border-box;flex:0 0 44px;width:44px;min-width:44px;
   height:44px;min-height:44px;margin:0;padding:0;border-radius:10px;background:white;color:#203828!important;
  }
- .journey-three .travel-canvas .journey-locate svg{display:block;width:22px;height:22px;margin:0}
+ .journey-three .travel-canvas .journey-locate svg{display:block;width:26px;height:26px;margin:0}
+ .journey-three .travel-canvas .journey-locate svg>circle:first-child{r:11px}
  .journey-three .journey-locate path{display:none}
  .travel-viewer:is(.journey-start,.journey-three) :is(.journey-zoom,.leaflet-control-zoom),
  .route-planner .route-map :is(.journey-zoom,.leaflet-control-zoom){display:none}
@@ -113,13 +114,21 @@
  .mobile-back svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
  .journey-three[data-mobile-page=detail] .journey-detail-tabs:has(>h3),
  .journey-three[data-mobile-page=detail] .journey-detail-pane>.travel-card>:is(strong:first-child,.journey-time-detail,.travel-metrics,.journey-trip-title){display:none}
- .journey-three .journey-depart::marker{color:#1773da}
- .journey-three .journey-terminal::marker{color:#98c881}
 }
 .mobile-stop-time{display:none}
 @media(max-width:850px){
  .journey-three .mobile-stop-time{display:inline;margin-inline-start:6px;font-size:11px;color:#526358}
- .journey-three .journey-timeline>.journey-terminal:last-child::before{background:#a9cf99}
+ .journey-three .journey-timeline>li.journey-terminal{background-position:1px 30px}
+ .journey-three .journey-timeline>li.journey-terminal:last-child{background-size:1px 30px;background-position:1px 0}
+ .journey-three .journey-timeline>li.journey-terminal::before{display:none}
+ .journey-three .journey-timeline .journey-terminal>.journey-place-action{
+  position:relative;display:flex;align-items:center;min-height:44px;
+ }
+ .journey-three .journey-timeline .journey-terminal>.journey-place-action::before{
+  content:'';position:absolute;inset-inline-start:-15px;top:50%;transform:translateY(-50%);
+  width:9px;height:9px;border-radius:50%;background:#4d9b3a;
+ }
+ .journey-three .journey-timeline .journey-depart>.journey-place-action::before{background:#1761bb}
  .journey-three .journey-detail-pane>.travel-card>details:has(>.journey-timeline)>summary{display:none}
  .journey-three .journey-dep-stops{background:#f2f6ee;border-radius:8px;padding-inline:8px}
  .journey-three .leaflet-top.leaflet-right{display:flex;flex-direction:column;align-items:end}

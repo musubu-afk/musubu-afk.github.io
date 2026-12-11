@@ -1,4 +1,4 @@
-import {element,mobileSummary} from './mobile-cards.js?v=u15';
+import {element,mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u19';
 // Reuse the original route form and route details in a responsive, map-first layout.
 const states=['peek','half','full'];
 export function sheetTarget(state,direction){
@@ -23,7 +23,10 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
  let detail=initialState?.detail===true;
  if(states.includes(initialState?.height))state=initialState.height;
  const list=element('section','mobile-route-list'),detailHead=element('section','mobile-detail-head');
- const back=element('button','mobile-back','‹');back.type='button';back.setAttribute('aria-label',t('foundRoutes'));
+ const back=element('button','mobile-back');back.type='button';back.setAttribute('aria-label',t('foundRoutes'));
+ const icon=window.MUSUBU_PHASE_ONE?.icon('back');
+ if(icon)back.append(icon);
+ else back.innerHTML='<svg class="musubu-outline-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>';
  detailHead.append(back,element('strong','',t('steps')));
  sheet.after(list,detailHead);
  let lastButton=0;
@@ -39,8 +42,8 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
    if(!media.matches)return;
    routeOptions.forEach((route,n)=>{
     const summary=mobileSummary(route,q,t,routeInfo(route,q,t,now),arrivalCache,now);
-    if(n===index){detailHead.querySelector('.mobile-trip')?.remove();detailHead.append(summary.cloneNode(true));}
-    cards[n].querySelector('.mobile-trip')?.remove();cards[n].append(summary);
+    if(n===index)updateMobileSummary(detailHead,summary.cloneNode(true));
+    updateMobileSummary(cards[n],summary);
    });
  }
  const credit=panel.querySelector('.journey-detail-pane .journey-credit-line');

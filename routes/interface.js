@@ -14,7 +14,8 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {openViewer} from './viewer.js?v=u15';
+import {mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u19';
+import {openViewer} from './viewer.js?v=u19';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=u13';
 import {labels} from './labels.js?v=u14';
@@ -540,7 +541,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(timed){again=button(t('recalcNow'));again.className='journey-recalc';again.onclick=()=>{setTimeMode('now');go.disabled=false;go.click();};action.append(again);
           if(modes.includes('car')){longBox=node('div',null,'journey-long-wait');const car=button(t('longWaitCar'));car.className='journey-long-car';car.prepend(modeIcon('car'));car.onclick=()=>mode.querySelector('[data-mode=car]')?.click();longBox.append(node('small',t('longWaitHint')),car);action.append(longBox);}}
         const paintBox=(box,now)=>paintTimes(box,r,q,t,now,info,{extra,gauge:true});
-        function paintAll(now){let state=null;for(const box of document.querySelectorAll('[data-time-key="'+timeKey+'"]'))state=paintBox(box,now)||state;
+        function paintMobile(now=Date.now()){
+          updateMobileSummary(summary,mobileSummary(r,q,t,routeInfo(r,q,t,now),arrivalCache,now));
+        }
+        function paintAll(now){paintMobile(now);let state=null;for(const box of document.querySelectorAll('[data-time-key="'+timeKey+'"]'))state=paintBox(box,now)||state;
           if(again)again.hidden=!state?.missed;if(longBox)longBox.hidden=!state?.longWait||!!state?.missed;action.hidden=!state?.missed&&!(state?.longWait&&longBox);}
         painters[index]={box:paintBox,all:paintAll,key:timeKey};
         if(timed){
@@ -557,6 +561,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(!timed&&info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText&&!timed)summary.append(node('span',info.routeText,'journey-summary-roads'));
         const cautions=q.mode==='bike'?bikeCautions(r):[];
         if(cautions.length)summary.append(node('span','⚠ '+cautions.map(c=>t('step_'+c.key)+(c.metres?' '+metresText(c.metres):'')).join(' · '),'journey-bike-flags'));
+        if(q.mode!=='transit')paintMobile();
         summary.onclick=()=>openers[index]?.();cards.push(summary);output.append(summary);if(timed){actions[index]=action;output.append(action);}
         const card=node('article',null,'travel-card journey-detail-source');card.hidden=true;output.append(card);
         const heading=node('strong',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative'));card.append(heading);
@@ -570,7 +575,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null){notes.append(node('p',t(q.country==='JP'?'taxiBasisJp':'taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));if(b.notice)notes.append(' · ',link('九州運輸局',b.notice));}card.append(notes);}
         }
         if(q.mode==='transit'&&info.routeText&&!timed)card.append(node('p',info.routeText));
-        const liveEntries=[];let walkRequest;const detail=node('details'),steps=node('ol',null,'journey-timeline');detail.append(node('summary',t('steps')),steps);
+        const liveEntries=[];let walkRequest;
+        card.addEventListener('arrival-update',()=>paintMobile(),true);
+        const detail=node('details'),steps=node('ol',null,'journey-timeline');detail.append(node('summary',t('steps')),steps);
         const pins=routePins(q,r,t);
         function terminal(spec,cls){
           const row=node('li',null,cls),action=button(spec.role+' · '+spec.name);

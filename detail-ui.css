@@ -55,13 +55,13 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 
 #placeDialog{background:white;width:min(980px,calc(100% - 28px));margin:auto}
 #placeDialog .p2-hero{height:auto;aspect-ratio:3.2/1;object-position:center}
-#placeDialog .p2-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:0;margin:2px 0;align-items:center}
-#placeDialog #placeDetailTitle{grid-column:2;text-align:center;color:#164c2e;font-size:clamp(30px,2.4vw,34px);line-height:1.25}
-#placeDialog .p2-title .ux-bookmark{grid-column:3;width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:#185433}
-#placeDialog .p2-chips{justify-content:center}
+#placeDialog .p2-title{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:0;margin:2px 0;align-items:center}
+#placeDialog #placeDetailTitle{grid-column:1;text-align:start;color:#164c2e;font-size:clamp(30px,2.4vw,34px);line-height:1.25}
+#placeDialog .p2-title .ux-bookmark{grid-column:2;width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:#185433}
+#placeDialog .p2-chips{justify-content:flex-start}
 #placeDialog .p2-chips span{background:#e7f1e3;color:#194e2c;font-weight:700}
 #placeDialog .p2-distance,#placeDialog .p2-meta:has(>span:first-child[hidden]){display:none}
-#placeDialog .p2-meta{justify-content:center}
+#placeDialog .p2-meta{justify-content:flex-start}
 #placeDialog .p2-intro{display:block;width:100%;max-width:none;text-align:left;overflow:visible;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:1.65;color:#202922;margin:9px 0}
 #placeDialog .detail-audio .audioBox{margin:12px 0;padding:8px 12px;background:#edf5e8;border:0;border-radius:14px}
 #placeDialog .detail-audio strong{display:block;text-align:center;color:#205432;font-size:18px}

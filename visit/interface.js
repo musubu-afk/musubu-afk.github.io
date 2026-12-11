@@ -1,16 +1,16 @@
-import {visitProfile} from './catalog.js?v=fukuoka-access1';
+import {visitProfile} from './catalog.js?v=u22';
 import {parkingSummary,lotFeeKey} from './parking.js?v=fukuoka-access1';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
-import {translator} from './labels.js?v=ux71';
+import {translator} from './labels.js?v=u22';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=u21';
-import {openViewer} from '../routes/viewer.js?v=u21';
+import {mountRoutes} from '../routes/interface.js?v=u22';
+import {openViewer} from '../routes/viewer.js?v=u22';
 import {labels as routeLabels} from '../routes/labels.js?v=u14';
-import {charichari,bikeParking,bikeRuleSources,inRentalArea,cityBicycleParking,metresText} from '../routes/bike.js?v=opt5';
-import {verifiedPortNear,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
+import {charichari,bikeParking,inRentalArea,cityBicycleParking,metresText} from '../routes/bike.js?v=u22';
+import {verifiedPortNear,loadBikePorts,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
 import {infoTip} from '../routes/info-tip.js?v=u1';
-import {bikeVisitStatus} from '../routes/bike-status.js?v=u1';
+import {bikeVisitStatus} from '../routes/bike-status.js?v=u22';
 const cleanupRoutes=new WeakMap();
 // Route planner state handed from the old detail to the new one during a language change (same place only).
 // Other listeners may redraw the detail in the same change, so every redraw in that window carries it on.
@@ -78,18 +78,28 @@ function accessPanel(place,p,t,lang){
   access.box.classList.add('visit-access');access.box.open=true;
   const body=el('div',null,'visit-access-body'),list=el('dl',null,'visit-access-list');
   const address=p.address||view.address;
-  function entry(key,glyph,fill){
+  function entry(key,glyph,fill,before=null){
     const row=el('div',null,'visit-access-row'),symbol=el('div',null,'visit-access-icon'),text=el('div',null,'visit-access-text'),value=el('dd');
     symbol.append(icon(glyph));symbol.setAttribute('aria-hidden','true');text.append(el('dt',t(key)),value);
-    fill(value);row.append(symbol,text);list.append(row);
+    fill(value);row.append(symbol,text);list.insertBefore(row,before);return row;
   }
   if(address)entry('address','pin',value=>{
     value.append(el('span',address,'visit-access-address'));
     if(navigator.clipboard?.writeText){const copy=el('button',null,'visit-copy-address');copy.type='button';copy.setAttribute('aria-label',t('copyAddress'));copy.title=t('copyAddress');copy.append(icon('copy'));copy.onclick=async()=>{try{await navigator.clipboard.writeText(address);copy.title=t('copied');copy.setAttribute('aria-label',t('copied'));copy.classList.add('is-copied');}catch{copy.title=t('copyAddress');}};value.append(copy);}
   });
-  if(p.transit?.[lang])entry('transit','access',value=>{
-    if(p.transitStops?.length){const stops=el('div',null,'visit-stop-list');for(const stop of p.transitStops){const item=el('div',null,'visit-stop');item.append(el('span',stop.line[lang],'visit-bus-number'),el('span',stop.name[lang]));stops.append(item);}value.append(stops,el('p',t('transitCheck'),'visit-access-note'));}
-    else value.append(el('p',p.transit[lang]));
+  if(p.transitStops?.length||p.transit?.[lang])entry('transit','access',value=>{
+    if(!p.transitStops?.length){value.append(el('p',p.transit[lang]));return;}
+    const stops=el('div',null,'visit-stop-list');
+    for(const stop of p.transitStops){
+      const item=el('div',null,'visit-stop');
+      const name=stop.name[lang];
+      const walk=Number.isFinite(stop.walkMinutes)&&stop.walkMinutes>0;
+      item.append(el('span',stop.line[lang],'visit-bus-number'),
+        el('span',walk?t('stopWalk').replace('{stop}',name).replace('{n}',stop.walkMinutes):name));
+      stops.append(item);
+    }
+    value.append(stops);
+    if(place.region==='nonsan')value.append(el('p',t('transitCheck'),'visit-access-note'));
   });
   const parking=p.parkingInfo;
   const lotText=lot=>lot.name?.[lang]||lot.name?.en||'';
@@ -123,34 +133,48 @@ function accessPanel(place,p,t,lang){
     if(!p.parkingLots?.length&&available){const button=el('button',rt('nearParking'));button.type='button';button.onclick=()=>openParking(null);detail.append(button);}
     if(detail.childElementCount>1)value.append(detail);
   });
-  // Fukuoka: shared-bike ports and bicycle parking are separate facilities; car parking above is unchanged.
-  if(place.region==='fukuoka')entry('bikeInfo','bike',value=>{
-    // 사용자 검수 1차: two short lines (bike share, bicycle parking) with an exact status; the existing details and
-    // official links are behind each ⓘ. Status comes only from recorded facts: no port data → never "port confirmed";
-    // no confirmed lot → "not confirmed" (Ohori Park), never "available".
-    const rt=routeLabels(lang),here={lat:place.latitude,lng:place.longitude},inArea=inRentalArea({origin:here,destination:here});
-    const known=bikeParking[place.id];
-    const {share:shareKey,park:parkKey}=bikeVisitStatus(known,inArea);
-    const row=(title,key,label,fill)=>{const line=el('div',null,'visit-bike-line');const state=el('span',rt(key),'visit-bike-state');state.dataset.state=key;
-      const tip=infoTip({label,fill});line.append(el('strong',title),state,tip.button);value.append(line,tip.panel);};
-    row(rt('shareBike'),shareKey,rt('bikeShareInfo'),panel=>{
-      panel.append(el('p',inArea?rt('bikeReturnHint'):rt('bikeOutsideArea')));
-      if(inArea)panel.append(el('p',rt('bikeAvailability')));
-      panel.append(el('p',rt('bikePortVsParking')));
-    });
-    // 1.1: the nearest port is named only from verified data (none yet); the official map and app are always offered.
-    if(inArea){const port=verifiedPortNear(here,lang,500,[...loadedPorts().filter(usablePort)]),line=el('div',null,'visit-bike-port');
-      line.append(el('span',port?port.name+' · '+rt('straightLine')+' '+metresText(port.metres):rt('portUnknown'),port?'':'visit-port-unknown'));
-      const links=el('div',null,'visit-bike-links');links.append(link(rt('showOnMap')+' ↗',charichari.map),link(rt('chariOpenApp')+' ↗',charichari.site));line.append(links);value.append(line);}
-    row(rt('bikeParkShort'),parkKey,rt('bikeParkInfo'),panel=>{
-      if(known?.lots?.length)for(const lot of known.lots)panel.append(el('p',lot.name?.[lang]||lot.name?.en||''));else panel.append(el('p',rt('bikeParkingNone')));
-      const links=el('div',null,'visit-bike-links');
-      if(known?.source)links.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
-      if(known?.city)links.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
-      links.append(link(rt('safety')+' · '+bikeRuleSources[0].label+' ↗',bikeRuleSources[0].url));panel.append(links);
-    });
-  });
-  if(p.duration)entry('duration','hours',value=>{value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));if(p.duration.scope)value.append(el('p',p.duration.scope[lang],'visit-access-note'));});
+  const durationRow=p.duration?entry('duration','hours',showDuration):null;
+  if(place.region==='fukuoka'){
+    const rt=routeLabels(lang),here={lat:place.latitude,lng:place.longitude};
+    const known=bikeParking[place.id],inArea=inRentalArea({origin:here,destination:here});
+    function showBike(){
+      const port=verifiedPortNear(here,lang,500,loadedPorts().filter(usablePort));
+      const {share,park}=bikeVisitStatus(known,port);
+      if(!share&&!park&&!inArea)return;
+      if(bikeRow?.dataset.share===String(share))return;
+      bikeRow?.remove();
+      bikeRow=entry('bikeInfo','bike',value=>{
+        const row=(text,label,fill)=>{
+          const line=el('div',null,'visit-bike-line'),tip=infoTip({label,text:text?'':label,fill});
+          if(text)line.append(el('strong',t(text)));
+          line.append(tip.button);value.append(line,tip.panel);
+        };
+        if(share||inArea)row(share,rt('bikeShareInfo'),panel=>{
+          if(port)panel.append(el('p',port.name+' · '+rt('straightLine')+' '+metresText(port.metres)));
+          if(inArea)panel.append(el('p',rt('bikeAvailability')));
+          panel.append(link(rt('showOnMap')+' ↗',charichari.map),' · ',link(rt('chariOpenApp')+' ↗',charichari.site));
+        });
+        if(park)row(park,rt('bikeParkInfo'),panel=>{
+          for(const lot of known.lots||[])panel.append(el('p',lot.name[lang]||lot.name.en));
+          if(known.source)panel.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
+          if(known.city)panel.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
+        });
+      },durationRow);
+      bikeRow.dataset.share=String(share);
+    }
+    let bikeRow=null;
+    // Reuse the static port request already used by the route planner.
+    loadBikePorts().then(()=>{if(access.box.isConnected)showBike();}).catch(()=>{});
+    showBike();
+  }
+  function showDuration(value){
+    value.append(el('strong',p.duration.minutes+t('minutes'),'visit-duration-value'));
+    if(p.duration.activity)value.append(el('p',p.duration.activity[lang],'visit-access-note'));
+    if(p.duration.scope){
+      const basis=infoTip({label:t('visitBasis'),fill:box=>box.append(el('p',p.duration.scope[lang]))});
+      value.firstChild.after(basis.button);value.append(basis.panel);
+    }
+  }
   if(list.childElementCount)body.append(list);
   const maps=mapLinks({region:place.region,name:p.name||view.name||place.name,address,lat:place.latitude,lng:place.longitude});
   const planner=disclosure(t('planner'),'access');planner.box.classList.add('visit-route-launch');

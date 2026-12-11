@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mobileSummary,mobileTransferDisclosure,finalWalkLegs} from '../routes/mobile-cards.js';
 import {labels} from '../routes/labels.js';
 import {routeInfo} from '../routes/summary.js';
-import {mobileMovement,mobileTransfers,hasLongTransfer,mobileMapRoute,detailedWalk} from '../routes/mobile-transit.js';
+import {mobileMovement,mobileTransfers,hasLongTransfer,mobileMapRoute,detailedWalk,movementStepMinutes} from '../routes/mobile-transit.js';
 
 function makeNode(text=''){
   return {
@@ -103,4 +103,28 @@ test('mobile route map keeps verified walk legs and removes endpoint-only or est
   assert.deepEqual(route.legs[0].geometry,endpoints);
   assert.equal(detailedWalk({...start,confirmedBy:'ors'}),true);
   assert.equal(detailedWalk({geometry:[[127,36],[127,36],[127,36]]}),false);
+});
+
+test('shared trip summary includes in-station walking in the gauge and keeps the scheduled ETA', t=>{
+  const previous=globalThis.document;
+  globalThis.document={createElement:()=>makeNode(),createElementNS:()=>makeNode(),createTextNode:makeNode};
+  t.after(()=>{globalThis.document=previous;});
+  const now=Date.parse('2026-12-11T15:00:00+09:00');
+  const at=minutes=>new Date(now+minutes*60000).toISOString();
+  const q={mode:'transit',region:'fukuoka',lang:'en'};
+  const route={distanceM:5100,leaveAt:at(2),arrivalAt:at(29),legs:[
+    {mode:'walk',durationS:480,walkS:360,stationS:120},
+    {mode:'rail',durationS:480,departAt:at(10),arriveAt:at(18),label:'Airport Line',lines:['airport']},
+    {mode:'walk',durationS:660,walkS:600,stationS:60}
+  ]};
+  const tEn=labels('en'),summary=mobileSummary(route,q,tEn,routeInfo(route,q,tEn,now),null,now);
+  const track=child(child(summary,'mobile-gauge'),'mobile-gauge-track');
+  assert.equal(mobileMovement(route).minutes,27);
+  const parts=mobileMovement(route).parts;
+  assert.deepEqual(parts.map(({leg,min})=>movementStepMinutes(leg,min)),[[6,2],[8,null],[10,1]]);
+  assert.deepEqual(movementStepMinutes({mode:'walk',durationS:1626},28),[28,null]);
+  assert.deepEqual(movementStepMinutes({mode:'walk',role:'transfer',stationS:90,durationS:90},2),[2,null]);
+  assert.deepEqual(track.childNodes.map(n=>[n.dataset.mode,textOf(n)]),[['walk','8 min'],['subway','8 min'],['walk','11 min']]);
+  assert.match(textOf(child(summary,'journey-estimated-arrival')),/15:29/);
+  assert.match(textOf(child(summary,'mobile-bus')),/15:10/);
 });

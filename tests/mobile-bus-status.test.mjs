@@ -21,5 +21,6 @@ test('only a fresh prediction for this boarding stop and bus is shown as live',(
 test('future searches and tomorrow’s departures keep their timetable basis',()=>{
  assert.equal(status(leg,{...q,timeMode:'depart'}),'11:07 탑승 예정');
  assert.equal(status({...leg,departAt:new Date(now+86400000).toISOString()}),'내일 11:00 탑승 예정');
- assert.equal(status({...leg,mode:'rail'}),'');
+ assert.equal(status({...leg,mode:'rail'}),'11:07 탑승 예정');
+ assert.equal(status({...leg,mode:'rail',departAt:null}),'');
 });

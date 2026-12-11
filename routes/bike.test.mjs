@@ -39,7 +39,8 @@ test('bike trips keep the place point and never inherit the Ohori car lot', () =
   const lots=parkingProfile(OHORI).lots;
   assert.equal(accessTarget(OHORI,'car',lots).type,'lot');
   assert.equal(accessTarget(OHORI,'bike',lots),null);
-  assert.deepEqual(bikeParking[OHORI].lots,[],'no unverified 駐輪場 is invented');
+  assert.equal(bikeParking[OHORI].lots[0].name.ja,'大濠公園駅路上駐輪場');
+  assert.match(bikeParking[OHORI].source,/subway\.city\.fukuoka\.lg\.jp/);
 });
 
 test('external links: Google bicycling plus official Charichari pages only', () => {

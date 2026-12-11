@@ -1,22 +1,25 @@
-import {minutesText,timeLabel,timeBreakdown,averageSegments} from './summary.js?v=u11';
+import {minutesText,timeLabel} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
 import {liveRecord} from './departures.js?v=dep8';
+import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u21';
 
 const copy={
- ko:['다음 버스 도착시간','실시간 도착정보 확인 불가','출발 예정'],
- ja:['次のバス到着まで','リアルタイム到着情報なし','出発予定'],
- en:['Next bus arrival','Live arrival unavailable','Scheduled departure']
+ ko:['다음 버스 도착시간','실시간 도착정보 확인 불가','이동시간','평균 이동시간'],
+ ja:['次のバス到着まで','リアルタイム到着情報なし','移動時間','平均移動時間'],
+ en:['Next bus arrival','Live arrival unavailable','Travel time','Average travel time']
 };
 const mobileWords=lang=>copy[lang]||copy.en;
+export const boardingTime=(leg,q,t,now)=>Number.isFinite(Date.parse(leg.departAt))
+ ?t('boardAtShort').replace('{a}',timeLabel(leg.departAt,q,t,now)):'';
 export function element(tag,cls,text){
  const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;
 }
 export function busStatus(r,q,t,cache,now){
  const leg=r.legs?.find(l=>l.mode!=='walk');
  if(leg?.mode!=='bus')return '';
- const [next,unknown,scheduled]=mobileWords(q.lang);
+ const [next,unknown]=mobileWords(q.lang);
  const date=Date.parse(leg.departAt);
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'});
  const live=q.region==='nonsan'&&q.timeMode!=='depart'&&(!Number.isFinite(date)||today.format(date)===today.format(now))
@@ -25,12 +28,7 @@ export function busStatus(r,q,t,cache,now){
    const left=live.seconds-(now-live.updatedAt)/1000;
    return next+' '+(left<60?t('arrivingSoon'):minutesText(Math.floor(left/60),t));
  }
- return [Number.isFinite(date)?scheduled+' '+timeLabel(leg.departAt,q,t,now):'',unknown].filter(Boolean).join(' · ');
-}
-function clockIcon(){
- const icon=element('span','mobile-clock');
- icon.setAttribute('aria-hidden','true');
- return icon;
+ return boardingTime(leg,q,t,now)||unknown;
 }
 export function updateMobileSummary(host,summary){
  const previous=host.querySelector(':scope > .mobile-trip');
@@ -46,56 +44,78 @@ export function finalWalkLegs(legs=[]){
 export function alightingWalkLabel(lang){
  return ({ko:'하차 후 도보',ja:'降車後に徒歩',en:'Walk after alighting'})[lang]||'Walk after alighting';
 }
-export function mobileSummary(r,q,t,info,cache,now){
+function tripFacts(info){
+ return [info.fareText,info.childText,info.transfersText].filter(Boolean);
+}
+export function mobileTransferDisclosure(r,q,t,info,now=Date.now()){
+ if(q.mode!=='transit'||!info.transfersText)return null;
+ const transfers=mobileTransfers(r.legs);
+ if(!hasLongTransfer(transfers))return null;
+ const details=element('details','mobile-transfer'),summary=element('summary','mobile-trip-cost');
+ const fees=tripFacts(info).slice(0,-1);
+ if(fees.length)summary.append(document.createTextNode(fees.join(' · ')+' · '));
+ const mark=element('span','mobile-transfer-mark','!');
+ mark.setAttribute('aria-label',t('transferWait'));
+ summary.append(mark,document.createTextNode(info.transfersText));
+ details.append(summary);
+ for(const {first,next,wait} of transfers){
+   const row=element('div','mobile-transfer-row');
+   row.append(element('strong','',rideName(first,q.lang,t)+' → '+rideName(next,q.lang,t)));
+   const stop=next.board||first.alight||next.from;
+   if(stop)row.append(element('small','',stop));
+   if(wait!==null)row.append(element('small','',t('transferWait')+' '+(wait<60?t('underMinute'):minutesText(Math.ceil(wait/60),t))));
+   const board=boardingTime(next,q,t,now);
+   if(board)row.append(element('small','',board));
+   details.append(row);
+ }
+ return details;
+}
+export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
  const box=element('span','mobile-trip'),metrics=element('span','mobile-trip-metrics'),x=info.times;
- metrics.append(element('strong','',x?minutesText(x.routeMin,t):info.time));
+ const transit=q.mode==='transit';
+ const movement=transit?mobileMovement(r):null;
+ if(transit)box.append(element('small','mobile-movement-label',mobileWords(q.lang)[r.timing==='average'?3:2]));
+ metrics.append(element('strong','',movement?(movement.minutes===null?'—':minutesText(movement.minutes,t)):info.time));
  if(info.distance)metrics.append(element('span','mobile-distance',info.distance));
  box.append(metrics);
- if(x)box.append(element('small','',x.missed?t('needsUpdate'):t('arriveAt').replace('{a}',timeLabel(x.arriveAt,q,t,now))));
- const bus=busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
- const parts=q.mode!=='transit'&&Number.isFinite(r.durationS)?[{type:'leg',leg:{mode:q.mode},seconds:r.durationS}]:
-   (x&&timeBreakdown(r,x)||averageSegments(r)).filter(p=>p.type!=='prewait');
- const finalWalk=q.mode==='transit'?finalWalkLegs(r.legs):[];
- const finalParts=parts.filter(p=>p.type==='leg'&&finalWalk.includes(p.leg));
- const finalMinutes=finalParts.map(p=>p.min??Math.ceil((p.leg.walkS??p.seconds)/60));
- const minutesKnown=finalMinutes.length===finalWalk.length&&finalMinutes.every(Number.isFinite);
- const afterTitle=alightingWalkLabel(q.lang);
- const afterMinutes=minutesKnown?finalMinutes.reduce((sum,n)=>sum+n,0):null;
- const afterTime=afterMinutes===null?'':afterMinutes===0?t('underMinute'):minutesText(afterMinutes,t);
- const afterText=[afterTitle,afterTime].filter(Boolean).join(' ');
+ const arrival=x?.arriveAt||r.arrivalAt;
+ if(x?.missed)box.append(element('small','',t('needsUpdate')));
+ else if(transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
+ const bus=!x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
+ const parts=movement?.parts||(Number.isFinite(r.durationS)?[{leg:{mode:q.mode},seconds:r.durationS,min:Math.ceil(r.durationS/60)}]:[]);
+ const finalWalk=transit?finalWalkLegs(r.legs):[];
  const gauge=element('span','mobile-gauge'),track=element('span','mobile-gauge-track'),summary=element('span','mobile-chain');
  let addedFinalWalk=false;
- for(const p of parts){
-   const mode=p.type==='station'?'walk':p.leg?.mode;
-   const icon=()=>mode?modeIcon(mode==='shuttle'?'bus':mode):clockIcon();
-   const line=mode==='bus'?busQuery(p.leg).line:'';
-   const label=mode==='bus'?[t('bus'),line].filter(Boolean).join(' '):
-     ['rail','shuttle'].includes(mode)?rideName(p.leg,q.lang,t):t(mode||({wait:'transferWait',transfer:'transferTime',other:'otherTime'}[p.type]));
-   if(Number.isFinite(p.seconds)){
-     const min=p.min??Math.ceil(p.seconds/60),seg=element('span','mobile-segment');
+ for(const {leg,seconds,min} of parts){
+   const mode=leg.mode;
+   const icon=()=>modeIcon(mode==='shuttle'?'bus':mode);
+   const number=mode==='bus'?busQuery(leg).line:'';
+   const routeName=number||(['rail','shuttle'].includes(mode)?rideName(leg,q.lang,t):'');
+   const label=mode==='bus'?[t('bus'),number].filter(Boolean).join(' '):routeName||t(mode);
+   if(Number.isFinite(min)&&seconds>0){
+     const seg=element('span','mobile-segment');
      const duration=min?min+t('minute'):t('underMinute');
-     seg.dataset.mode=p.kind==='subway'?'subway':mode||'wait';
-     seg.style.flexGrow=String(p.seconds||1);
+     seg.dataset.mode=mode==='rail'&&Array.isArray(leg.lines)?'subway':mode;
+     seg.style.flexGrow=String(seconds);
      seg.title=label+' '+duration;
      seg.setAttribute('aria-label',seg.title);
      seg.append(icon(),document.createTextNode(duration));track.append(seg);
    }
-   if(p.leg&&(p.type!=='station'||p.leg.role==='transfer')){
-     const after=finalWalk.includes(p.leg);
-     if(after&&addedFinalWalk)continue;
-     if(summary.childNodes.length){
-       const arrow=element('span','mobile-chain-arrow','→');
-       arrow.setAttribute('aria-hidden','true');summary.append(arrow);
-     }
-     const name=element('span',after?'mobile-chain-leg mobile-alighting-walk':'mobile-chain-leg',after?afterText:line);
-     if(after)addedFinalWalk=true;
-     else{name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;}
-     name.prepend(icon());summary.append(name);
+   if(!transit||seconds===0)continue;
+   const after=finalWalk.includes(leg);
+   if(after&&addedFinalWalk)continue;
+   if(summary.childNodes.length){
+     const arrow=element('span','mobile-chain-arrow','→');
+     arrow.setAttribute('aria-hidden','true');summary.append(arrow);
    }
+   const name=element('span',after?'mobile-chain-leg mobile-alighting-walk':'mobile-chain-leg',after?alightingWalkLabel(q.lang):routeName);
+   if(after)addedFinalWalk=true;
+   else{name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;}
+   name.prepend(icon());summary.append(name);
  }
  if(track.childNodes.length){gauge.append(track);box.append(gauge);}
  if(summary.childNodes.length)box.append(summary);
- const facts=q.mode==='transit'?[info.fareText,info.childText,info.transfersText].filter(Boolean).join(' · '):info.cost;
+ const facts=transit?(hasDisclosure?'':tripFacts(info).join(' · ')):info.cost;
  if(facts)box.append(element('small','mobile-trip-cost',facts));
  return box;
 }

@@ -1,5 +1,5 @@
-import {placeLayer,placeMarker} from './nearby-places.js?v=u13';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,PICK_PIN,pickPinUrl} from './route-map-style.js?v=u11';
+import {placeLayer,placeMarker} from './nearby-places.js?v=u23';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,PICK_PIN,pickPinUrl,bicycleParkingIcon} from './route-map-style.js?v=u23';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -119,7 +119,7 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     corner.push(fitButton);
     gm.event.trigger(map,'resize');
     if(point&&!point.mute)marker({point,name:point.name,kind:'end'});
-    else {
+    else if(!point){
       for(const path of routePaths(q,r)){
         const width=q.mode==='walk'?5:6;
         if(!path.dotted)line(path.coordinates,routeOutline,false,width+2);
@@ -171,7 +171,16 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       if(fitTo&&runs.length)fit(runs.flatMap(r=>r.coordinates.map(latLng)));},
     fitPoints(ps,zoom=15){if(!gm||!map||!ps.length)return;if(ps.length===1){map.setCenter(ps[0]);map.setZoom(zoom);}else fit(ps);},
     clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));refreshPlaces();},
-    parking(p,showCard){if(!gm)return null;const m=new gm.Marker({map,position:p,title:p.name,label:{text:'P',color:'white',fontWeight:'bold'},icon:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2}});lots.push(m);refreshPlaces();const show=()=>{info?.close();map.setCenter(p);map.setZoom(16);showCard();};handlers.push(m.addListener('click',show));return {show};},
+    parking(p,showCard){
+      if(!gm)return null;
+      const bike=p.kind==='bikeparking',icon=bike?{
+        url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="#276956" stroke="white"/>'+bicycleParkingIcon.replace('viewBox=', 'x="4" y="4" width="20" height="20" color="white" viewBox=')+'</svg>'),
+        anchor:new gm.Point(14,14)
+      }:{path:gm.SymbolPath.CIRCLE,scale:12,fillColor:'#426eaa',fillOpacity:1,strokeColor:'white',strokeWeight:2};
+      const m=new gm.Marker({map,position:p,title:p.name,icon,...(bike?{}:{label:{text:'P',color:'white',fontWeight:'bold'}})});
+      lots.push(m);refreshPlaces();const show=()=>{info?.close();map.setCenter(p);map.setZoom(16);showCard();};
+      handlers.push(m.addListener('click',show));return {show};
+    },
     fitParking(ps){if(ps.length===1){map.setCenter(ps[0]);map.setZoom(16);}else fit(ps);},
     close(){active=false;nearby.clear();nearbyProjection?.setMap(null);cancelWait?.();controls.remove();info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of [...overlays,...marks,...previews,...sections])o.setMap(null);pin?.setMap(null);focusedStop?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&map&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
   };

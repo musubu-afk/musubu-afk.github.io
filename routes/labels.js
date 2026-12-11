@@ -54,6 +54,7 @@ const copy={
  bikeEngineInfo:['경로 엔진 안내','ルートエンジンについて','About the route engine'],
  showOnMap:['지도에서 보기','地図で見る','Show on map'],sectionCount:['{n}개 구간','{n}区間','{n} section(s)'],
  sectionUnknown:['구간 위치 정보 확인 불가','区間の位置情報を確認できません','Section location not available'],
+ sectionIndex:['{n}구간','区間{n}','Section {n}'],
  sectionLegend:['주황색 선: 선택한 확인 필요 구간 (ORS·OpenStreetMap 분류 기준). 통행 금지를 뜻하지 않습니다.','オレンジ色の線：選んだ確認が必要な区間（ORS・OpenStreetMapの分類）。通行禁止を意味しません。','Orange line: the selected section to check (ORS / OpenStreetMap classification). It does not mean the section is closed.'],
  sectionShown:['{c} · {n}개 구간을 지도에 표시했습니다.','{c}・{n}区間を地図に表示しました。','{c}: {n} section(s) shown on the map.'],
  sourcesInfo:['교통정보 출처','交通情報の出典','Transit data sources'],linksMore:['그 밖의 길찾기·교통 안내','その他のルート・交通案内','More route and transit links'],

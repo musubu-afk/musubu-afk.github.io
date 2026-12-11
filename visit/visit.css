@@ -139,3 +139,7 @@
 .visit-bike-port{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:2px 0 6px;font-size:.86rem}
 .visit-bike-port>.visit-port-unknown{color:#6a6f6b}
 .visit-bike-port>.visit-bike-links{margin-top:0}
+
+.visit-access .visit-stop{display:block;line-height:1.5;overflow-wrap:anywhere}
+.visit-access .visit-bus-number{background:none;padding:0;color:#1a5335;font-size:inherit;font-weight:750}
+.visit-access .journey-info{vertical-align:middle;margin-inline-start:5px}

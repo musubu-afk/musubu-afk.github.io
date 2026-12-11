@@ -1,13 +1,13 @@
-import {visitProfile} from './catalog.js?v=u22';
-import {parkingSummary,lotFeeKey} from './parking.js?v=fukuoka-access1';
+import {visitProfile} from './catalog.js?v=u23';
+import {parkingSummary,parkingFacts} from './parking.js?v=u23';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
-import {translator} from './labels.js?v=u22';
+import {translator} from './labels.js?v=u23';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=u22';
-import {openViewer} from '../routes/viewer.js?v=u22';
-import {labels as routeLabels} from '../routes/labels.js?v=u14';
-import {charichari,bikeParking,inRentalArea,cityBicycleParking,metresText} from '../routes/bike.js?v=u22';
+import {mountRoutes} from '../routes/interface.js?v=u23';
+import {openViewer} from '../routes/viewer.js?v=u23';
+import {labels as routeLabels} from '../routes/labels.js?v=u23';
+import {charichari,bikeParking,cityBicycleParking,metresText} from '../routes/bike.js?v=u23';
 import {verifiedPortNear,loadBikePorts,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
 import {infoTip} from '../routes/info-tip.js?v=u1';
 import {bikeVisitStatus} from '../routes/bike-status.js?v=u22';
@@ -83,6 +83,14 @@ function accessPanel(place,p,t,lang){
     symbol.append(icon(glyph));symbol.setAttribute('aria-hidden','true');text.append(el('dt',t(key)),value);
     fill(value);row.append(symbol,text);list.insertBefore(row,before);return row;
   }
+  const rt=routeLabels(lang),point={lat:place.latitude,lng:place.longitude,name:view.name||place.name};
+  const available=Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&!!window.L;
+  const openParking=lot=>openViewer({point, t:rt,lang,region:place.region,parkingSearch:{region:place.region,lang},registeredLot:lot});
+  const lotText=lot=>lot.name?.[lang]||lot.name?.en||'';
+  const mappedLot=(lot,kind='parking',detailsUrl=lot.detailsUrl)=>({name:lotText(lot),kind,
+    address:lot.address||lot.location?.[lang],lat:lot.lat,lng:lot.lng,carAccess:lot.carAccess===true,
+    facts:parkingFacts(lot,t,lang),detailsUrl});
+  const mappedLots=(p.parkingLots||[]).filter(lot=>lot.address).map(lot=>mappedLot(lot));
   if(address)entry('address','pin',value=>{
     value.append(el('span',address,'visit-access-address'));
     if(navigator.clipboard?.writeText){const copy=el('button',null,'visit-copy-address');copy.type='button';copy.setAttribute('aria-label',t('copyAddress'));copy.title=t('copyAddress');copy.append(icon('copy'));copy.onclick=async()=>{try{await navigator.clipboard.writeText(address);copy.title=t('copied');copy.setAttribute('aria-label',t('copied'));copy.classList.add('is-copied');}catch{copy.title=t('copyAddress');}};value.append(copy);}
@@ -94,20 +102,25 @@ function accessPanel(place,p,t,lang){
       const item=el('div',null,'visit-stop');
       const name=stop.name[lang];
       const walk=Number.isFinite(stop.walkMinutes)&&stop.walkMinutes>0;
-      item.append(el('span',stop.line[lang],'visit-bus-number'),
-        el('span',walk?t('stopWalk').replace('{stop}',name).replace('{n}',stop.walkMinutes):name));
+      item.append(el('strong',stop.line[lang],'visit-bus-number'),' · ',
+        walk?t('stopWalk').replace('{stop}',name).replace('{n}',stop.walkMinutes):name);
       stops.append(item);
     }
     value.append(stops);
-    if(place.region==='nonsan')value.append(el('p',t('transitCheck'),'visit-access-note'));
+    const estimates=p.transitStops.filter(stop=>stop.walk?.provider==='ors');
+    if(estimates.length){
+      const details=infoTip({label:t('walkBasis'),fill:panel=>{
+        panel.append(el('p',t('walkEstimate')));
+        for(const {line,walk} of estimates)panel.append(el('p',line[lang]+' · '+metresText(walk.distanceM)));
+        panel.append(link('© openrouteservice by HeiGIT','https://openrouteservice.org/'),' · ',link('© OpenStreetMap','https://www.openstreetmap.org/copyright'));
+        panel.append(' · ',link('TAGO','https://www.data.go.kr/data/15098529/openapi.do'));
+      }});
+      value.append(details.button,details.panel);
+      if(estimates.some(stop=>stop.walk.bridge))value.append(el('p',t('bridgeWalk'),'visit-access-note'));
+    }
   });
   const parking=p.parkingInfo;
-  const lotText=lot=>lot.name?.[lang]||lot.name?.en||'';
-  const lotDescription=lot=>{const key=lotFeeKey(lot);return [key?t(key):null,key?lot.feeDetail?.[lang]:null,lot.accessible==='yes'?t('parkingAccessible'):null,lot.location?.[lang],lot.hours?.[lang]].filter(Boolean).join(' · ');};
-  const mappedLots=(p.parkingLots||[]).filter(lot=>lot.address).map(lot=>({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,carAccess:lot.carAccess===true,description:lotDescription(lot),detailsUrl:lot.detailsUrl}));
   if(parking||p.parking?.[lang])entry('parking','parking',value=>{
-    const rt=routeLabels(lang),point={lat:place.latitude,lng:place.longitude,name:view.name||place.name};const available=Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&!!window.L;
-    const openParking=lot=>openViewer({point,t:rt,lang,region:place.region,parkingSearch:{region:place.region,lang},registeredLot:lot});
     if(parking){
       const status=el('div',null,'visit-parking-summary');
       for(const key of parkingSummary(parking)){const item=el('span',null,'visit-parking-status');if(['parkingFreeExists','parkingPaidExists','parkingNearbyPaid','parkingAvailable','parkingAccessible','parkingMobility'].includes(key))item.append(icon(key==='parkingAccessible'||key==='parkingMobility'?'accessible':'check'));item.append(el('span',t(key)));status.append(item);}
@@ -117,14 +130,12 @@ function accessPanel(place,p,t,lang){
     if(p.parkingLots?.length){
       const lots=el('div',null,'visit-lots');
       for(const lot of p.parkingLots){
-        const card=el('div',null,'visit-lot'),title=el('strong',lotText(lot)),feeKey=lotFeeKey(lot);
-        card.append(title);
-        const locationText=lot.address||lot.location?.[lang];if(locationText)card.append(el('small',locationText));
-        if(feeKey){const fee=el('span',t(feeKey),'visit-lot-fee');fee.dataset.fee=lot.fee;card.append(fee);if(lot.feeDetail?.[lang])card.append(el('small',lot.feeDetail[lang]));}
-        if(lot.hours?.[lang])card.append(el('small',lot.hours[lang],'visit-lot-hours'));
-        if(lot.accessible==='yes'){const access=el('small',null,'visit-lot-accessible visit-parking-status');access.append(icon('accessible'),el('span',t('parkingAccessible')));card.append(access);}
+        const card=el('div',null,'visit-lot'),data=mappedLot(lot);
+        card.append(el('strong',data.name));
+        if(data.address)card.append(el('small',data.address));
+        for(const fact of data.facts)card.append(el('small',fact.label+' · '+fact.lines.join(' · ')));
         if(lot.address){const location=available?el('button',t('viewLot')):link(t('viewLot'),'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lot.address));
-          if(available){location.type='button';location.onclick=()=>openParking({name:lotText(lot),address:lot.address,lat:lot.lat,lng:lot.lng,description:lotDescription(lot),detailsUrl:lot.detailsUrl});}card.append(location);}
+          if(available){location.type='button';location.onclick=()=>openParking(data);}card.append(location);}
         lots.append(card);
       }detail.append(lots);
     }
@@ -135,12 +146,12 @@ function accessPanel(place,p,t,lang){
   });
   const durationRow=p.duration?entry('duration','hours',showDuration):null;
   if(place.region==='fukuoka'){
-    const rt=routeLabels(lang),here={lat:place.latitude,lng:place.longitude};
-    const known=bikeParking[place.id],inArea=inRentalArea({origin:here,destination:here});
+    const here={lat:place.latitude,lng:place.longitude};
+    const known=bikeParking[place.id];
     function showBike(){
       const port=verifiedPortNear(here,lang,500,loadedPorts().filter(usablePort));
       const {share,park}=bikeVisitStatus(known,port);
-      if(!share&&!park&&!inArea)return;
+      if(!share&&!park)return;
       if(bikeRow?.dataset.share===String(share))return;
       bikeRow?.remove();
       bikeRow=entry('bikeInfo','bike',value=>{
@@ -149,13 +160,23 @@ function accessPanel(place,p,t,lang){
           if(text)line.append(el('strong',t(text)));
           line.append(tip.button);value.append(line,tip.panel);
         };
-        if(share||inArea)row(share,rt('bikeShareInfo'),panel=>{
+        if(share==='shareNo')value.append(el('strong',t(share),'visit-bike-line'));
+        if(share==='shareYes')row(share,rt('bikeShareInfo'),panel=>{
           if(port)panel.append(el('p',port.name+' · '+rt('straightLine')+' '+metresText(port.metres)));
-          if(inArea)panel.append(el('p',rt('bikeAvailability')));
+          panel.append(el('p',rt('bikeAvailability')));
           panel.append(link(rt('showOnMap')+' ↗',charichari.map),' · ',link(rt('chariOpenApp')+' ↗',charichari.site));
         });
-        if(park)row(park,rt('bikeParkInfo'),panel=>{
-          for(const lot of known.lots||[])panel.append(el('p',lot.name[lang]||lot.name.en));
+        if(park==='bicycleParkingNo')value.append(el('strong',t(park),'visit-bike-line'));
+        if(park==='bicycleParkingYes')row(park,rt('bikeParkInfo'),panel=>{
+          for(const lot of known.lots||[]){
+            const item=mappedLot(lot,'bikeparking',lot.detailsUrl||known.source);
+            item.areaNote=t('bikeParkingArea');
+            panel.append(el('p',item.name));
+            if(available){
+              const viewLot=el('button',t('bikeParkingDetails'));viewLot.type='button';viewLot.onclick=()=>openParking(item);panel.append(viewLot);
+            }
+            else if(item.detailsUrl)panel.append(link(t('bikeParkingDetails')+' ↗',item.detailsUrl));
+          }
           if(known.source)panel.append(link(new URL(known.source).hostname+' · '+known.checked,known.source));
           if(known.city)panel.append(link(rt('cityParking')+' ↗',cityBicycleParking.url));
         });

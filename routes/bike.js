@@ -47,7 +47,13 @@ export function metresText(m){return m>=1000?(m/1000).toFixed(1)+' km':Math.roun
 export const cityBicycleParking={url:'https://www.city.fukuoka.lg.jp/doro-gesuido/cycle/hp/parking.html',checked:'2026-12-08'};
 export const bikeParking={
   'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{
-    lots:[{name:{ko:'오호리코엔역 노상 자전거 주차장',ja:'大濠公園駅路上駐輪場',en:'Ohorikoen Station street bicycle parking'}}],
+    lots:[{name:{ko:'오호리코엔역 노상 자전거 주차장',ja:'大濠公園駅路上駐輪場',en:'Ohorikoen Station street bicycle parking'},
+      // The operator's own map marker No. 1 for the facility, not a coordinate for every bay.
+      lat:33.590104206526526,lng:130.37925578870835,
+      address:'福岡県福岡市中央区大濠公園、荒戸1・2、大手門3',fee:'paid',
+      feeDetail:{ko:'1일 1회 100엔',ja:'1日1回100円',en:'¥100 per visit per day'},
+      hours:{ko:'24시간',ja:'24時間',en:'24 hours'},capacity:{ko:'약 320대',ja:'320台',en:'About 320 bicycles'},
+      detailsUrl:'https://chari-angels.com/map/ohorikoen/'}],
     source:'https://subway.city.fukuoka.lg.jp/eki/stations/oohori.php',checked:'2026-12-11',city:true
   }
 };

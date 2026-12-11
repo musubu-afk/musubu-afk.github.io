@@ -23,7 +23,7 @@ export function nearbyPlaces(region,lang,t,lots=[]){
   }
   for(const p of lots.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng))){
     candidates.push({key:'parking:'+p.lat+','+p.lng,kind:'parking',point:p,name:p.name,category:t('lot'),
-      lines:[p.address,p.description],detail:{href:parkingDetailsUrl(p)}});
+      lines:[p.address,p.description],facts:p.facts,detail:{href:parkingDetailsUrl(p)}});
   }
   // 2차 B-1: confirmed share-bike ports (grade A/B) as their own marker; the card names the grade and the source.
   if(region==='fukuoka')for(const p of loadedPorts().filter(usablePort)){

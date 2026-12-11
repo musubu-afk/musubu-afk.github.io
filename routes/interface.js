@@ -14,8 +14,8 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u19';
-import {openViewer} from './viewer.js?v=u19';
+import {mobileSummary,updateMobileSummary,finalWalkLegs,alightingWalkLabel} from './mobile-cards.js?v=u20';
+import {openViewer} from './viewer.js?v=u20';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=u13';
 import {labels} from './labels.js?v=u14';
@@ -595,6 +595,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         // 1.1: a timed trip's walking steps use the minutes of the card's gauge (street walk and in-station time apart).
         const split=new Map();if(info.times&&!info.times.missed)for(const p of timeBreakdown(r,info.times)||[])if(p.leg){const e=split.get(p.leg)||{};if(p.kind==='walk')e.walk=p.min;else if(p.type==='station')e.station=p.min;split.set(p.leg,e);}
         const mins=m=>m>0?minutesText(m,t):t('underMinute');
+        const finalWalk=q.mode==='transit'?new Set(finalWalkLegs(r.legs)):new Set();
         for(const [legIndex,leg] of r.legs.entries()){
           const item=node('li'),road=leg.mode==='car'||leg.mode==='bike'||(q.mode==='walk'&&leg.mode==='walk');
           const clean=text=>typeof text==='string'&&!/^\s*[-–—]*\s*$/.test(text)?text.trim():'';
@@ -621,6 +622,13 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           if(transitSegment){item.classList.add('journey-ride');item.dataset.leg=String(legIndex);item.dataset.mode=leg.mode==='rail'&&r.provider==='fukuoka-subway'?'subway':leg.mode;}
           if(leg.role==='transfer')item.classList.add('journey-transfer-step');
           if(leg.geometry?.length&&!(legIndex===r.legs.length-1&&missingApproach(q,leg))){const step=button(title);step.className='travel-step-control';step.onclick=()=>{const board=stopPins.find(pin=>pin.legIndex===legIndex&&pin.position==='boarding');if(board)viewer?.focusStop(board);else viewer?.highlight(leg.geometry);};item.append(node('strong',title,'travel-step-text'),step);}else item.append(node('strong',title));
+          if(finalWalk.has(leg)){
+            item.classList.add('journey-final-walk');
+            const after=[alightingWalkLabel(lang),duration].filter(Boolean).join(' ');
+            for(const label of item.children){
+              label.replaceChildren(node('span',title,'journey-original-step'),node('span',after,'mobile-alighting-step'));
+            }
+          }
           const icon=road?stepArrow(null,leg):modeIcon(leg.mode);
           if(icon){item.classList.add('journey-has-icon');item.prepend(icon);}
           if(transitSegment&&leg.board)item.append(node('small',leg.board+' · '+t('board'),'journey-step-metrics'));

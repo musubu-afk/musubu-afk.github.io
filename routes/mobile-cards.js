@@ -39,6 +39,13 @@ export function updateMobileSummary(host,summary){
  const gauge=summary.querySelector('.mobile-gauge');
  if(gauge)gauge.scrollLeft=left;
 }
+export function finalWalkLegs(legs=[]){
+ const lastRide=legs.findLastIndex(leg=>leg.mode!=='walk');
+ return lastRide<0?[]:legs.slice(lastRide+1).filter(leg=>(leg.walkS??leg.durationS)!==0);
+}
+export function alightingWalkLabel(lang){
+ return ({ko:'하차 후 도보',ja:'降車後に徒歩',en:'Walk after alighting'})[lang]||'Walk after alighting';
+}
 export function mobileSummary(r,q,t,info,cache,now){
  const box=element('span','mobile-trip'),metrics=element('span','mobile-trip-metrics'),x=info.times;
  metrics.append(element('strong','',x?minutesText(x.routeMin,t):info.time));
@@ -48,7 +55,16 @@ export function mobileSummary(r,q,t,info,cache,now){
  const bus=busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
  const parts=q.mode!=='transit'&&Number.isFinite(r.durationS)?[{type:'leg',leg:{mode:q.mode},seconds:r.durationS}]:
    (x&&timeBreakdown(r,x)||averageSegments(r)).filter(p=>p.type!=='prewait');
+ const finalWalk=q.mode==='transit'?finalWalkLegs(r.legs):[];
+ const finalParts=parts.filter(p=>p.type==='leg'&&finalWalk.includes(p.leg));
+ const finalMinutes=finalParts.map(p=>p.min??Math.ceil((p.leg.walkS??p.seconds)/60));
+ const minutesKnown=finalMinutes.length===finalWalk.length&&finalMinutes.every(Number.isFinite);
+ const afterTitle=alightingWalkLabel(q.lang);
+ const afterMinutes=minutesKnown?finalMinutes.reduce((sum,n)=>sum+n,0):null;
+ const afterTime=afterMinutes===null?'':afterMinutes===0?t('underMinute'):minutesText(afterMinutes,t);
+ const afterText=[afterTitle,afterTime].filter(Boolean).join(' ');
  const gauge=element('span','mobile-gauge'),track=element('span','mobile-gauge-track'),summary=element('span','mobile-chain');
+ let addedFinalWalk=false;
  for(const p of parts){
    const mode=p.type==='station'?'walk':p.leg?.mode;
    const icon=()=>mode?modeIcon(mode==='shuttle'?'bus':mode):clockIcon();
@@ -65,12 +81,15 @@ export function mobileSummary(r,q,t,info,cache,now){
      seg.append(icon(),document.createTextNode(duration));track.append(seg);
    }
    if(p.leg&&(p.type!=='station'||p.leg.role==='transfer')){
+     const after=finalWalk.includes(p.leg);
+     if(after&&addedFinalWalk)continue;
      if(summary.childNodes.length){
        const arrow=element('span','mobile-chain-arrow','→');
        arrow.setAttribute('aria-hidden','true');summary.append(arrow);
      }
-     const name=element('span','mobile-chain-leg',line);
-     name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;
+     const name=element('span',after?'mobile-chain-leg mobile-alighting-walk':'mobile-chain-leg',after?afterText:line);
+     if(after)addedFinalWalk=true;
+     else{name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;}
      name.prepend(icon());summary.append(name);
    }
  }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mobileSummary} from '../routes/mobile-cards.js';
+import {mobileSummary,finalWalkLegs} from '../routes/mobile-cards.js';
 import {labels} from '../routes/labels.js';
 import {routeInfo} from '../routes/summary.js';
 
@@ -39,9 +39,19 @@ test('mobile transfer summary keeps all six timed segments and only short bus la
     ['walk','2분'],['bus','15분'],['walk','2분'],['wait','101분'],['bus','33분'],['walk','29분']
   ]);
   const chain=child(result,'mobile-chain');
-  assert.equal(textOf(chain),'→802→→307→');
-  assert.equal(chain.childNodes.filter(n=>n.className==='mobile-chain-leg').length,5);
+  assert.equal(textOf(chain),'→802→→307→하차 후 도보 29분');
+  assert.equal(chain.childNodes.filter(n=>n.className?.split(' ').includes('mobile-chain-leg')).length,5);
   assert.match(textOf(result),/3시간 2분/);
   assert.match(textOf(result),/18:22 도착 예정/);
   assert.doesNotMatch(textOf(result),/보건소|부적|출발 전 대기/);
+});
+
+test('only walking after the final ride is an alighting walk',()=>{
+  const from={mode:'walk',durationS:120},between={mode:'walk',durationS:240};
+  const a={mode:'bus'},b={mode:'rail'};
+  const station={mode:'walk',role:'egress',walkS:0,stationS:120};
+  const ending={mode:'walk',durationS:420};
+  assert.deepEqual(finalWalkLegs([from,a,between,b,station,ending]),[ending]);
+  assert.deepEqual(finalWalkLegs([from]),[]);
+  assert.deepEqual(finalWalkLegs([from,a]),[]);
 });

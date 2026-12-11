@@ -18,7 +18,7 @@ export const sites = {
       {months:[6,7,8], open:'09:00', close:'20:00', lastEntry:'19:30'},
       {months:[11,12,1,2], open:'09:00', close:'17:00', lastEntry:'16:30'}
     ]}, fee:wonFree,
-    duration:{minutes:90, scope: words('출렁다리를 지나는 수변덱 왕복', '吊り橋を経由する湖畔デッキ往復', 'Round trip on the lakeside deck via the bridge')},
+    duration:{minutes:90, activity:words('출렁다리와 수변 산책로 둘러보기','吊り橋と湖畔の遊歩道を巡る','Explore the suspension bridge and lakeside trail'), scope: words('출렁다리를 지나는 수변덱 왕복', '吊り橋を経由する湖畔デッキ往復', 'Round trip on the lakeside deck via the bridge')},
     address:'충청남도 논산시 부적면 신풍리 769',
     parking:words('북문2주차장 부적면 신풍리 824 · 남문주차장 가야곡면 종연리 148-4',
       '北門第2駐車場（부적면 신풍리 824）、南門駐車場（가야곡면 종연리 148-4）。',
@@ -42,7 +42,7 @@ export const sites = {
   },
   '5b0d517c-6abd-44be-bc44-9dbfcd0a25a3': {
     name:'돈암서원', type:'heritage', schedule:{mode:'confirm'}, fee:wonFree,
-    duration:{minutes:30}, address:'충청남도 논산시 연산면 임3길 26-14',
+    duration:{minutes:30, activity:words('서원 건물과 마당 둘러보기','書院の建物と中庭を見学する','Explore the academy buildings and courtyard')}, address:'충청남도 논산시 연산면 임3길 26-14',
     parking:words('무료 주차 · 장애인 주차구역 있음', '無料駐車場・障がい者用区画あり', 'Free parking with accessible spaces'),
     note:words('충남관광은 09:00–18:00, 한국관광공사는 상시 개방으로 안내해요. 명절 휴무 안내도 달라 방문 전 확인해 주세요.', '忠清南道の案内は9時〜18時、韓国観光公社の案内は常時開放です。祝祭日の休業にも異なる記載があります。','The province lists 09:00–18:00; a Korea Tourism Organization guide lists unrestricted access. Holiday notices also differ.'),
     sources:[source(tourism+'7d53be1b-821e-44c6-bfac-344be7c2fa81',['schedule:conflict','parking','address']),
@@ -94,15 +94,20 @@ export const sites = {
     name:'大濠公園',type:'walk',schedule:always,scope:words('호수 산책로', '池の周回園路', 'Lakeside path'),
     address:'福岡市中央区大濠公園1-2',
     duration:{minutes:30, basis:'planning-estimate', distanceMetres:2000, paceKmh:4,
+      activity:words('호수 주변을 천천히 산책하기','池の周りをゆっくり散策する','Take a leisurely walk around the lake'),
       scope:words('호수 한 바퀴 약 2km · 시속 4km, 휴식 제외 추정', '池の周回約2km・時速4km、休憩を除く試算', 'Estimated for a 2 km circuit at 4 km/h without stops')},
     fee:{currency:'JPY',amount:0,extras:[
       {label:words('일본정원 개인 일반','日本庭園・一般（個人）','Japanese Garden, individual adult'),amount:250},
       {label:words('일본정원 6~14세','日本庭園・6〜14歳','Japanese Garden, ages 6–14'),amount:120}
     ]},
+    transitStops:[
+      {line:words('공항선','空港線','Airport Line'),name:words('오호리코엔역','大濠公園駅','Ohorikoen Station'),walkMinutes:7},
+      {line:words('공항선','空港線','Airport Line'),name:words('도진마치역','唐人町駅','Tojinmachi Station'),walkMinutes:7}
+    ],
     transit:words('공항선 오호리코엔역 또는 도진마치역에서 도보 약 7분', '空港線の大濠公園駅・唐人町駅から徒歩約7分。','About 7 minutes on foot from Ohorikoen or Tojinmachi on the Airport Line.'),
     parking:words('공원 북쪽 유료 주차장. 승용차 첫 2시간 220엔, 이후 30분마다 170엔.', '北側の有料駐車場。普通車は最初の2時間220円、以降30分ごとに170円。','Paid north lot. Cars cost ¥220 for the first 2 hours, then ¥170 per 30 minutes.'),
     sources:[source('https://www.pref.fukuoka.lg.jp/contents/kenkoen3.html',['scope','fee']),
-      source('https://www.ohorikouen.jp/access/',['transit','parking']),source('https://www.ohoriteien.jp/en/',['fee.extras']),
+      source('https://www.ohorikouen.jp/access/',['transit','parking'],'2026-12-11'),source('https://www.ohoriteien.jp/en/',['fee.extras']),
       source('https://tsubasa.ana.co.jp/travel/dom/fukuoka202501/fukuokaguide-original01/',['schedule']),
       source('https://www.city.fukuoka.lg.jp/keizai/kankou/shisei/documents/11_guidebook.pdf#page=24',['duration.distanceMetres']),
       source('https://www.crossroadfukuoka.jp/spot/12492',['address'])]

@@ -43,14 +43,13 @@ export function bikeCautions(r){
   return out;
 }
 export function metresText(m){return m>=1000?(m/1000).toFixed(1)+' km':Math.round(m)+' m';}
-// Bicycle parking (駐輪場) per place: only facts from an official source. Ohori Park: the official access page lists
-// car parking only. An empty entry is shown as "not confirmed", never as "none".
-// city: Fukuoka City's official page on municipal bicycle parking (fees, link to the city parking map), for places
-// inside Fukuoka City. It lists no lot at Ohori Park; it is shown as a general reference, not as a lot at the place.
-// Rechecked 2026-12-08: the Ohori Park official access page still lists car parking only.
+// Official bicycle parking (駐輪場) per place, separate from bike-share ports and car lots.
 export const cityBicycleParking={url:'https://www.city.fukuoka.lg.jp/doro-gesuido/cycle/hp/parking.html',checked:'2026-12-08'};
 export const bikeParking={
-  'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{lots:[],source:'https://www.ohorikouen.jp/access/',checked:'2026-12-08',city:true}
+  'ceb3134d-f2f8-4203-b3ac-4df8a935edd0':{
+    lots:[{name:{ko:'오호리코엔역 노상 자전거 주차장',ja:'大濠公園駅路上駐輪場',en:'Ohorikoen Station street bicycle parking'}}],
+    source:'https://subway.city.fukuoka.lg.jp/eki/stations/oohori.php',checked:'2026-12-11',city:true
+  }
 };
 // A bike route through an underground pedestrian way (OSM tunnel/layer, found by the Edge function) is never
 // recommended: ORS ignores those tags, and riding there is not confirmed as allowed. Such routes are left out.

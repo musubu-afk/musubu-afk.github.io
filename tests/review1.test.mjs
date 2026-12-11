@@ -89,15 +89,13 @@ test('bike cautions: no position when the marked steps do not match the total (m
   assert.equal(cautionRuns(gap,'steps').length,2);
 });
 
-test('place detail bike lines: exact statuses, Ohori Park parking is not confirmed',()=>{
+test('visit bike status requires verified facilities or explicit absence',()=>{
   const ohori=bikeParking['ceb3134d-f2f8-4203-b3ac-4df8a935edd0'];
-  assert.deepEqual(bikeVisitStatus(ohori,true),{share:'share_area',park:'park_unknown'});
-  assert.notEqual(bikeVisitStatus(ohori,true).park,'park_yes');
-  assert.deepEqual(bikeVisitStatus(undefined,false),{share:'share_check',park:'park_unknown'});
-  assert.deepEqual(bikeVisitStatus({port:true,lots:[{name:{}}]},true),{share:'share_port',park:'park_yes'});
-  assert.equal(bikeVisitStatus({lots:[],none:true},true).park,'park_none');
-  // An empty lot list alone is "not confirmed", never "none".
-  assert.equal(bikeVisitStatus({lots:[]},true).park,'park_unknown');
+  assert.deepEqual(bikeVisitStatus(ohori),{share:null,park:'bicycleParkingYes'});
+  assert.deepEqual(bikeVisitStatus(undefined),{share:null,park:null});
+  assert.deepEqual(bikeVisitStatus({lots:[]}),{share:null,park:null});
+  assert.equal(bikeVisitStatus(undefined,{name:'verified nearby port'}).share,'shareYes');
+  assert.deepEqual(bikeVisitStatus({noPort:true,none:true,lots:[]}),{share:'shareNo',park:'bicycleParkingNo'});
 });
 
 test('outside links: Google first with coordinates, the rest behind one official-info button',()=>{

@@ -15,6 +15,12 @@ export function mobileMovement(route){
  return {parts,minutes:parts.length&&known.length===parts.length?total:null};
 }
 
+// The timeline splits the gauge's walking leg into street and station steps without re-rounding the trip.
+export function movementStepMinutes(leg,min){
+ if(!Number.isInteger(min)||leg.mode!=='walk'||leg.role==='transfer'||!(leg.stationS>0))return [min,null];
+ return allocateMinutes([Math.max(0,leg.walkS??(leg.durationS-leg.stationS)),leg.stationS],min);
+}
+
 export function mobileTransfers(legs=[]){
  const transfers=[];
  let previous=-1;

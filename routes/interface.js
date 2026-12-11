@@ -14,19 +14,19 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=u21';
-import {detailedWalk} from './mobile-transit.js?v=u21';
-import {openViewer} from './viewer.js?v=u21';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=u22';
+import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u22';
+import {openViewer} from './viewer.js?v=u22';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=u13';
-import {labels} from './labels.js?v=u21';
+import {labels} from './labels.js?v=u22';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
 import {providerQuery} from './search-aliases.js?v=search-alias1';
 import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
-import {routeInfo,routeBadges,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel,timeBreakdown} from './summary.js?v=u11';
-import {paintTimes,createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=u11';
+import {routeInfo,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel} from './summary.js?v=u11';
+import {createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=u11';
 import {subwayRoute} from './subway-route.js?v=dep8';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
@@ -322,12 +322,15 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       onPickPoint:(f,p)=>{field=target;choose(p);},onClose:()=>{pickViewer=null;if(target.isConnected)target.focus({preventScroll:true});}});
     pickViewer.showEndpoints(ends);
   };
-  // Bike card: route cautions, rental estimate basis, Charichari (official pages only) and traffic-rule sources.
-  // 1.1: short visible lines; the engine, legend and data-limit explanations are behind ⓘ buttons.
-  function bikeSections(card,r,q){
+  function bikeSections(card,r,q,cost){
     // journey-keep: moved (not copied) into the full-screen view, so its buttons keep working there.
     const box=node('div',null,'journey-bike journey-keep');
     const checks=node('section',null,'journey-bike-checks'),head=node('div',null,'journey-bike-head');
+    const rules=node('details',null,'journey-bike-rules');
+    rules.append(node('summary',t('safety')));
+    const routeInfo=card.querySelector('.journey-route-info');
+    if(routeInfo)rules.append(routeInfo);
+    const priorityRows=node('ul',null,'journey-bike-priority');
     const found=locateCautions(r,bikeCautions(r)),list=node('ul',null,'journey-caution-list');
     // ⓘ: what the engine does, what each flagged kind means (long texts), and that a footway is not a ban.
     const engine=infoTip({label:t('bikeChecksInfo'),fill:p=>{p.append(node('p',t('bikeEngine')));for(const c of found)p.append(node('p',t('caution_'+c.key)));p.append(node('p',t('footwayNotBan')),node('p',t('sectionLegend')));}});
@@ -344,7 +347,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       legend.hidden=whole.hidden=!active;
     }
     whole.onclick=()=>{if(active)show(active);viewer?.fitRoute?.();};
-    for(const c of found){
+    for(const c of found.filter(c=>c.key!=='footway')){
       const li=node('li',null,'journey-caution'),title=t('short_'+c.key)+(c.metres?' · '+metresText(c.metres):''),sub=node('small',t('sub_'+c.key),'journey-caution-sub');
       if(c.located){
         const b=button('');b.className='journey-caution-item';b.setAttribute('aria-pressed','false');
@@ -352,12 +355,15 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         b.append(node('strong',title),sub,node('small',where,'journey-caution-map'));
         b.onclick=()=>show(b,c);items.push(b);li.append(b);
       }else li.append(node('strong',title,'journey-caution-title'),sub,node('small',t('sectionUnknown'),'journey-caution-map journey-caution-unknown'));
-      list.append(li);
+      (['push','steps','water'].includes(c.key)?priorityRows:list).append(li);
     }
-    if(!found.length)list.append(node('li',t('bikeNone'),'journey-caution'));
-    checks.append(list,legend,whole,said);box.append(checks);
+    checks.append(list,legend,whole,said);
+    if(list.childElementCount)rules.append(checks);
+    const sectionFeedback=node('div',null,'journey-section-feedback');sectionFeedback.append(legend,whole,said);
+    if(found.some(c=>c.key==='footway'))rules.append(node('p',t('footwayNotBan'),'journey-caution-text'));
     // 1.1 · B: official rules of the places this route passes (only what an official page states, with its date).
-    const official=bikeRulesFor(q,r);
+    const placeRules=bikeRulesFor(q,r);
+    const official=placeRules.filter(rule=>!rule.status.includes('unknown'));
     if(official.length){
       const sec=node('section',null,'journey-bike-official');sec.append(node('strong',t('ruleTitle')));
       const ol=node('ul',null,'journey-official-list');
@@ -367,28 +373,33 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         const src=link(t('ruleSource').replace('{d}',rule.checked)+' ↗',rule.source.url);src.className='journey-official-src';
         li.append(tags,node('span',t('rule_'+rule.id),'journey-official-text'),src);ol.append(li);
       }
-      sec.append(ol);box.append(sec);
+      sec.append(ol);rules.append(sec);
     }
-    // Rental estimate basis: the official per-minute rates and the formula stay visible; the official source and
-    // MUSUBU's own rounding (kept apart from the official rates) are behind ⓘ.
-    const fee=node('section',null,'journey-bike-fee');
-    if(inRentalArea(q)){
-      const rates=node('ul',null,'journey-bike-rates');
-      rates.append(node('li',t('rentalStdRate').replace('{p}',charichari.standardYenPerMinute)),node('li',t('rentalEleRate').replace('{p}',charichari.electricYenPerMinute)));
-      const detail=infoTip({label:t('rentalDetail'),text:t('rentalDetail'),className:'journey-info-text',fill:p=>p.append(node('p',t('rentalBasis')),node('p',t('rentalRounding')),node('p',t('rentalNote')),node('p',t('rentalArea')),link(t('chariAppLink')+' ↗',charichari.site))});
-      fee.append(node('strong',t('rentalTitle')),rates,node('p',t('rentalFormula'),'journey-bike-formula'),node('small',t('rentalDiffer')),detail.button,detail.panel);
-    }else fee.append(node('strong',t('rentalTitle')),node('p',t('rentalOutside')),node('small',t('rentalArea')));
-    box.append(fee);
-    // Shared bikes: a port is named only from verified data; otherwise "not confirmed" and the official map/app.
-    const share=node('section',null,'journey-bike-share');share.append(node('strong',t('shareBike')));
+    for(const rule of placeRules.filter(r=>r.status.includes('unknown')))rules.append(node('p',t('rule_'+rule.id),'journey-caution-text'));
+    const fee=node('div',null,'journey-bike-fee');
+    if(cost){
+      const detail=infoTip({label:t('rentalDetail'),fill:p=>{
+        const rates=node('ul',null,'journey-bike-rates');
+        rates.append(node('li',t('rentalStdRate').replace('{p}',charichari.standardYenPerMinute)),
+          node('li',t('rentalEleRate').replace('{p}',charichari.electricYenPerMinute)));
+        p.append(rates,node('p',t('rentalFormula')),node('p',t('rentalRounding')),node('p',t('rentalDiffer')),
+          node('p',t('rentalArea')),link(t('chariAppLink')+' ↗',charichari.site));
+      }});
+      fee.append(node('span',cost),detail.button,detail.panel);
+      box.append(fee);
+    }
+    if(priorityRows.childElementCount)box.append(priorityRows);
+    box.append(sectionFeedback);
+
+    const share=node('details',null,'journey-bike-share-details');
+    share.append(node('summary',t('bikeShareInfo')));
     const ports=node('dl');
-    // 2차 B-1: confirmed ports (routes/data/fukuoka-bike-ports.json) near each end — straight line and the walking
-    // estimate apart, a grade label, [지도에서 보기] and [다른 포트]. No port → "not confirmed"; never "available".
+    // Keep verified ports, map actions and operator links available on demand.
     const near={};
     for(const [key,p] of [['bikeRental',q.origin],['bikeReturn',q.destination]]){
-      const list=portsNear(p,{lang}),first=list[0]||verifiedPortNear(p,lang);near[key]=list[0]||null;ports.append(node('dt',t(key)));
-      if(!first){ports.append(node('dd',t('infoUnconfirmed'),'journey-port-unknown'));}
-      else{
+      const list=portsNear(p,{lang}),first=list[0]||verifiedPortNear(p,lang);near[key]=list[0]||null;
+      if(first){
+        ports.append(node('dt',t(key)));
         const dd=node('dd',null,'journey-port');
         const row=port=>{const line=node('div',null,'journey-port-row');
           line.append(node('strong',port.name),node('b',t(GRADE_LABEL[port.grade]||'portGradeD'),'journey-port-grade grade-'+(port.grade||'D').toLowerCase()),
@@ -408,8 +419,8 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     const plan=compoundBikePlan({rental:near.bikeRental,ret:near.bikeReturn,rideSeconds:r.durationS,rideMetres:r.distanceM,yenPerMinute:charichari.standardYenPerMinute});
     if(plan){const c=node('p',null,'journey-port-plan');c.textContent=t('portPlan').replace('{a}',Math.round(plan.parts[0].seconds/60)).replace('{b}',plan.rideMinutes).replace('{c}',Math.round(plan.parts[2].seconds/60));share.append(c);}
     const links=node('div',null,'journey-bike-links journey-bike-actions');links.append(link(t('showOnMap')+' ↗',charichari.map),link(t('chariOpenApp')+' ↗',charichari.site));
-    const shareInfo=infoTip({label:t('shareBike'),fill:p=>p.append(node('p',t('bikeRentalHint')),node('p',t('bikeReturnHint')),node('p',t('bikeAvailability')),node('p',t('bikePortVsParking')))});
-    share.firstChild.after(shareInfo.button);share.append(shareInfo.panel,ports,links);box.append(share);
+    share.append(node('small',t('bikeAvailability')),ports,links);
+    rules.append(share);
     // 2차 B-2: municipal bicycle parking near the destination (own bicycle; not a share-bike port). Text only —
     // the city pages show lot positions as a drawing, so nothing is placed on the map.
     const lots=bikeParkingNear(q.destination,lang);
@@ -420,9 +431,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           l.mopeds===false?t('parkNoMoped'):''].filter(Boolean);
         const row=node('div',null,'journey-park-row');row.append(node('b',l.name),node('small',facts.join(' · ')),node('small',t('parkWhere'),'journey-park-note'));
         const src=link(t('ruleSource').replace('{d}',l.checked)+' ↗',l.source.url);src.className='journey-official-src';row.append(src);sec.append(row);}
-      box.append(sec);}
+      rules.append(sec);}
     // Traffic rules: the same official sentences as short bullets (a plain list, not the step timeline).
-    const rules=node('details',null,'journey-bike-rules');rules.append(node('summary',t('safety')));const ul=node('ul',null,'journey-rule-list');for(const line of t('bikeRules').split('|'))ul.append(node('li',line));
+    const ul=node('ul',null,'journey-rule-list');for(const line of t('bikeRules').split('|'))ul.append(node('li',line));
     rules.append(ul,node('small',t('bikeRulesSource')));const refs=node('div',null,'journey-bike-links');for(const s of bikeRuleSources)refs.append(link(s.label+' ↗',s.url));rules.append(refs);box.append(rules);
     card.append(box);
   }
@@ -534,13 +545,12 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(slot?.sort&&output.querySelector('.journey-result-header select')){const sort=output.querySelector('.journey-result-header select');sort.value=slot.sort;sort.onchange();}
         if(slot?.steps)for(const [i,open] of slot.steps.entries()){const d=output.querySelectorAll('.journey-detail-source > details')[i];if(d&&open)d.open=true;}
         function renderCard(r,index){
-        const info=routeInfo(r,q,t),badges=routeBadges(routes,index,t),summary=button('');
+        const info=routeInfo(r,q,t),summary=button('');
         const disclosure=mobileTransferDisclosure(r,q,t,info);
 
-        summary.className='journey-summary-card';summary.setAttribute('aria-pressed','false');
+        summary.className='journey-summary-card';summary.dataset.recommended=String(index===0);summary.setAttribute('aria-pressed','false');
         const top=node('span',null,'journey-summary-top');top.append(node('span',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));summary.append(top);
-        // Transit with known times: one time block (total + fare, arrival, pre-departure split, facts, gauge, start),
-        // repainted by the page clock together with every other card and its full-screen copies (data-time-key).
+        // Repaint the same route summary in the inline results and desktop viewer.
         const timed=!!info.times,timeKey='jt'+mountId+'-'+ticket+'-'+index;
         let nextRide,nextBusy=false;
         const extra=c=>{
@@ -554,50 +564,63 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           return [node('small',t('nextSame').replace('{m}',rideWord(first,t)).replace('{a}',timeLabel(first.departAt,q,t)).replace('{b}',timeLabel(nextRide.arrivalAt,q,t)),'journey-time-next')];
         };
         const action=node('div',null,'journey-card-action');action.hidden=true;
-        // Under the card (a card is a button, so its actions sit next to it): a new search when the planned service has
-        // passed; for a long wait before leaving, a hint and the car route (one search, only when tapped).
-        let again=null,longBox=null;
-        if(timed){again=button(t('recalcNow'));again.className='journey-recalc';again.onclick=()=>{setTimeMode('now');go.disabled=false;go.click();};action.append(again);
-          if(modes.includes('car')){longBox=node('div',null,'journey-long-wait');const car=button(t('longWaitCar'));car.className='journey-long-car';car.prepend(modeIcon('car'));car.onclick=()=>mode.querySelector('[data-mode=car]')?.click();longBox.append(node('small',t('longWaitHint')),car);action.append(longBox);}}
-        const paintBox=(box,now)=>paintTimes(box,r,q,t,now,info,{extra,gauge:true});
-        function paintMobile(now=Date.now()){
-          updateMobileSummary(summary,mobileSummary(r,q,t,routeInfo(r,q,t,now),arrivalCache,now,!!disclosure));
+        const transit=q.mode==='transit';
+        const again=timed?button(t('recalcNow')):null;
+        if(again){
+          again.className='journey-recalc';
+          again.onclick=()=>{setTimeMode('now');go.disabled=false;go.click();};
+          action.append(again);
         }
-        function paintAll(now){paintMobile(now);let state=null;for(const box of document.querySelectorAll('[data-time-key="'+timeKey+'"]'))state=paintBox(box,now)||state;
-          if(again)again.hidden=!state?.missed;if(longBox)longBox.hidden=!state?.longWait||!!state?.missed;action.hidden=!state?.missed&&!(state?.longWait&&longBox);}
-        painters[index]={box:paintBox,all:paintAll,key:timeKey};
-        if(timed){
-          top.append(node('span',t('details')+' ›','journey-chevron'));
-          const box=node('span',null,'journey-time-block');box.dataset.timeKey=timeKey;summary.append(box);
-        }else{
-          const line=node('span',null,'journey-summary-line');line.append(node('strong',info.time));if(info.distance)line.append(node('span',info.distance));line.append(node('span',t('details')+' ›','journey-chevron'));summary.append(line);
-          if(q.mode==='transit'){const strip=node('span',null,'journey-gauge');strip.setAttribute('aria-hidden','true');for(const part of averageSegments(r)){const leg=part.leg,secs=part.seconds,kind=leg?leg.mode:part.type,name=leg?t(leg.mode):t(part.type==='transfer'?'transferTime':'otherTime');const seg=node('span',Number.isFinite(secs)?formatDuration(secs,t):name);seg.title=part.type==='other'?name+' · '+t('otherTimeNote'):name;seg.dataset.mode=kind;seg.style.flexGrow=String(secs||1);strip.append(seg);}
-            summary.append(strip);}
+        function paintSummary(host,now,hasDisclosure=false){
+          const latest=routeInfo(r,q,t,now);
+          const trip=mobileSummary(r,q,t,latest,arrivalCache,now,hasDisclosure);
+          const notes=latest.times?.missed?extra(latest.times):[];
+          if(notes.length)trip.append(...notes);
+          updateMobileSummary(host,trip);
+          return latest.times;
         }
-        if(r.timing==='average')summary.append(node('small',t('averageCard'),'journey-option-extra'));
-        const firstRide=r.legs.find(l=>l.mode!=='walk');
-        if(!timed&&q.mode==='transit'&&firstRide?.departAt)summary.append(node('small',scheduled(firstRide,q),'journey-option-extra'));
-        if(!timed&&info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));if(info.routeText&&!timed)summary.append(node('span',info.routeText,'journey-summary-roads'));
-        const cautions=q.mode==='bike'?bikeCautions(r):[];
-        if(cautions.length)summary.append(node('span','⚠ '+cautions.map(c=>t('step_'+c.key)+(c.metres?' '+metresText(c.metres):'')).join(' · '),'journey-bike-flags'));
-        if(q.mode!=='transit')paintMobile();
+        function transitBlock(){
+          const host=node('div',null,'journey-shared-summary');
+          host.dataset.transitKey=timeKey;
+          const transfer=mobileTransferDisclosure(r,q,t,info);
+          paintSummary(host,Date.now(),!!transfer);
+          if(transfer)host.append(transfer);
+          return host;
+        }
+        function paintAll(now){
+          const state=paintSummary(summary,now,!!disclosure);
+          for(const host of document.querySelectorAll('[data-transit-key="'+timeKey+'"]')){
+            if(host!==summary)paintSummary(host,now,!!host.querySelector(':scope > .mobile-transfer')||host.dataset.transferOutside==='true');
+          }
+          if(again)action.hidden=!state?.missed;
+        }
+        painters[index]={transitBlock,all:paintAll};
+        const chevron=node('span',t('details')+' ›','journey-chevron');
+        if(transit){summary.dataset.transitKey=timeKey;top.append(chevron);}
+        else{
+          const line=node('span',null,'journey-summary-line');line.append(node('strong',info.time));if(info.distance)line.append(node('span',info.distance));line.append(chevron);summary.append(line);
+          if(info.cost)summary.append(node('span',info.cost,'journey-summary-cost'));
+          if(info.routeText)summary.append(node('span',info.routeText,'journey-summary-roads'));
+          const cautions=q.mode==='bike'?bikeCautions(r).filter(c=>c.key!=='footway'):[];
+          if(cautions.length)summary.append(node('span','⚠ '+cautions.map(c=>t('step_'+c.key)+(c.metres?' '+metresText(c.metres):'')).join(' · '),'journey-bike-flags'));
+          paintSummary(summary,Date.now());
+        }
         summary.onclick=()=>openers[index]?.();cards.push(summary);output.append(summary);
         if(disclosure){disclosures[index]=disclosure;output.append(disclosure);}
         if(timed){actions[index]=action;output.append(action);}
-        const card=node('article',null,'travel-card journey-detail-source');card.hidden=true;output.append(card);
+        const card=node('article',null,'travel-card journey-detail-source');card.dataset.recommended=String(index===0);card.hidden=true;output.append(card);
         const heading=node('strong',r.walkOnly===true?t('walkOnlyRoute'):index===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative'));card.append(heading);
-        if(timed){const block=node('div',null,'journey-time-block journey-time-detail');block.dataset.timeKey=timeKey;card.append(block);}
-        else{const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'));if(info.distance)metrics.append(node('span',info.distance,'journey-metric-distance'));card.append(metrics);}card.append(node('p',start.name+' → '+target.name,'journey-trip-title'));showResult(card,r,q,t);
-        // Timed transit: fare, transfers and walking are already in the time block above.
-        if(info.cost&&!timed)card.append(node('p',info.cost,'journey-detail-cost'));
+        if(transit){const block=transitBlock();block.classList.add('journey-shared-detail');card.append(block);}
+        else{const metrics=node('div',null,'travel-metrics');metrics.append(node('strong',info.time,'journey-metric-time'));if(info.distance)metrics.append(node('span',info.distance,'journey-metric-distance'));card.append(metrics);card.append(node('p',start.name+' → '+target.name,'journey-trip-title'));}
+        showResult(card,r,q,t);
+        if(info.cost&&!transit&&q.mode!=='bike')card.append(node('p',info.cost,'journey-detail-cost'));
         else if(timed&&r.fareIncludesCharge===true)card.append(node('p',t('fareCharge'),'journey-detail-cost'));
-        if(q.mode==='bike'){bikeSections(card,r,q);if(underground?.excluded.length)card.querySelector('.journey-bike-checks')?.append(node('small',t('bikeUndergroundExcluded').replace('{n}',underground.excluded.length)+(underground.names.length?' ('+underground.names.join(', ')+')':''),'journey-bike-note'));}
+        if(q.mode==='bike'){bikeSections(card,r,q,info.cost);if(underground?.excluded.length)card.querySelector('.journey-bike-rules')?.append(node('small',t('bikeUndergroundExcluded').replace('{n}',underground.excluded.length)+(underground.names.length?' ('+underground.names.join(', ')+')':''),'journey-bike-note'));}
         if(q.mode==='car'){
           const e=estimates(q,r);if(e.basis){const b=e.basis,notes=node('details');notes.append(node('summary',t('estimateBasis')),node('p','km ÷ 20.2 km/L × '+b.price+' '+(q.country==='JP'?'JPY':'KRW')+'/L · '+b.date),link('Toyota Yaris 1.0 CVT · WLTC',b.model),' · ',link(q.country==='JP'?'資源エネルギー庁':'오피넷',b.fuel));if(e.taxiFare!=null){notes.append(node('p',t(q.country==='JP'?'taxiBasisJp':'taxiBasis')),link(q.country==='JP'?'福岡市タクシー協会':'논산시',b.taxi));if(b.notice)notes.append(' · ',link('九州運輸局',b.notice));}card.append(notes);}
         }
-        if(q.mode==='transit'&&info.routeText&&!timed)card.append(node('p',info.routeText));
         const liveEntries=[];let walkRequest;
-        card.addEventListener('arrival-update',()=>paintMobile(),true);
+        card.addEventListener('arrival-update',()=>paintAll(Date.now()),true);
         const detail=node('details'),steps=node('ol',null,'journey-timeline');detail.append(node('summary',t('steps')),steps);
         const pins=routePins(q,r,t);
         function terminal(spec,cls){
@@ -609,12 +632,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         // 9.1: shown inside the start row (one row per place), not as a step of its own.
         if(info.times&&!info.times.missed){const setOff=info.times.first?.mode==='shuttle'&&info.times.first.interval?null:info.times.leaveAt;
           if(setOff)steps.lastChild.append(node('small',t('startAt').replace('{a}',timeLabel(setOff,q,t)),'journey-step-metrics journey-start-time'));}
-        let lastRideEnd=null;
         const stopPins=q.mode==='transit'?routePins(q,r,t):[];
         // Time between steps, only for NAVITIME average routes, keyed by the step it follows (or 'end').
         const gaps=new Map();if(r.timing==='average'){let after=-1;for(const part of averageSegments(r)){if(part.leg){after=r.legs.indexOf(part.leg);continue;}const at=after===r.legs.length-1?'end':after;gaps.set(at,[...(gaps.get(at)||[]),part]);}}
-        // 1.1: a timed trip's walking steps use the minutes of the card's gauge (street walk and in-station time apart).
-        const split=new Map();if(info.times&&!info.times.missed)for(const p of timeBreakdown(r,info.times)||[])if(p.leg){const e=split.get(p.leg)||{};if(p.kind==='walk')e.walk=p.min;else if(p.type==='station')e.station=p.min;split.set(p.leg,e);}
+        const movement=new Map(transit?mobileMovement(r).parts.map(part=>[part.leg,part.min]):[]);
         const mins=m=>m>0?minutesText(m,t):t('underMinute');
         const finalWalk=q.mode==='transit'?new Set(finalWalkLegs(r.legs)):new Set();
         const missingFinalWalk=[...finalWalk].find(leg=>!detailedWalk(leg));
@@ -632,32 +653,25 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const direction=kind&&kind!=='unknown'?t('shape_'+kind):null;
           // Subway access/egress walks carry walkS (walking) and stationS (estimated in-station time) separately.
           const own=leg.mode==='walk'&&Number.isFinite(leg.walkS)?leg.walkS:leg.durationS;
-          const walkParts=leg.mode==='walk'?split.get(leg):null,partMin=walkParts&&(leg.role==='transfer'?walkParts.station:walkParts.walk);
-          const duration=Number.isInteger(partMin)?mins(partMin):Number.isFinite(own)&&!(own===0&&Number.isFinite(leg.walkS))?(own<60?Math.round(own)+t('second'):formatDuration(own,t)):'';
-          const inStation=leg.mode==='walk'&&leg.role!=='transfer'&&leg.stationS>0?t('stationTime')+' '+(Number.isInteger(walkParts?.station)?mins(walkParts.station):formatDuration(leg.stationS,t)):'';
+          const [partMin,stationMin]=movementStepMinutes(leg,movement.get(leg));
+          const duration=Number.isInteger(partMin)&&own>0?mins(partMin):Number.isFinite(own)&&!(own===0&&Number.isFinite(leg.walkS))?(own<60?Math.round(own)+t('second'):formatDuration(own,t)):'';
+          const inStation=leg.mode==='walk'&&leg.role!=='transfer'&&leg.stationS>0?t('stationTime')+' '+(Number.isInteger(stationMin)?mins(stationMin):formatDuration(leg.stationS,t)):'';
           const distance=Number.isFinite(leg.distanceM)?(leg.distanceM>=1000?(leg.distanceM/1000).toFixed(1)+' km':Math.round(leg.distanceM)+' m'):'';
           // Subway and shuttle legs carry their full official name ("지하철 공항선(空港線)", "무료 셔틀버스 (국제선 → 국내선)").
           const named=transitSegment&&(leg.mode==='shuttle'||(leg.mode==='rail'&&r.provider==='fukuoka-subway'));
           const shortLabel=named?rideName(leg,lang,t):transitSegment?cleanLabel.split(/[（(]/)[0].trim():cleanLabel;
-          const title=road?(instruction||[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad'))
+          const title=finalWalk.has(leg)?[alightingWalkLabel(lang),duration].filter(Boolean).join(' '):road?(instruction||[cleanLabel,direction].filter(Boolean).join(' · ')||t('continueRoad'))
             :named?shortLabel:transitSegment&&shortLabel?(lang==='ko'&&leg.mode==='bus'&&/^\d+$/.test(shortLabel)?shortLabel+'번 '+t('bus'):[shortLabel,t(leg.mode)].join(' ')):leg.role==='transfer'?[t('transferWalk'),leg.transferAt,duration].filter(Boolean).join(' · '):[t(leg.mode),duration].filter(Boolean).join(' ');
           if(road)item.classList.add('journey-road-step');
           if(transitSegment){item.classList.add('journey-ride');item.dataset.leg=String(legIndex);item.dataset.mode=leg.mode==='rail'&&r.provider==='fukuoka-subway'?'subway':leg.mode;}
           if(leg.role==='transfer')item.classList.add('journey-transfer-step');
           const bridgeGap=legIndex===r.legs.length-1&&missingApproach(q,leg);
-          if(leg.geometry?.length&&!bridgeGap){
+          if(leg.geometry?.length&&!bridgeGap&&!(transit&&leg.mode==='walk'&&!detailedWalk(leg))){
             const step=button(title);step.className='travel-step-control';
-            if(q.mode==='transit'&&leg.mode==='walk'&&!detailedWalk(leg))item.classList.add('journey-mobile-no-walk-shape');
             step.onclick=()=>{const board=stopPins.find(pin=>pin.legIndex===legIndex&&pin.position==='boarding');if(board)viewer?.focusStop(board);else viewer?.highlight(leg.geometry);};
             item.append(node('strong',title,'travel-step-text'),step);
           }else item.append(node('strong',title));
-          if(finalWalk.has(leg)){
-            item.classList.add('journey-final-walk');
-            const after=[alightingWalkLabel(lang),duration].filter(Boolean).join(' ');
-            for(const label of item.children){
-              label.replaceChildren(node('span',title,'journey-original-step'),node('span',after,'mobile-alighting-step'));
-            }
-          }
+          if(finalWalk.has(leg))item.classList.add('journey-final-walk');
           const icon=road?stepArrow(null,leg):modeIcon(leg.mode);
           if(icon){item.classList.add('journey-has-icon');item.prepend(icon);}
           if(transitSegment&&leg.board)item.append(node('small',leg.board+' · '+t('board'),'journey-step-metrics'));
@@ -665,27 +679,25 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           // A ride: its scheduled departure → arrival, riding time and stop count (stops after boarding, alighting included).
           const span=transitSegment&&leg.departAt&&leg.arriveAt&&!(leg.mode==='shuttle'&&leg.interval)?t('rideSpan').replace('{a}',timeLabel(leg.departAt,q,t)).replace('{b}',timeLabel(leg.arriveAt,q,t)):'';
           const stopCount=transitSegment&&Number.isFinite(leg.stops)&&leg.stops>0&&(leg.mode==='rail'||region==='nonsan')?t('stopsCount').replace('{n}',leg.stops):'';
-          // Waiting for this ride after the previous one (transfer wait), from the scheduled times only.
           const laterBus=leg.mode==='bus'&&r.legs.slice(0,legIndex).some(previous=>previous.mode!=='walk');
-          if(transitSegment&&lastRideEnd!==null&&leg.departAt){const walkBetween=r.legs.slice(r.legs.indexOf(lastRideEnd.leg)+1,legIndex).reduce((n,l)=>n+(Number.isFinite(l.durationS)?l.durationS:0),0);
-            const wait=(Date.parse(leg.departAt)-Date.parse(lastRideEnd.at))/1000-walkBetween;
-            if(wait>=60)steps.append(node('li',t('transferWait')+' '+formatDuration(wait,t),'journey-gap-step journey-wait-step journey-transfer-step'));}
-          if(transitSegment&&leg.arriveAt)lastRideEnd={leg,at:leg.arriveAt};
           const parts=[leg.role==='transfer'?'':walkTarget,span,distance,(road||transitSegment)&&duration,stopCount,inStation,leg.mode==='walk'&&leg.estimated&&leg.role!=='transfer'?t('walkUnconfirmed'):'',transitSegment&&leg.headsign?'→ '+leg.headsign:'',leg.through?t('throughTrain'):''].filter(Boolean);
           // 사용자 검수 1차: a timed ride shows its facts in one departure box (below) instead of this line.
           const boxed=transitSegment&&r.timing!=='average';
           if(parts.length&&!boxed)item.append(node('small',parts.join(' · '),'journey-step-metrics'));
           if(leg.mode==='shuttle'&&!boxed)item.append(node('small',t('shuttleStep'),'journey-step-metrics'));
-          if(leg.mode==='bike'&&leg.cautions?.length)item.append(node('small','⚠ '+leg.cautions.map(c=>t(c==='footway'&&leg.push?'step_push':'step_'+c)).join(' · '),'journey-step-caution'));
+          if(leg.mode==='bike'&&leg.cautions?.length){
+            const warnings=leg.cautions.filter(c=>c!=='footway'||leg.push).map(c=>t(c==='footway'?'step_push':'step_'+c));
+            if(warnings.length)item.append(node('small','⚠ '+warnings.join(' · '),'journey-step-caution'));
+          }
           if(bridgeGap||leg===missingFinalWalk){
-            const walkHelp=node('div',null,'journey-walk-help'+(bridgeGap?'':' journey-mobile-walk-help'));
+            const walkHelp=node('div',null,'journey-walk-help');
             const notice=node('small','ⓘ '+t('noShape'),'journey-step-metrics');
             notice.setAttribute('role','status');notice.hidden=true;walkHelp.append(notice);item.append(walkHelp);
             const alight=lastAlight?.alightPoint;
             const fromWalk=r.provider==='fukuoka-subway'?leg.walkFrom:null;
             const point=alight?.length===2&&alight.every(Number.isFinite)?{lat:alight[1],lng:alight[0],name:lastAlight.alight}:fromWalk;
             if(Number.isFinite(point?.lat)&&Number.isFinite(point?.lng)){
-              const showWalk=button(t('viewWalk'));showWalk.className='journey-separate-walk';
+              const showWalk=button(t('viewWalk'));showWalk.className='journey-separate-walk';showWalk.prepend(uiIcon('pick'));
               walkHelp.prepend(showWalk);
               showWalk.onclick=async()=>{
                 const activeViewer=viewer,request=new AbortController();walkRequest=request;showWalk.disabled=true;
@@ -698,20 +710,18 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
                   }
                   const summary=routeInfo(path,walk,t),content=node('div',null,'travel-card');
                   content.append(node('strong',[summary.time,summary.distance].join(' · ')),node('small',t('separateWalkBasis')));
-                  if(mobileMedia.matches){
-                    const guide=node('ol',null,'mobile-separate-guide');
-                    for(const [i,step] of (path.legs||[]).entries()){
-                      const direction=Number.isInteger(step.turn)?turnKind(path.legs[i-1],step):null;
-                      const instruction=(lang==='en'?clean(step.instruction):'')||[clean(step.street),
-                        direction&&direction!=='unknown'?t('shape_'+direction):''].filter(Boolean).join(' · ')||t('continueRoad');
-                      if(!Number.isFinite(step.distanceM)||step.distanceM<=0){
-                        if(direction==='arrive')guide.append(node('li',instruction));
-                        continue;
-                      }
-                      guide.append(node('li',instruction+' · '+metresText(step.distanceM)));
+                  const guide=node('ol',null,'mobile-separate-guide');
+                  for(const [i,step] of (path.legs||[]).entries()){
+                    const direction=Number.isInteger(step.turn)?turnKind(path.legs[i-1],step):null;
+                    const instruction=(lang==='en'?clean(step.instruction):'')||[clean(step.street),
+                      direction&&direction!=='unknown'?t('shape_'+direction):''].filter(Boolean).join(' · ')||t('continueRoad');
+                    if(!Number.isFinite(step.distanceM)||step.distanceM<=0){
+                      if(direction==='arrive')guide.append(node('li',instruction));
+                      continue;
                     }
-                    if(guide.children.length)content.append(guide);
+                    guide.append(node('li',instruction+' · '+metresText(step.distanceM)));
                   }
+                  if(guide.children.length)content.append(guide);
                   content.append(path.provider==='ors'
                     ?link('© openrouteservice · HeiGIT','https://openrouteservice.org/')
                     :link('OSRM · FOSSGIS','https://routing.openstreetmap.de/about.html'),
@@ -801,10 +811,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
 
         let tracking=false;
         const startArrivals=()=>{if(tracking||!liveEntries.length)return;stopTracking();tracking=true;const stop=trackArrivals(liveEntries,q,arrivalCache,{clock:pageClock});stopTracking=()=>{tracking=false;stop();};};startLive.push(startArrivals);
-        function expand(mobileState){selectRoute(index);viewIndex=index;const body=node('div',null,'travel-card'),kept=[];for(const child of [...card.children]){if(child===detail||child===source||child.tagName==='BUTTON')continue;if(child.classList.contains('journey-keep')){const mark=document.createComment('');child.replaceWith(mark);kept.push([mark,child]);body.append(child);}else body.append(child.cloneNode(true));}
+        function expand(mobileState){selectRoute(index);viewIndex=index;const body=node('div',null,'travel-card'),kept=[];body.dataset.recommended=card.dataset.recommended;for(const child of [...card.children]){if(child===detail||child===source||child.tagName==='BUTTON')continue;if(child.classList.contains('journey-keep')){const mark=document.createComment('');child.replaceWith(mark);kept.push([mark,child]);body.append(child);}else body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);if(source.hasChildNodes())body.append(source);detail.open=true;
           let next;
-          viewer=openViewer({q,r,pageClock,arrivalCache,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),timeBlock:i=>{const p=painters[i];if(!p||!journeyTimes(routes[i]&&{...r,...routes[i]},q))return null;const b=node('span',null,'journey-time-block');b.dataset.timeKey=p.key;p.box(b,Date.now());return b;},options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
+          viewer=openViewer({q,r,pageClock,arrivalCache,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),routeSummary:transit?i=>painters[i].transitBlock():null,options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
         openers.push(expand);
         }
       }else {

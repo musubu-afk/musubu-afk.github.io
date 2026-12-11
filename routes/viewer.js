@@ -1,17 +1,16 @@
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u13';
 import {placePopup,PICK_PIN} from './route-map-style.js?v=u11';
 import {pickCandidate,viewerState} from './pick-state.js?v=u11';
-import {scheduled} from './live-arrivals.js?v=u14';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
-import {mobileJourneyLayout} from './mobile-layout.js?v=u21';
-import {mobileMapRoute} from './mobile-transit.js?v=u21';
+import {mobileJourneyLayout} from './mobile-layout.js?v=u22';
+import {mobileMapRoute} from './mobile-transit.js?v=u22';
 import {googleMap} from './google-map.js?v=u13';
 import {naverMap} from './naver-map.js?v=u13';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
 import {makeMap,routeMap} from './map.js?v=u13';
-import {routeInfo,routeBadges,sortedIndices} from './summary.js?v=u11';
+import {routeInfo,sortedIndices} from './summary.js?v=u11';
 import {linkBar} from './link-bar.js?v=u1';
-export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,timeBlock=null,onPickPoint=null,knownPlaces=[],arrivalCache,pageClock,pickField=null}){
+export function openViewer({q,r,t,point,content,parking,onClose,lang,options,index,onOption,onChange,routeOptions=[],bindForm,runAgain,parkingSearch=false,registeredLot=null,parkingInfo=null,region=null,onMapStatus=null,mobileState=null,standalone=false,routeSummary=null,onPickPoint=null,knownPlaces=[],arrivalCache,pageClock,pickField=null}){
   const el=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n;};
   const dlg=el('dialog'),header=el('header'),canvas=el('div'),panel=el('aside'),fit=el('button',t('fit')),back=el('button',t('back')),close=el('button');
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
@@ -33,7 +32,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   canvas.dataset.mapProvider=provider;canvas.dataset.mapState='loading';
   const report=(actual,state,reason='')=>{if(!dlg.open)return;canvas.dataset.mapProvider=actual;canvas.dataset.mapState=state;onMapStatus?.({expected:provider,actual,state,reason});};
   const mq=q||{origin:point,destination:point,region:regionId,lang};
-  const mr=r&&q?.mode==='transit'&&matchMedia('(max-width:850px)').matches?mobileMapRoute(r):r||{geometry:null,legs:[]};
+  const mr=r&&q?.mode==='transit'?mobileMapRoute(r):r||{geometry:null,legs:[]};
   const routePlaceIds=new Set([q?.origin,q?.destination].map(p=>p?.placeId||(p?.edited?null:p?.id)));
   const places=q&&!standalone?nearbyPlaces(regionId,lang,t,parkingInfo?.lots).filter(p=>!routePlaceIds.has(p.key)):[];
   const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
@@ -150,11 +149,41 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     searchPanel.append(controls);const find=el('button',t('search'));find.className='journey-search-again';find.onclick=()=>{if(pin)onChange(pin.field,pin.p);else onChange('mode',q.mode);};searchPanel.append(find);
     if(bindForm){restoreForm=bindForm(searchPanel);modes.remove();endpoints.remove();find.remove();}
     const routeList=el('div');routeList.className='journey-route-list';const filters=el('div'),results=el('div');filters.className='journey-sort-tabs';results.className='journey-view-options';
-    function renderList(key){results.replaceChildren();const ids=key?sortedIndices(routeOptions,key):options.map((_,n)=>n);for(const n of ids){const opt=routeOptions[n],b=el('button');b.className='journey-route-option';b.setAttribute('aria-pressed',String(n===index));const info=opt?routeInfo(opt,q,t):null;const tags=opt?routeBadges(routeOptions,n,t):[];const tag=el('small');tag.className='journey-option-heading';const num=el('span',String(n+1));num.className='journey-option-number';tag.append(el('span',opt?.walkOnly===true?t('walkOnlyRoute'):n===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));const metrics=el('div');metrics.className='journey-option-metrics';if(info){metrics.append(el('strong',info.time));if(info.distance)metrics.append(el('span',info.distance));}else metrics.append(el('strong',options[n]));const chevron=el('span','›');chevron.className='journey-option-chevron';b.append(tag,metrics,chevron);const ride=opt?.legs?.find(l=>l.mode!=='walk');
-      // Same time block as the result card (total, arrival, pre-departure wait, start), repainted by the planner's clock.
-      const block=info?.times&&timeBlock?timeBlock(n):null;
-      if(block){metrics.remove();b.insertBefore(block,chevron);}
-      else if(q.mode==='transit'&&ride?.departAt&&!info?.times)b.append(el('small',scheduled(ride,q)));if(opt?.timing==='average'){const avg=el('small',t('averageCard'));avg.className='journey-option-extra';b.append(avg);}if(info?.cost&&!block){const cost=el('small',info.cost);cost.className='journey-option-extra';b.append(cost);}if(info?.routeText&&!block){const road=el('small',info.routeText);road.className='journey-option-extra';b.append(road);}if(n===index){const on=el('span','✓ '+t('selectedRoute'));on.className='journey-option-selected';tag.append(on);}b.onclick=()=>{if(n!==index)onOption(n);};results.append(b);}syncPager(true);}
+    function renderList(key){
+      const expanded=new Set([...results.querySelectorAll('.journey-option-group:has(details[open])')].map(row=>row.dataset.route));
+      results.replaceChildren();
+      const ids=key?sortedIndices(routeOptions,key):options.map((_,n)=>n);
+      for(const n of ids){
+        const opt=routeOptions[n],b=el('button'),selected=n===index;
+        b.className='journey-route-option';b.setAttribute('aria-pressed',String(selected));b.dataset.recommended=String(n===0);
+        const info=opt?routeInfo(opt,q,t):null,tag=el('small');
+        tag.className='journey-option-heading';
+        const num=el('span',String(n+1));num.className='journey-option-number';
+        tag.append(el('span',opt?.walkOnly===true?t('walkOnlyRoute'):n===0?t(q.mode==='transit'?'primaryRoute':'optimal'):t('alternative')));
+        const chevron=el('span','›');chevron.className='journey-option-chevron';
+        b.append(tag,chevron);
+        const summary=routeSummary?.(n);
+        if(summary){
+          const transfer=summary.querySelector(':scope > .mobile-transfer');
+          if(transfer){transfer.open=expanded.has(String(n));summary.dataset.transferOutside='true';}
+          b.insertBefore(summary,chevron);
+          const row=el('div');row.className='journey-option-group';row.dataset.route=String(n);row.append(b);
+          if(transfer)row.append(transfer);
+          results.append(row);
+        }else{
+          const metrics=el('div');metrics.className='journey-option-metrics';
+          metrics.append(el('strong',info?.time||options[n]));
+          if(info?.distance)metrics.append(el('span',info.distance));
+          b.insertBefore(metrics,chevron);
+          if(opt?.timing==='average'){const avg=el('small',t('averageCard'));avg.className='journey-option-extra';b.append(avg);}
+          if(info?.cost){const cost=el('small',info.cost);cost.className='journey-option-extra';b.append(cost);}
+          if(info?.routeText){const road=el('small',info.routeText);road.className='journey-option-extra';b.append(road);}
+          results.append(b);
+        }
+        b.onclick=()=>{if(!selected)onOption(n);};
+      }
+      syncPager(true);
+    }
     // 9.1 mobile: the routes are a swipe row; a pager says how many there are, which one is in view, and moves by one.
     const pager=el('div');pager.className='journey-route-pager';const prev=el('button','‹'),count=el('span'),next=el('button','›');
     prev.type=next.type='button';prev.setAttribute('aria-label',t('prevRoute'));next.setAttribute('aria-label',t('nextRoute'));prev.title=t('prevRoute');next.title=t('nextRoute');
@@ -164,7 +193,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     // A new viewer is laid out after this runs: wait a few frames so the chosen card can be scrolled into view.
     function syncPager(jump=false,tries=12){const list=cardsIn();if(!list.length)return;
       if(jump&&!results.clientWidth&&tries>0){requestAnimationFrame(()=>syncPager(true,tries-1));return;}
-      if(jump&&results.scrollWidth>results.clientWidth+1){const on=list.findIndex(c=>c.getAttribute('aria-pressed')==='true');if(on>0)results.scrollLeft=list[on].offsetLeft-list[0].offsetLeft;}
+      if(jump&&results.scrollWidth>results.clientWidth+1){const on=list.findIndex(c=>c.matches('[aria-pressed=true], :has(>[aria-pressed=true])'));if(on>0)results.scrollLeft=list[on].offsetLeft-list[0].offsetLeft;}
       const i=inView();count.replaceChildren(el('strong',t('routePager').replace('{i}',i+1).replace('{n}',list.length)),el('small',t('routePagerHint')));prev.disabled=i===0;next.disabled=i>=list.length-1;}
     function go(step){const list=cardsIn(),i=Math.max(0,Math.min(list.length-1,inView()+step));results.scrollTo({left:list[i].offsetLeft-list[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
     prev.onclick=()=>go(-1);next.onclick=()=>go(1);

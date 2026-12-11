@@ -67,3 +67,19 @@ test('nearby requests share an in-flight forecast; errors back off',async t=>{
   assert.equal(first,second);await assert.rejects(first,/429/);
   await assert.rejects(forecast(p),/429/);assert.equal(calls,1);
 });
+
+test('visit access uses published station walking times and leaves unknown bus walks blank',()=>{
+  const tap=sites['96403b1b-e074-412f-8f9a-eb3cc8864b97'],ohori=sites['ceb3134d-f2f8-4203-b3ac-4df8a935edd0'];
+  assert.deepEqual(tap.transitStops.map(stop=>[stop.line.en,stop.walkMinutes]),[['Bus 419',undefined],['Bus 307',undefined]]);
+  assert.deepEqual(ohori.transitStops.map(stop=>[stop.name.ja,stop.walkMinutes]),[['大濠公園駅',7],['唐人町駅',7]]);
+  assert.ok(ohori.sources.some(s=>s.url==='https://www.ohorikouen.jp/access/'&&s.fields.includes('transit')));
+});
+
+test('every stay-duration profile provides a visitor activity and preserves quantitative evidence',()=>{
+  for(const site of Object.values(sites).filter(p=>p.duration)){
+    for(const locale of ['ko','ja','en'])assert.ok(site.duration.activity[locale]);
+  }
+  const ohori=sites['ceb3134d-f2f8-4203-b3ac-4df8a935edd0'].duration;
+  assert.equal(ohori.distanceMetres/1000/ohori.paceKmh*60,ohori.minutes);
+  assert.match(ohori.scope.en,/2 km/);
+});

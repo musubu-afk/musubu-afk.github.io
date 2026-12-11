@@ -1,8 +1,8 @@
 import {busQuery,stopDisclosure} from './stops.js?v=u15';
-import {missingApproach,routePins} from './route-map-style.js?v=u11';
+import {missingApproach,routePins} from './route-map-style.js?v=u23';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
-import {loadNaverMaps} from './naver-map.js?v=u13';
-import {loadGoogleMaps} from './google-map.js?v=u13';
+import {loadNaverMaps} from './naver-map.js?v=u23';
+import {loadGoogleMaps} from './google-map.js?v=u23';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
@@ -14,12 +14,12 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=u22';
-import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u22';
-import {openViewer} from './viewer.js?v=u22';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=u23';
+import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
+import {openViewer} from './viewer.js?v=u23';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
-import {mountPointMap} from './point-map.js?v=u13';
-import {labels} from './labels.js?v=u22';
+import {mountPointMap} from './point-map.js?v=u23';
+import {labels} from './labels.js?v=u23';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -31,7 +31,7 @@ import {subwayRoute} from './subway-route.js?v=dep8';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
 import {modeStrip} from './mode-strip.js?v=u11';
-import {locateCautions} from './bike-segments.js?v=u1';
+import {locateCautions} from './bike-segments.js?v=u23';
 import {verifiedPortNear,portsNear,noticesNear,compoundBikePlan,loadBikePorts,GRADE_LABEL} from './bike-ports.js?v=u13';
 import {bikeRulesFor} from './bike-rules.js?v=u14';
 import {linkBar} from './link-bar.js?v=u1';
@@ -339,21 +339,37 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     legend.hidden=true;whole.className='journey-section-all';whole.hidden=true;said.setAttribute('role','status');
     let active=null;
     const items=[];
-    function show(item,c){
+    function select(item,runs,key){
       active=item===active?null:item;
-      for(const b of items){b.setAttribute('aria-pressed',String(b===active));b.closest('li').classList.toggle('journey-caution-active',b===active);}
-      if(active){viewer?.setSections?.(c.runs,{fitTo:true});said.textContent=t('sectionShown').replace('{c}',t('short_'+c.key)).replace('{n}',c.runs.length);}
-      else{viewer?.setSections?.([]);said.textContent='';}
+      for(const b of items)b.setAttribute('aria-pressed',String(b===active));
+      viewer?.setSections?.(active?runs:[],{fitTo:!!active});
+      said.textContent=active?t('sectionShown').replace('{c}',t('short_'+key)).replace('{n}',runs.length):'';
       legend.hidden=whole.hidden=!active;
     }
-    whole.onclick=()=>{if(active)show(active);viewer?.fitRoute?.();};
+    whole.onclick=()=>viewer?.fitRoute?.();
+    function sectionButton(text,runs,key){
+      const buttonEl=button(text);buttonEl.className='journey-caution-item';buttonEl.setAttribute('aria-pressed','false');
+      buttonEl.onclick=()=>select(buttonEl,runs,key);items.push(buttonEl);return buttonEl;
+    }
+    box.addEventListener('journey-section-reset',()=>{if(active)select(active,[],null);});
     for(const c of found.filter(c=>c.key!=='footway')){
       const li=node('li',null,'journey-caution'),title=t('short_'+c.key)+(c.metres?' · '+metresText(c.metres):''),sub=node('small',t('sub_'+c.key),'journey-caution-sub');
-      if(c.located){
-        const b=button('');b.className='journey-caution-item';b.setAttribute('aria-pressed','false');
+      if(c.located&&c.key==='push'){
+        const group=node('details',null,'journey-push-sections'),toggle=node('summary');
+        toggle.append(node('strong',title),node('small',t('sectionCount').replace('{n}',c.runs.length)+' · '+t('showOnMap'),'journey-caution-map'));
+        group.append(toggle,sub);
+        const runs=node('ol',null,'journey-push-list');
+        for(const [i,run] of c.runs.entries()){
+          const name=t('sectionIndex').replace('{n}',i+1);
+          const time=Number.isFinite(run.durationS)&&run.durationS>0?minutesText(Math.ceil(run.durationS/60),t):'';
+          const row=node('li');row.append(sectionButton([name,metresText(run.distanceM),time].filter(Boolean).join(' · '),[run],c.key));
+          runs.append(row);
+        }
+        group.append(runs);li.append(group);
+      }else if(c.located){
+        const b=sectionButton('',c.runs,c.key);
         const where=(c.runs.length>1?t('sectionCount').replace('{n}',c.runs.length)+' · ':'')+t('showOnMap');
-        b.append(node('strong',title),sub,node('small',where,'journey-caution-map'));
-        b.onclick=()=>show(b,c);items.push(b);li.append(b);
+        b.append(node('strong',title),sub,node('small',where,'journey-caution-map'));li.append(b);
       }else li.append(node('strong',title,'journey-caution-title'),sub,node('small',t('sectionUnknown'),'journey-caution-map journey-caution-unknown'));
       (['push','steps','water'].includes(c.key)?priorityRows:list).append(li);
     }

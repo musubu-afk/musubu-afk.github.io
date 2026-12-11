@@ -2,7 +2,7 @@ import {busQuery,stopDisclosure} from './stops.js?v=u15';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
 import {loadNaverMaps} from './naver-map.js?v=u23';
-import {loadGoogleMaps} from './google-map.js?v=u23';
+import {loadGoogleMaps} from './google-map.js?v=nw1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
@@ -14,12 +14,12 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=u23';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=nw1';
 import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
-import {openViewer} from './viewer.js?v=u23';
+import {openViewer} from './viewer.js?v=nw1';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
-import {mountPointMap} from './point-map.js?v=u23';
-import {labels} from './labels.js?v=u23';
+import {mountPointMap} from './point-map.js?v=nw1';
+import {labels} from './labels.js?v=nw1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -830,7 +830,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         function expand(mobileState){selectRoute(index);viewIndex=index;const body=node('div',null,'travel-card'),kept=[];body.dataset.recommended=card.dataset.recommended;for(const child of [...card.children]){if(child===detail||child===source||child.tagName==='BUTTON')continue;if(child.classList.contains('journey-keep')){const mark=document.createComment('');child.replaceWith(mark);kept.push([mark,child]);body.append(child);}else body.append(child.cloneNode(true));}
           const wasOpen=detail.open;body.append(detail);if(source.hasChildNodes())body.append(source);detail.open=true;
           let next;
-          viewer=openViewer({q,r,pageClock,arrivalCache,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),routeSummary:transit?i=>painters[i].transitBlock():null,options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
+          viewer=openViewer({q,r,pageClock,arrivalCache,walk:place.kind==='official'?walk:null,bindForm,runAgain,onPickPoint:pickPoint,knownPlaces:known(),t,lang,content:body,parking:editedDestination?null:parking,parkingInfo:editedDestination?null:parkingInfo,routeOptions:routes.map(opt=>({...r,...opt})),routeSummary:transit?i=>painters[i].transitBlock():null,options:routes.map(opt=>{const i=routeInfo({...r,...opt},q,t);return [i.time,i.distance].filter(Boolean).join(' · ');}),index,mobileState,onOption:i=>{const state=viewer?.mobileState?.();next=()=>openers[i](state);viewer.close();},onChange:(field,value)=>{next=()=>recalculate(field,value);viewer.close();},onClose:()=>{viewIndex=null;walkRequest?.abort();stopTracking();for(const [mark,child] of kept)mark.replaceWith(child);card.append(detail);if(source.hasChildNodes())card.append(source);detail.open=wasOpen;viewer=null;cards[index]?.focus({preventScroll:true});if(ticket===version)next?.();}});startArrivals();}
         openers.push(expand);
         }
       }else {

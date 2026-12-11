@@ -17,7 +17,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
   options=options||[];index=index??0;
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
-  dlg.className='travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
+  dlg.className=standalone?'travel-viewer journey-walk-view':'travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
   const home=el('button','MUSUBU');home.className='journey-home';home.title=t('home');home.setAttribute('aria-label',t('home'));home.onclick=()=>{const url=new URL(window.location.href);url.searchParams.set('view','home');url.hash='story';dlg.close();window.location.assign(url.href);};header.append(home,el('strong',t(standalone?'separateWalk':'viewerTitle')),close,el('small',title));
   const heading=el('h3',title);panel.append(heading);
   if(content)panel.append(content);

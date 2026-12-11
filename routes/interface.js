@@ -702,7 +702,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
                     const guide=node('ol',null,'mobile-separate-guide');
                     for(const [i,step] of (path.legs||[]).entries()){
                       const direction=Number.isInteger(step.turn)?turnKind(path.legs[i-1],step):null;
-                      const instruction=(lang==='en'?step.instruction:'')||[step.street,
+                      const instruction=(lang==='en'?clean(step.instruction):'')||[clean(step.street),
                         direction&&direction!=='unknown'?t('shape_'+direction):''].filter(Boolean).join(' · ')||t('continueRoad');
                       if(!Number.isFinite(step.distanceM)||step.distanceM<=0){
                         if(direction==='arrive')guide.append(node('li',instruction));

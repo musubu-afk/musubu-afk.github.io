@@ -90,10 +90,15 @@ test('parking near a destination is reused for 10 minutes; device reverse lookup
 test('static files and imports share one version tag for changed modules', () => {
   const html=read('index.html'),planner=read('routes/interface.js'),visit=read('visit/interface.js');
   assert.match(planner,/route-cache\.js\?v=opt5/);
-  // 사용자 검수 1차: the cache tag moved from t91 to u1 with the changed route files.
-  assert.match(visit,/routes\/interface\.js\?v=u1/);
+  const mobileVersion=html.match(/routes\/mobile-directions\.css\?v=([\w-]+)/)?.[1];
+  assert.ok(mobileVersion,'mobile route stylesheet is versioned');
+  for(const [source,path] of [[html,'visit/interface.js'],[html,'routes/map-check.js'],
+      [visit,'routes/interface.js'],[visit,'routes/viewer.js'],[planner,'./viewer.js'],
+      [planner,'./mobile-cards.js'],[read('routes/viewer.js'),'./mobile-layout.js'],
+      [read('routes/map-check.js'),'./viewer.js'],[read('routes/mobile-layout.js'),'./mobile-cards.js']]){
+    assert.ok(source.includes(path+'?v='+mobileVersion),path+' uses the mobile route release version');
+  }
   assert.match(planner,/access-points\.js\?v=opt6/);
-  assert.match(html,/visit\/interface\.js\?v=u1/);
   for(const file of ['geocoding.js','nearby-locales.js','phase-two.js','ux-four.js'])
     assert.match(html,new RegExp(file.replace('.','\\.')+'\\?v=[^"]*opt5'),file);
 });

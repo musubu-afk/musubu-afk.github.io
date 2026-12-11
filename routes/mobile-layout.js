@@ -1,4 +1,4 @@
-import {element,mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u19';
+import {element,mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u20';
 // Reuse the original route form and route details in a responsive, map-first layout.
 const states=['peek','half','full'];
 export function sheetTarget(state,direction){
@@ -9,7 +9,8 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
  const shortcut=el('div','journey-mobile-search-toggle');
  for(const [i,key] of ['origin','destination'].entries()){
   if(i)shortcut.append(el('span','journey-mobile-arrow','→'));
-  const btn=el('button','mobile-endpoint',q[key].name);btn.type='button';
+  const btn=el('button','mobile-endpoint');btn.type='button';
+  btn.append(el('span','mobile-endpoint-name',q[key].name));
   btn.setAttribute('aria-label',t(i?'to':'from')+' '+q[key].name);
   btn.onclick=()=>{setEditing(true);const input=searchPanel.querySelectorAll('.travel-endpoints input')[i];input?.focus();input?.select();};
   shortcut.append(btn);

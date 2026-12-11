@@ -121,8 +121,8 @@
  .mobile-transfer-row small{font-size:inherit}
  .journey-walk-help{grid-column:1/-1}
  .journey-mobile-walk-help{display:block}
- .journey-three .journey-mobile-no-walk-shape>.travel-step-control{display:none}
- .journey-three .journey-mobile-no-walk-shape>.travel-step-text{display:block}
+ .journey-three .journey-timeline>li.journey-mobile-no-walk-shape>.travel-step-control{display:none}
+ .journey-three .journey-timeline>li.journey-mobile-no-walk-shape>.travel-step-text{display:block}
  .journey-three .journey-timeline>li.journey-wait-step{display:none}
  .journey-mobile-transfer-board>.journey-live-status[data-live=true]{display:none}
  .journey-mobile-transfer-board:has(>.journey-live-status[data-live=true])>.mobile-planned-board{display:block}

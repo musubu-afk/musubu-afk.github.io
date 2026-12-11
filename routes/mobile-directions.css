@@ -1,4 +1,5 @@
-.mobile-route-list,.mobile-detail-head,.mobile-swap,.mobile-alighting-step,.journey-summary-card>.mobile-trip{display:none}
+.mobile-route-list,.mobile-detail-head,.mobile-swap,.mobile-alighting-step,.journey-summary-card>.mobile-trip,
+.mobile-transfer,.mobile-planned-board,.journey-mobile-walk-help{display:none}
 @media(max-width:850px){
  .journey-three{
   --mobile-origin-pin:#1773da;
@@ -38,13 +39,13 @@
  }
  .journey-three .travel-canvas .journey-pin-wrap:is(.start,.end)>i{border-radius:50%;transform:none}
  .journey-three>.journey-search{display:block;grid-row:3;max-height:40dvh;padding:3px 12px;overflow:auto}
- .journey-three:is([data-mobile-page=list],[data-mobile-page=detail]):not(.journey-mobile-edit)>.journey-search .route-viewer-form>:not(.travel-mode-bar){display:none}
- .journey-three:is([data-mobile-page=list],[data-mobile-page=detail]):not(.journey-mobile-edit)>.journey-search{padding-block:5px}
+ .journey-three:is([data-mobile-page=list],[data-mobile-page=detail]):not(.journey-mobile-edit)>.journey-search{display:none}
+ .route-planner :is(.journey-time-mode,.journey-toll-option,.travel-dropdown-head,.travel-endpoints [data-action=locate],.travel-endpoints [data-action=search]){display:none!important}
+ .journey-three .route-viewer-form>.route-search{display:none!important}
  .journey-three.journey-mobile-edit>.journey-mobile-search-toggle{display:none!important}
  .journey-three:not(.journey-mobile-edit) .route-viewer-form>:is(.travel-endpoints,.journey-time-mode,.route-search,.route-status,.route-result){display:none}
  .journey-three .route-viewer-form{gap:3px}
  .journey-three .route-viewer-form .travel-mode-bar{margin:0}
- .journey-three .route-viewer-form .journey-time-mode{padding:2px;margin:0}
  .journey-three.journey-mobile-edit .travel-endpoints{order:-1;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
  .journey-three.journey-mobile-edit .route-viewer-form .travel-endpoints{grid-template-columns:minmax(0,1fr) 44px}
  .journey-three.journey-mobile-edit .travel-endpoints>label{grid-column:1;display:flex;align-items:center;gap:6px}
@@ -52,20 +53,20 @@
  .journey-three.journey-mobile-edit .travel-endpoints>label>input{flex:1;min-width:0}
  .journey-three.journey-mobile-edit .mobile-swap{display:block;grid-column:2;grid-row:1/3;min-height:44px}
  .journey-three>.travel-canvas,.journey-three>.travel-fit{grid-row:4}
- .journey-three>aside,.journey-three.journey-mobile-edit:not(.journey-editing)>aside{display:block!important;grid-row:5;padding-inline:12px;border-radius:15px 15px 0 0;overflow:auto}
- .journey-three .journey-native-controls{right:12px;top:10px;width:44px}
- .journey-three .travel-canvas .journey-locate{
+ .journey-three>aside,.journey-three.journey-mobile-edit:not(.journey-editing)>aside{display:block!important;grid-row:5;padding:0 12px max(12px,env(safe-area-inset-bottom,0px));border-radius:15px 15px 0 0;overflow:auto}
+ :is(.journey-three,.journey-walk-view) .journey-native-controls{right:12px;top:10px;width:44px}
+ :is(.journey-three,.journey-walk-view) .travel-canvas .journey-locate{
   order:-1;display:grid;place-items:center;box-sizing:border-box;flex:0 0 44px;width:44px;min-width:44px;
   height:44px;min-height:44px;margin:0;padding:0;border-radius:10px;background:white;color:#203828!important;
  }
- .journey-three .travel-canvas .journey-locate svg{display:block;width:26px;height:26px;margin:0}
- .journey-three .travel-canvas .journey-locate svg>circle:first-child{r:11px}
- .journey-three .journey-locate path{display:none}
- .travel-viewer:is(.journey-start,.journey-three) :is(.journey-zoom,.leaflet-control-zoom),
+ :is(.journey-three,.journey-walk-view) .travel-canvas .journey-locate svg{display:block;width:26px;height:26px;margin:0}
+ :is(.journey-three,.journey-walk-view) .travel-canvas .journey-locate svg>circle:first-child{r:11px}
+ :is(.journey-three,.journey-walk-view) .journey-locate path{display:none}
+ .travel-viewer:is(.journey-start,.journey-three,.journey-walk-view) :is(.journey-zoom,.leaflet-control-zoom),
  .route-planner .route-map :is(.journey-zoom,.leaflet-control-zoom){display:none}
- .journey-three .journey-mobile-sheet{min-height:44px;border:0;padding:6px 0 4px;gap:3px}
+ .journey-three .journey-mobile-sheet{min-height:38px;border:0;padding:5px 0 3px;gap:3px}
  .journey-three .journey-mobile-sheet-row{min-height:24px}
- .journey-three[data-mobile-page=detail]:not([data-mobile-sheet=peek]) .journey-mobile-sheet{min-height:22px}
+ .journey-three[data-mobile-page=detail]:not([data-mobile-sheet=peek]) .journey-mobile-sheet{min-height:14px;padding-block:5px 0}
  .journey-three .journey-mobile-sheet-action,.journey-three .journey-mobile-chevron{display:none}
  .journey-three[data-mobile-page=detail]:not([data-mobile-sheet=peek]) .journey-mobile-sheet-row{display:none}
  .journey-three[data-mobile-sheet=peek]>aside{padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -74,14 +75,21 @@
  .journey-three[data-mobile-sheet=peek] .journey-mobile-sheet-summary{text-align:center}
  .journey-three .journey-route-list,.journey-three[data-mobile-page=list]>aside>:is(.journey-detail-tabs,.journey-detail-pane,.journey-parking-pane,.journey-visit-pane){display:none!important}
  .journey-three[data-mobile-page=list] .mobile-route-list,.journey-three[data-mobile-page=detail] .mobile-detail-head{display:grid;gap:8px}
- .journey-three .mobile-route-card{width:100%;display:grid;gap:4px;min-width:0;text-align:start;border:1px solid #d5ded8;border-radius:14px;background:white;color:#17241a;padding:12px}
- .journey-three .mobile-route-card:first-child{background:#f5faf3;border-color:#559248}
+ .journey-three .mobile-route-row{min-width:0;border:1px solid #d5ded8;border-radius:14px;background:white}
+ .journey-three .mobile-route-row:first-child{background:#f5faf3;border-color:#559248}
+ .journey-three .mobile-route-row .mobile-route-card{width:100%;display:grid;gap:4px;min-width:0;text-align:start;border:0;border-radius:inherit;background:transparent;color:#17241a;padding:12px}
+ .journey-three .mobile-route-row:has(>.mobile-transfer) .mobile-route-card{padding-bottom:3px}
+ .mobile-route-row>.mobile-transfer{padding:0 12px 8px}
+ .route-result>.mobile-transfer{margin-top:-7px;padding:0 16px 8px;border:1px solid #e0e6e1;border-top:0;border-radius:0 0 12px 12px;background:white}
+ .route-result>.journey-summary-card:has(+.mobile-transfer){border-bottom:0;border-radius:12px 12px 0 0;padding-bottom:3px}
+ .route-result>.journey-summary-card[aria-pressed=true]+.mobile-transfer{background:#f0f6f1;border:2px solid #4f8f69;border-top:0}
  .mobile-card-label{font-weight:700;color:#175fa8}
- .mobile-route-card:first-child .mobile-card-label{color:#27672b}
+ .mobile-route-row:first-child .mobile-card-label{color:#27672b}
  .route-planner .journey-summary-card:has(>.mobile-trip)>:not(.journey-summary-top,.mobile-trip,.journey-bike-flags){display:none}
  .route-planner .journey-summary-card>.mobile-trip,.mobile-trip{display:grid;gap:6px;min-width:0}
  .mobile-trip-metrics,.mobile-chain,.mobile-segment,.mobile-chain-leg{display:flex;align-items:center;gap:5px}
  .mobile-trip-metrics strong{font-size:24px;line-height:1.25}
+ .mobile-trip>.mobile-movement-label{font-weight:650;color:#526358;margin-bottom:-5px}
  .mobile-distance{margin-inline-start:6px;border-inline-start:1px solid #858e87;padding-inline-start:10px;font-weight:650;font-size:15px}
  .mobile-gauge{display:block;max-width:100%;overflow-x:auto;scrollbar-width:thin}
  .mobile-gauge-track{display:flex;width:max-content;min-width:100%;border-radius:7px;overflow:hidden}
@@ -90,23 +98,39 @@
   background:#477b37;color:white;font-weight:700;padding:3px 5px;font-size:12px;white-space:nowrap;
  }
  .mobile-segment[data-mode=walk]{background:#e7efdf;color:#233718}
- .mobile-segment[data-mode=wait]{background:var(--j-wait,#eceae4);color:#4d4a42}
  .mobile-segment[data-mode=rail]{background:var(--j-rail,#4277d5)}
  .mobile-segment[data-mode=subway]{background:var(--j-subway,#2f7a52)}
  .mobile-segment[data-mode=shuttle]{background:var(--j-shuttle,#a85312);color:#fff}
  .mobile-trip svg{width:16px;height:16px;flex:none}
  .mobile-segment svg{width:14px;height:14px}
- .mobile-clock{position:relative;box-sizing:border-box;width:13px;height:13px;border:1.5px solid;border-radius:50%;flex:none}
- .mobile-clock::before{content:'';position:absolute;left:4px;top:2px;width:3px;height:3px;border:solid;border-width:0 0 1.5px 1.5px}
  .mobile-chain{flex-wrap:wrap;gap:4px 7px;font-size:13px}
  .mobile-chain-arrow{color:#61715f}
  .mobile-alighting-walk{color:#214d31;font-weight:700}
  .journey-three .journey-final-walk .journey-original-step{display:none}
  .journey-three .journey-final-walk .mobile-alighting-step{display:inline}
  .route-planner .journey-long-wait,.route-planner .journey-card-action:has(>.journey-recalc[hidden]){display:none}
- .mobile-trip small{font-size:12px}.mobile-bus{color:#316239}
+ .mobile-trip small,.mobile-transfer{font-size:12px}.mobile-bus{color:#316239}
+ .mobile-transfer{display:block;color:#33463a}
+ .mobile-detail-head+.mobile-transfer{display:none}
+ .journey-three[data-mobile-page=detail] .mobile-detail-head+.mobile-transfer{display:block}
+ .mobile-transfer>summary{display:flex;align-items:center;gap:5px;min-height:32px;width:fit-content;cursor:pointer;list-style:none}
+ .mobile-transfer>summary::-webkit-details-marker{display:none}
+ .mobile-transfer>summary:focus-visible{outline:2px solid #467658;outline-offset:2px}
+ .mobile-transfer-mark{display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid;border-radius:50%;color:#825419;font-weight:750}
+ .mobile-transfer-row{display:grid;gap:3px;padding:6px 0;border-top:1px solid #dce7dd}
+ .mobile-transfer-row small{font-size:inherit}
+ .journey-walk-help{grid-column:1/-1}
+ .journey-mobile-walk-help{display:block}
+ .journey-three .journey-timeline>li.journey-mobile-no-walk-shape>.travel-step-control{display:none}
+ .journey-three .journey-timeline>li.journey-mobile-no-walk-shape>.travel-step-text{display:block}
+ .journey-three .journey-timeline>li.journey-wait-step{display:none}
+ .journey-mobile-transfer-board>.journey-live-status[data-live=true]{display:none}
+ .journey-mobile-transfer-board:has(>.journey-live-status[data-live=true])>.mobile-planned-board{display:block}
+ .mobile-separate-guide{margin:4px 0;padding-inline-start:22px;list-style:decimal}
+ .mobile-separate-guide>li{min-height:0;padding:3px 0;border:0}
+ .mobile-separate-guide>li::before{display:none}
  .journey-three[data-mobile-page=detail] .mobile-detail-head{grid-template-columns:44px minmax(0,1fr);align-items:center;gap:2px 5px}
- .mobile-detail-head .mobile-trip{grid-column:1/-1}
+ .mobile-detail-head .mobile-trip{grid-column:1/-1;margin-top:-2px}
  .travel-viewer .mobile-detail-head>button.mobile-back{
   display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;
   background:none;border:0;box-shadow:none;color:#215542;
@@ -129,19 +153,19 @@
   width:9px;height:9px;border-radius:50%;background:#4d9b3a;
  }
  .journey-three .journey-timeline .journey-depart>.journey-place-action::before{background:#1761bb}
+ .journey-three .journey-detail-pane>.travel-card>details:has(>.journey-timeline){margin-block:0;padding-block:0}
  .journey-three .journey-detail-pane>.travel-card>details:has(>.journey-timeline)>summary{display:none}
+ .journey-three .journey-detail-pane .journey-timeline{margin-block:4px 0}
  .journey-three .journey-dep-stops{background:#f2f6ee;border-radius:8px;padding-inline:8px}
- .journey-three .leaflet-top.leaflet-right{display:flex;flex-direction:column;align-items:end}
- .journey-three .leaflet-top.leaflet-right>.journey-locate{order:-1;margin:10px 10px 0}
- .journey-three.journey-editing .route-viewer-form>.route-search{display:block}
+ :is(.journey-three,.journey-walk-view) .leaflet-top.leaflet-right{display:flex;flex-direction:column;align-items:end}
+ :is(.journey-three,.journey-walk-view) .leaflet-top.leaflet-right>.journey-locate{order:-1;margin:10px 10px 0}
 }
 @media(max-width:850px){
- .journey-three.journey-mobile-edit:not(.journey-editing) .route-viewer-form>.route-search{display:none}
  .journey-three[data-mobile-page=empty] .route-viewer-form>:is(.route-status,.route-result){display:block}
  .journey-three[data-mobile-page=empty] .mobile-detail-head{display:none}
 }
 @media(max-width:850px){
- .journey-three .leaflet-control-container .journey-locate{pointer-events:auto}
+ :is(.journey-three,.journey-walk-view) .leaflet-control-container .journey-locate{pointer-events:auto}
 }
 
 @media(max-width:850px){

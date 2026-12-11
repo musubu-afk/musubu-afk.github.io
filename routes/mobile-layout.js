@@ -1,4 +1,4 @@
-import {element,mobileSummary,updateMobileSummary} from './mobile-cards.js?v=u20';
+import {element,mobileSummary,mobileTransferDisclosure,updateMobileSummary} from './mobile-cards.js?v=u21';
 // Reuse the original route form and route details in a responsive, map-first layout.
 const states=['peek','half','full'];
 export function sheetTarget(state,direction){
@@ -33,18 +33,27 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
  let lastButton=0;
  back.onclick=()=>{detail=false;setState('half');paint();list.querySelectorAll('button')[lastButton]?.focus({preventScroll:true});panel.scrollTop=0;};
  const cards=routeOptions.map((route,n)=>{
+  const row=element('article','mobile-route-row');
+  const disclosure=mobileTransferDisclosure(route,q,t,routeInfo(route,q,t));
   const card=element('button','mobile-route-card');card.type='button';
   card.append(element('span','mobile-card-label',t(n?'alternative':'primaryRoute')));
   card.onclick=()=>{detail=true;lastButton=n;state='full';if(n!==index){onOption(n);return;}paint();panel.scrollTop=0;back.focus({preventScroll:true});};
-  list.append(card);return card;
+  row.append(card);
+  if(disclosure)row.append(disclosure);
+  list.append(row);
+  return {card,hasDisclosure:!!disclosure};
  });
  lastButton=index;
+ const selected=routeOptions[index];
+ const detailTransfer=selected&&mobileTransferDisclosure(selected,q,t,routeInfo(selected,q,t));
+ if(detailTransfer)detailHead.after(detailTransfer);
  function draw(now=Date.now()){
    if(!media.matches)return;
    routeOptions.forEach((route,n)=>{
-    const summary=mobileSummary(route,q,t,routeInfo(route,q,t,now),arrivalCache,now);
+    const info=routeInfo(route,q,t,now),{card,hasDisclosure}=cards[n];
+    const summary=mobileSummary(route,q,t,info,arrivalCache,now,hasDisclosure);
     if(n===index)updateMobileSummary(detailHead,summary.cloneNode(true));
-    updateMobileSummary(cards[n],summary);
+    updateMobileSummary(card,summary);
    });
  }
  const credit=panel.querySelector('.journey-detail-pane .journey-credit-line');

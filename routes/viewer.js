@@ -3,7 +3,8 @@ import {placePopup,PICK_PIN} from './route-map-style.js?v=u11';
 import {pickCandidate,viewerState} from './pick-state.js?v=u11';
 import {scheduled} from './live-arrivals.js?v=u14';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
-import {mobileJourneyLayout} from './mobile-layout.js?v=u20';
+import {mobileJourneyLayout} from './mobile-layout.js?v=u21';
+import {mobileMapRoute} from './mobile-transit.js?v=u21';
 import {googleMap} from './google-map.js?v=u13';
 import {naverMap} from './naver-map.js?v=u13';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
@@ -16,7 +17,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   close.className='p2-viewer-close';close.type='button';close.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 4 16 16m0-16L4 20"/></svg>';
   options=options||[];index=index??0;
   const title=point?point.name:q.origin.name+' → '+q.destination.name;
-  dlg.className='travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
+  dlg.className=standalone?'travel-viewer journey-walk-view':'travel-viewer';dlg.setAttribute('aria-label',t('full'));close.setAttribute('aria-label',t('close'));
   const home=el('button','MUSUBU');home.className='journey-home';home.title=t('home');home.setAttribute('aria-label',t('home'));home.onclick=()=>{const url=new URL(window.location.href);url.searchParams.set('view','home');url.hash='story';dlg.close();window.location.assign(url.href);};header.append(home,el('strong',t(standalone?'separateWalk':'viewerTitle')),close,el('small',title));
   const heading=el('h3',title);panel.append(heading);
   if(content)panel.append(content);
@@ -31,14 +32,15 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const provider=chooseJourneyMap(regionId,routeProvider,config);
   canvas.dataset.mapProvider=provider;canvas.dataset.mapState='loading';
   const report=(actual,state,reason='')=>{if(!dlg.open)return;canvas.dataset.mapProvider=actual;canvas.dataset.mapState=state;onMapStatus?.({expected:provider,actual,state,reason});};
-  const mq=q||{origin:point,destination:point,region:regionId,lang},mr=r||{geometry:null,legs:[]};
+  const mq=q||{origin:point,destination:point,region:regionId,lang};
+  const mr=r&&q?.mode==='transit'&&matchMedia('(max-width:850px)').matches?mobileMapRoute(r):r||{geometry:null,legs:[]};
   const routePlaceIds=new Set([q?.origin,q?.destination].map(p=>p?.placeId||(p?.edited?null:p?.id)));
   const places=q&&!standalone?nearbyPlaces(regionId,lang,t,parkingInfo?.lots).filter(p=>!routePlaceIds.has(p.key)):[];
   const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
   function initLeaflet(){
     if(!dlg.open)return;
     canvas.replaceChildren();
-    map=point?makeMap(canvas,point,lang):routeMap(canvas,q,r,t,places);
+    map=point?makeMap(canvas,point,lang):routeMap(canvas,q,mr,t,places);
     if(point&&!point.mute)window.L.marker([point.lat,point.lng],{icon:lfPickIcon(),interactive:false,keyboard:false}).addTo(map);
     map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
     const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);

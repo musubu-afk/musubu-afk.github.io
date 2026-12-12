@@ -45,7 +45,9 @@ test('mobile display keeps all five moving segments, short bus labels, and sched
   ]);
   const chain=child(result,'mobile-chain');
   assert.equal(textOf(chain),'→802→→307→하차 후 도보');
-  assert.equal(chain.childNodes.filter(n=>n.className?.split(' ').includes('mobile-chain-leg')).length,5);
+  assert.equal(chain.childNodes.length,5);
+  assert.ok(chain.childNodes.every(group=>group.className==='mobile-chain-group'&&group.childNodes.at(-1).className.split(' ').includes('mobile-chain-leg')));
+  assert.equal(chain.childNodes.slice(1).filter(group=>group.childNodes[0].className==='mobile-chain-arrow').length,4);
   assert.match(textOf(result),/이동시간1시간 21분/);
   assert.match(textOf(result),/18:22 도착 예정/);
   assert.doesNotMatch(textOf(result), /보건소|부적|대기/);

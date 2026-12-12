@@ -34,7 +34,9 @@ export function createRouteCache({ ttl = ROUTE_TTL_MS, max = 30, now = () => Dat
   // stops when nobody is waiting any more (after the current task, so a remount can join it).
   function fetch(q, run, { signal, refresh = false } = {}) {
     if (signal?.aborted) return Promise.reject(abortError());
-    const key = routeKey(q);
+    // A simultaneous search for another departure must not inherit this itinerary.
+    const key = q.mode === 'transit' && q.timeMode === 'depart'
+      ? JSON.stringify([routeKey(q),q.departureTime]) : routeKey(q);
     if (refresh) store.delete(key);
     else {
       const hit = fresh(key);

@@ -3,7 +3,7 @@ import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
 import {liveRecord} from './departures.js?v=dep8';
-import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u22';
+import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u23';
 
 const copy={
  ko:['다음 버스 도착시간','실시간 도착정보 확인 불가','이동시간','평균 이동시간'],
@@ -106,14 +106,15 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
    if(!transit||seconds===0)continue;
    const after=finalWalk.includes(leg);
    if(after&&addedFinalWalk)continue;
+   const group=element('span','mobile-chain-group');
    if(summary.childNodes.length){
      const arrow=element('span','mobile-chain-arrow','→');
-     arrow.setAttribute('aria-hidden','true');summary.append(arrow);
+     arrow.setAttribute('aria-hidden','true');group.append(arrow);
    }
    const name=element('span',after?'mobile-chain-leg mobile-alighting-walk':'mobile-chain-leg',after?alightingWalkLabel(q.lang):routeName);
    if(after)addedFinalWalk=true;
    else{name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;}
-   name.prepend(icon());summary.append(name);
+   name.prepend(icon());group.append(name);summary.append(group);
  }
  if(track.childNodes.length){gauge.append(track);box.append(gauge);}
  if(summary.childNodes.length)box.append(summary);

@@ -66,6 +66,7 @@ test('bike cautions on the map: real ORS steps add up to the totals, separate ru
   assert.equal(push.runs.length,3);
   assert.deepEqual(push.runs.map(r=>r.legs),[[0,1],[24],[26,27,28,29,30]]);
   assert.deepEqual(push.runs.map(r=>r.distanceM),[48.8,16.5,383.6]);
+  assert.deepEqual(push.runs.map(r=>r.durationS),push.runs.map(r=>r.legs.reduce((sum,i)=>sum+ors.legs[i].durationS,0)));
   // Ridden footway and push are not counted twice (no step in both).
   const both=footway.runs[0].legs.filter(i=>push.runs.some(r=>r.legs.includes(i)));assert.deepEqual(both,[]);
   // Coordinates are the route's own points: every run point is a point of the route steps.
@@ -87,11 +88,22 @@ test('bike cautions: no position when the marked steps do not match the total (m
   // A gap of one unmarked step starts a new run (never joined across).
   const gap={legs:[{distanceM:10,cautions:['steps'],geometry:[[0,0],[0,1]]},{distanceM:10,geometry:[[0,1],[0,2]]},{distanceM:10,cautions:['steps'],geometry:[[0,2],[0,3]]}]};
   assert.equal(cautionRuns(gap,'steps').length,2);
+  const disjoint={legs:[
+    {distanceM:10,durationS:8,cautions:['footway'],push:true,geometry:[[0,0],[0,1]]},
+    {distanceM:10,cautions:['footway'],push:true,geometry:[[2,2],[2,3]]}
+  ]};
+  assert.deepEqual(cautionRuns(disjoint,'push').map(run=>[run.coordinates,run.durationS]),
+    [[[[0,0],[0,1]],8],[[[2,2],[2,3]],null]]);
+
 });
 
 test('visit bike status requires verified facilities or explicit absence',()=>{
   const ohori=bikeParking['ceb3134d-f2f8-4203-b3ac-4df8a935edd0'];
   assert.deepEqual(bikeVisitStatus(ohori),{share:null,park:'bicycleParkingYes'});
+  const lot=ohori.lots[0];
+  assert.deepEqual([lot.lat,lot.lng,lot.fee,lot.hours.ko],
+    [33.590104206526526,130.37925578870835,'paid','24시간']);
+  assert.equal(lot.detailsUrl,'https://chari-angels.com/map/ohorikoen/');
   assert.deepEqual(bikeVisitStatus(undefined),{share:null,park:null});
   assert.deepEqual(bikeVisitStatus({lots:[]}),{share:null,park:null});
   assert.equal(bikeVisitStatus(undefined,{name:'verified nearby port'}).share,'shareYes');
@@ -115,7 +127,7 @@ test('source: departure box, sources tip, timeline-list fix and map reuse are wi
   // The bike lists were caught by the step-timeline grid rules (0,2,1 over 0,1,1): reset with equal specificity, later.
   assert.match(css,/\.journey-three \.travel-card \.journey-bike li\{display:block;grid-template-columns:none/);
   assert.match(naver,/const naverCache=new Map\(\)/);assert.doesNotMatch(naver,/map\?\.destroy\?\.\(\);host\.remove\(\)/);
-  assert.match(viewer,/showEndpoints/);assert.match(viewer,/fitRoute:\(\)=>reset\(\)/);
+  assert.match(viewer,/showEndpoints/);assert.match(viewer,/fitRoute:resetSections/);assert.match(viewer,/journey-section-reset/);
   // The map before a search is not hidden on PC (the editing rule of 9.1 hid the canvas).
   assert.match(css,/journey-editing/);
 });

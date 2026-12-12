@@ -1,4 +1,4 @@
-import {parkingProfile} from './parking.js?v=fukuoka-access1';
+import {parkingProfile} from './parking.js?v=u23';
 const words = (ko, ja, en) => ({ko, ja, en});
 const source = (url, fields, checked='2026-12-01') => ({url, fields, checked});
 const province = 'https://tour.chungnam.go.kr/prog/trsrcn/kor/sub02_01_02/view.do?trsrcnNo=';
@@ -23,9 +23,11 @@ export const sites = {
     parking:words('북문2주차장 부적면 신풍리 824 · 남문주차장 가야곡면 종연리 148-4',
       '北門第2駐車場（부적면 신풍리 824）、南門駐車場（가야곡면 종연리 148-4）。',
       'North Gate lot 2: 824 Sinpung-ri, Bujeok-myeon. South Gate lot: 148-4 Jongyeon-ri, Gayagok-myeon.'),
+    // TAGO arrival nodes in travel order: 419 via Konyang/Waya-ri and 307 via the military museum.
+    // ORS walking estimates to the same north entrance as routes/access-points.js, checked 2026-12-12.
     transitStops:[
-      {line:words('419번','419番','Bus 419'),name:words('탑정호 정류장','タプチョンホ停留所','Tapjeongho stop')},
-      {line:words('307번','307番','Bus 307'),name:words('신풍리 정류장','シンプンリ停留所','Sinpung-ri stop')}
+      {line:words('419번 버스','419番バス','Bus 419'),name:words('탑정호 정류장','タプチョンホ停留所','Tapjeongho stop'),walkMinutes:12,walk:{provider:'ors',stopId:'TSB290000880',lat:36.177102,lng:127.1593501,distanceM:961.4,durationS:692.2,bridge:true}},
+      {line:words('307번 버스','307番バス','Bus 307'),name:words('신풍리 정류장','シンプンリ停留所','Sinpung-ri stop'),walkMinutes:28,walk:{provider:'ors',stopId:'TSB290000586',lat:36.188667,lng:127.174923,distanceM:2335,durationS:1681.2}}
     ],
     parkingLots:[
       {name:words('북문2주차장','北門第2駐車場','North Gate lot 2'),address:'부적면 신풍리 824'},
@@ -37,6 +39,9 @@ export const sites = {
     note:words('비나 강풍으로 통행이 제한될 수 있어요.', '雨や強風で通行が制限される場合があります。', 'Access may be restricted in rain or strong winds.'),
     sources:[source('https://nlms.nonsan.go.kr/tapjeong/html/sub02/020101.html',['scope','schedule','fee','note']),
       source('https://nlms.nonsan.go.kr/tapjeong/html/sub02/0202.html',['parking','transit'],'2026-12-02'),
+      source('https://www.data.go.kr/data/15098529/openapi.do',['transitStops:stopId','transitStops:coordinates'],'2026-12-12'),
+      source('https://openrouteservice.org/',['transitStops:walkDistance','transitStops:walkMinutes'],'2026-12-12'),
+      source('https://www.openstreetmap.org/node/9054780178',['transitStops:destination'],'2026-12-12'),
       source('https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=12e1ebe1-d066-4cc6-aca9-b5589b8e541f',['duration']),
       source('https://english.visitkorea.or.kr/svc/contents/contentsView.do?menuSn=351&vcontsId=34223',['address'])]
   },

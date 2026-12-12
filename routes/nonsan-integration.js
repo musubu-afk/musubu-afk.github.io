@@ -4,8 +4,8 @@ export const reviewIndependentLayers = false;
 let loading;
 export function loadNonsan(){
   if (!loading) loading = Promise.all([
-    import('./nonsan-network.js?v=ni1'),
-    import('./nonsan-transit.js?v=ni1'),
+    import('./nonsan-network.js?v=ni2'),
+    import('./nonsan-transit.js?v=ni2'),
     fetch(new URL('./data/nonsan/catalog.json?v=ni1',import.meta.url)).then(r=>{
       if (!r.ok) throw Error('catalog unavailable');
       return r.json();
@@ -64,13 +64,7 @@ export async function referenceForFailure(q,result,{signal,load=loadNonsan}={}){
     if(signal?.aborted||!found.reference?.length)return null;
     // Keep the reference display bounded even for a large city-centre intersection.
     const items=found.reference.slice(0,3).map(x=>x.rides.map(leg=>{
-      const p=network.patterns.get(leg.pattern);
-      const rows=days.map(day=>network.terminalHours(leg.routeId,day)).filter(h=>h&&days.includes(h.day));
-      const windows=rows.filter((h,i)=>!i||h.day!=='매일').flatMap(h=>{
-        const terminal=p.start===0?h.start:h.turnaround;
-        const name=network.stops.get(terminal?.stopId)?.name;
-        return name&&terminal.first&&terminal.last?[{name,day:h.day,first:terminal.first,last:terminal.last,back:p.start!==0}]:[];
-      });
+      const windows=network.schedule.windows(leg.pattern).map(h=>({...h,name:network.stops.get(h.stopId).name}));
       return {...leg,board:network.stops.get(leg.board).name,alight:network.stops.get(leg.alight).name,windows};
     }));
     return {items,checked};

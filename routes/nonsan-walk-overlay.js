@@ -1,7 +1,7 @@
 // Google geometry and schedules stay in the original response. Only locally verified TAGO
 // coordinates and MUSUBU endpoints are sent to ORS. No provider data is persisted here.
 import {detailedWalk} from './mobile-transit.js?v=u23';
-import {loadNonsan,matchBus} from './nonsan-integration.js?v=ni1';
+import {loadNonsan,matchBus} from './nonsan-integration.js?v=ni2';
 import {busQuery} from './stops.js?v=ni1';
 
 const distance=(a,b)=>Math.hypot((a.lng-b.lng)*111320*Math.cos((a.lat+b.lat)*Math.PI/360),(a.lat-b.lat)*111320);

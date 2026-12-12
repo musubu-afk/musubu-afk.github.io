@@ -1,4 +1,4 @@
-import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=ni1';
+import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=ni2';
 import {busQuery,stopDisclosure} from './stops.js?v=ni1';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
@@ -15,9 +15,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=ni1';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=ni2';
 import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
-import {openViewer} from './viewer.js?v=ni1';
+import {openViewer} from './viewer.js?v=ni2';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=ni1';
 import {labels} from './labels.js?v=ni1';

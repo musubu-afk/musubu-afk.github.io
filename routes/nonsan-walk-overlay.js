@@ -1,7 +1,8 @@
 // Google geometry and schedules stay in the original response. Only locally verified TAGO
 // coordinates and MUSUBU endpoints are sent to ORS. No provider data is persisted here.
 import {detailedWalk} from './mobile-transit.js?v=u23';
-import {nonsanBusSegments} from './nonsan-walk-stops.js?v=nw1';
+import {loadNonsan,matchBus} from './nonsan-integration.js?v=ni1';
+import {busQuery} from './stops.js?v=ni1';
 
 const distance=(a,b)=>Math.hypot((a.lng-b.lng)*111320*Math.cos((a.lat+b.lat)*Math.PI/360),(a.lat-b.lat)*111320);
 const fromShape=([lng,lat]=[])=>({lng,lat});
@@ -15,6 +16,11 @@ const samePoint=(a,b,margin)=>point(a)&&point(b)&&distance(a,b)<=margin;
 
 function matchStop(leg,side,lang,catalog){
   if(leg?.mode!=='bus')return null;
+  if(!Array.isArray(catalog)){
+    const match=catalog&&matchBus(catalog,{...busQuery(leg),routeId:leg.routeId},lang);
+    return match?catalog.stops.get(match[side]):null;
+  }
+  // Legacy fixtures only. The viewer never falls back to hand-written pairs.
   const a=fromShape(leg.boardPoint||[]),b=fromShape(leg.alightPoint||[]);
   const matches=catalog.filter(s=>s.line===lineNumber(leg.label)&&
     (lang!=='ko'||(normal(s.board.name)===normal(leg.board)&&normal(s.alight.name)===normal(leg.alight)))&&
@@ -29,7 +35,7 @@ function secondsBetween(start,end){
   return Number.isFinite(duration)?duration:null;
 }
 
-export function nonsanWalkJobs(q,route,catalog=nonsanBusSegments){
+export function nonsanWalkJobs(q,route,catalog){
   if(q.region!=='nonsan'||q.mode!=='transit'||route.provider!=='google')return [];
   const legs=route.legs||[];
   const safeDestination=point(q.destination)&&anchorId.test(q.destination.id)&&!q.destination.edited;
@@ -64,18 +70,21 @@ function paced(run,signal){
 // opts.walk is the existing authenticated ORS path through the page cache. max bounds one option,
 // and editing or switching a route aborts that option's queued and in-flight work.
 export async function resolveNonsanWalk(q,route,{walk,signal,catalog,run=paced,max=4}={}){
+  if(signal?.aborted||!nonsanWalkJobs(q,route).length)return {segments:[],unresolved:0,mismatched:0};
+  if(!catalog)catalog=await loadNonsan().then(x=>x.network).catch(()=>null);
   const jobs=nonsanWalkJobs(q,route,catalog),segments=[];
-  let unresolved=0,mismatched=0,attempts=0;
+  let unresolved=0,mismatched=0,attempts=0,blocked=false;
   for(const job of jobs){
     if(signal?.aborted)break;
     if(!point(job.from)||!point(job.to)){unresolved++;continue;}
     if(samePoint(job.from,job.to,8))continue;
-    if(attempts>=max){unresolved++;continue;}
+    if(blocked||attempts>=max){unresolved++;continue;}
     attempts++;
     const pin=p=>({lat:p.lat,lng:p.lng,kind:'pin'});
     const query={...q,mode:'walk',origin:pin(job.from),destination:{...pin(job.to),id:q.destination.id},via:[]};
     const r=await run(()=>walk(query,signal),signal).catch(()=>null);
     if(signal?.aborted)break;
+    if(!r||['quota','visitor_quota','provider_auth','not_configured','unavailable','upstream'].includes(r.reason))blocked=true;
     if(!r?.ok||r.provider!=='ors'||!(r.durationS>0)||!detailedWalk({geometry:r.geometry,confirmedBy:'ors'})||
        !samePoint(fromShape(r.geometry[0]),job.from,45)||!samePoint(fromShape(r.geometry.at(-1)),job.to,45)){
       unresolved++;continue;

@@ -1041,7 +1041,7 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .route-planner .travel-preview-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .route-planner .travel-preview-actions .travel-preview-select{flex:1;background:#2E7D4F;color:#fff;border-color:#2E7D4F;font-weight:600;min-height:40px}
 /* In the full-screen view the form shows only failure aids from the card area (JR/bus card, bike notes). */
-.route-viewer-form>.route-result>:not(.journey-rail-primary):not(.journey-bike-blocked){display:none!important}
+.route-viewer-form>.route-result>:not(.journey-rail-primary):not(.journey-bike-blocked):not(.nonsan-reference){display:none!important}
 /* 1.1 bike card: short caution lines, visible rental rates, bike-share ports (verified only) */
 .journey-caution-item>.journey-caution-sub,.journey-caution>.journey-caution-sub{display:block;margin:1px 0 0;font-size:12.5px;color:#6b5320}
 .journey-bike-fee{display:grid;gap:2px}
@@ -1110,3 +1110,8 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .route-planner .journey-bike-parking,.travel-viewer .journey-bike-parking{display:grid;gap:4px;padding:10px 12px;border:1px solid #d9e3dc;border-radius:12px;background:white}
 .route-planner .journey-park-row,.travel-viewer .journey-park-row{display:grid;gap:2px;padding-top:4px}
 .route-planner .journey-park-note,.travel-viewer .journey-park-note{color:#5a665e}
+
+.route-result>.nonsan-reference{font-size:.9rem;line-height:1.55;overflow-wrap:anywhere;max-height:32vh;overflow:auto;padding:4px 0;color:#304b3d}
+.nonsan-reference details{border-top:1px solid #dee7df;padding:5px 0}
+.nonsan-reference summary{cursor:pointer;padding:6px 0;font-weight:600}
+.nonsan-reference a{font-size:.8rem;color:inherit}

@@ -1,11 +1,12 @@
-import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=nw1';
+import {reviewIndependentLayers} from './nonsan-integration.js?v=ni1';
+import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=ni1';
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u23';
 import {placePopup,PICK_PIN,bicycleParkingIcon,parkingFactList} from './route-map-style.js?v=u23';
 import {pickCandidate,viewerState} from './pick-state.js?v=u11';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
-import {mobileJourneyLayout} from './mobile-layout.js?v=nw1';
+import {mobileJourneyLayout} from './mobile-layout.js?v=ni1';
 import {mobileMapRoute} from './mobile-transit.js?v=u23';
-import {googleMap} from './google-map.js?v=nw1';
+import {googleMap} from './google-map.js?v=ni1';
 import {naverMap} from './naver-map.js?v=u23';
 import {chooseJourneyMap,canFallback} from './map-provider.js?v=journey-final1';
 import {makeMap,routeMap} from './map.js?v=u23';
@@ -51,7 +52,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     map.on('click',e=>{if(edit)selectPin(e.latlng,edit);});
   }
   const reviewWalk=walk&&provider==='google'&&!standalone&&q?.region==='nonsan'
-    &&new URLSearchParams(location.search).get('nonsanWalkReview')==='1'&&nonsanWalkJobs(q,r).length>0;
+    &&reviewIndependentLayers&&nonsanWalkJobs(q,r).length>0;
   let walkController,walkLegend;
   function stopIndependentWalk(){
     walkController?.abort();walkLegend?.remove();g?.setIndependentWalks?.([]);
@@ -68,7 +69,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     walkLegend.dataset.segments=segments.map(segment=>segment.role).join(' ');
     if(segments.length){
       walkLegend.append(el('strong',t('independentWalk')));
-      for(const [name,url] of [['openrouteservice · HeiGIT','https://openrouteservice.org/'],['© OpenStreetMap','https://www.openstreetmap.org/copyright'],['TAGO','https://www.data.go.kr/data/15098529/openapi.do']]){
+      for(const [name,url] of [['openrouteservice · HeiGIT','https://openrouteservice.org/'],['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'],['TS-BIS','https://www.tsbis.kr/'],['TAGO','https://www.data.go.kr/data/15098529/openapi.do']]){
         const ref=el('a',name);ref.href=url;ref.target='_blank';ref.rel='noopener noreferrer';walkLegend.append(ref);
       }
     }

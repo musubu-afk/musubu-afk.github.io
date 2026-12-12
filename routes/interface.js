@@ -1,8 +1,9 @@
-import {busQuery,stopDisclosure} from './stops.js?v=u15';
+import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=ni1';
+import {busQuery,stopDisclosure} from './stops.js?v=ni1';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
 import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
 import {loadNaverMaps} from './naver-map.js?v=u23';
-import {loadGoogleMaps} from './google-map.js?v=nw1';
+import {loadGoogleMaps} from './google-map.js?v=ni1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
 import {charichari,bikeCautions,bikeRuleSources,inRentalArea,metresText,splitUnderground} from './bike.js?v=opt5';
@@ -14,12 +15,12 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=nw1';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=ni1';
 import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
-import {openViewer} from './viewer.js?v=nw1';
+import {openViewer} from './viewer.js?v=ni1';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
-import {mountPointMap} from './point-map.js?v=nw1';
-import {labels} from './labels.js?v=nw1';
+import {mountPointMap} from './point-map.js?v=ni1';
+import {labels} from './labels.js?v=ni1';
 import {placeAliases,matchesQuery} from './place-names.js?v=fukuoka-search1';
 import {accessTarget,destinationPick,restoredDestination} from './access-points.js?v=opt6';
 import {rankResults,resultKind} from './search-rank.js?v=fukuoka-access2';
@@ -28,7 +29,7 @@ import {stepArrow,turnKind} from './directions.js?v=fukuoka-access1';
 import {routeInfo,sortedIndices,transitTravelSeconds,averageSegments,journeyTimes,tripTransfers,minutesText,timeLabel} from './summary.js?v=u11';
 import {createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v=u11';
 import {subwayRoute} from './subway-route.js?v=dep8';
-import {createRouteCache,routeKey} from './route-cache.js?v=opt5';
+import {createRouteCache,routeKey} from './route-cache.js?v=opt5-ni1';
 import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u23';
@@ -72,7 +73,11 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   const t=labels(lang), region=place.region, destination={id:place.id,name:window.MUSUBU_EXPLORE.view(place).name,lat:place.latitude,lng:place.longitude,address:window.MUSUBU_EXPLORE.view(place).address};
   if(region==='fukuoka')loadBikePorts().catch(()=>{}); // 2차 B-1: small static file, once per page
   const choices=places(region,lang),stopRequests=new Map();
-  function loadStops(bus){
+  async function loadStops(bus){
+    if(reviewIndependentLayers&&region==='nonsan'){
+      const local=await loadNonsan().then(({network})=>matchBus(network,bus,lang)).catch(()=>null);
+      if(local)return local;
+    }
     const key=JSON.stringify(bus);
     if(!stopRequests.has(key)){
       const request=window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-stops',region,bus}})
@@ -502,6 +507,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         if(provider==='google')loadGoogleMaps().catch(()=>{});
       }
       const walk=(w,signal)=>routeCache.fetch(w,s=>calculateRoute(w,{signal:s}),{signal}).then(x=>x.r);
+      if(q.region==='nonsan'&&q.mode==='transit'&&!reuse)loadNonsan().catch(()=>{}); // static index only, no location sent
       const ask=()=>routeCache.fetch(q,signal=>calculateRoute(q,{signal,walk}),{signal:controller.signal,refresh});
       let got=reuse?{r:reuse.r,cached:false,labelLang:reuse.labelLang}:await ask();
       if(ticket!==version)return;
@@ -836,6 +842,9 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       }else {
         status.textContent=t(r.reason==='destination'&&r.provider==='navitime'?'railDestination':['not_configured','provider_auth','quota','visitor_quota','address','private_origin','no_route','bike_underground','subway_none','subway_walk','subway_no_route'].includes(r.reason)?r.reason:'unavailable')+
           (r.reason==='bike_underground'&&underground.names.length?' ('+underground.names.join(', ')+')':'');
+        const reference=await referenceForFailure(q,r,{signal:controller.signal});
+        if(ticket!==version)return;
+        if(reference)output.append(referencePanel(reference,lang));
         if(r.reason==='bike_underground')output.append(node('p',t('bikeUndergroundHelp'),'journey-bike-blocked'));
         if(r.airportShuttle)output.append(node('p',t('airportShuttleHint'),'journey-bike-blocked'));
         if(q.region==='fukuoka'&&q.mode==='transit'&&['subway_none','subway_walk','subway_no_route'].includes(r.reason))output.append(railBox(q,t));

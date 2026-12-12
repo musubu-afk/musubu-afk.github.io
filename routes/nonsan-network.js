@@ -1,3 +1,4 @@
+import {createSchedule} from './nonsan-schedule.js?v=ni2';
 // Nonsan public stop index. Proximity is a candidate filter, never a walking route or duration.
 const rad = Math.PI / 180;
 export function metres(a, b) {
@@ -156,7 +157,7 @@ export function createNetwork(data) {
   // reviewed Korean service calendar. Do not project these times onto nearby stops.
   function terminalHours(routeId, dayClass) {
     const route = data.routes[routeId];
-    if (route?.status !== 'listed' || route.review) return null;
+    if (schedule.levels.get(routeId)?.level !== 'B') return null;
     const hours = route.hours.find(row => row[0] === '매일' || (dayClass && row[0] === dayClass));
     if (!hours) return null;
     const [day, count, first, last, backFirst, backLast, minHeadway, maxHeadway] = hours;
@@ -166,7 +167,8 @@ export function createNetwork(data) {
     return {day, count, start, turnaround, minHeadway, maxHeadway, timing:'terminal-only'};
   }
   const byLine = (id,number) => byStop.get(id)?.some(({pattern}) => pattern.number === String(number));
-  return {nearby, match, reference, terminalHours, patterns, stops, byLine};
+  const schedule = createSchedule(data,{patterns,stops});
+  return {nearby, match, reference, terminalHours, schedule, patterns, stops, byLine};
 }
 
 export function isWalk(edge) {

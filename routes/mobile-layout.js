@@ -1,4 +1,4 @@
-import {element,mobileSummary,mobileTransferDisclosure,updateMobileSummary} from './mobile-cards.js?v=ni1';
+import {element,mobileSummary,mobileTransferDisclosure,updateMobileSummary} from './mobile-cards.js?v=ni2';
 // Reuse the original route form and route details in a responsive, map-first layout.
 const states=['peek','half','full'];
 export function sheetTarget(state,direction){

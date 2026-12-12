@@ -1,4 +1,4 @@
-import {createNetwork, isWalk, metres} from './nonsan-network.js?v=ni1';
+import {createNetwork, isWalk, metres} from './nonsan-network.js?v=ni2';
 
 const DAY = 86400000;
 const iso = ms => new Date(ms).toISOString();
@@ -18,7 +18,7 @@ function connections(network, trips, start) {
   const midnight = Date.parse(kstDay(start) + 'T00:00:00+09:00');
   for (const trip of trips) {
     const pattern = network.patterns.get(trip.pattern);
-    if (!pattern || pattern.review || trip.verified !== true || !trip.source || !trip.service || !trip.id || !Array.isArray(trip.calls) || trip.calls.length < 2) continue;
+    if (!pattern || pattern.review || network.schedule.levels.get(pattern.routeId)?.level === 'D' || trip.verified !== true || !trip.source || !trip.service || !trip.id || !Array.isArray(trip.calls) || trip.calls.length < 2) continue;
     let lastOrder = pattern.start-1, lastTime = -1;
     const valid = trip.calls.every(call => {
       const good = Number.isInteger(call.order) && call.order > lastOrder && call.order <= pattern.end &&
@@ -107,7 +107,11 @@ export function planScheduled(network, query, {trips = [], walks = [], transferS
     if (from.pickup !== false && network.stops.has(from.stopId)) {
       for (const label of labels.get(from.stopId) || []) {
         if (label.at > edge.departure || label.rides > maxTransfers || label.run === run) continue;
-        addLabel(onboard, run, {...label, at:edge.departure, boarded:edge});
+        // Never rejoin another surviving fragment of the same incomplete service.
+        if (run.trip.fragmentOf && label.run?.day === run.day &&
+            label.run.trip.fragmentOf === run.trip.fragmentOf) continue;
+        // Past transfers do not affect onward boarding once on this vehicle.
+        addLabel(onboard, run, {...label, run, at:edge.departure, boarded:edge});
       }
     }
     if (to.dropoff === false || !network.stops.has(to.stopId)) continue;

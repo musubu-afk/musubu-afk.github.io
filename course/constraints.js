@@ -89,7 +89,10 @@ export function fitVisit(schedule, startDate, arrive, stay, solar = null) {
   }
   const anyLast = periods.some(p => p.last != null && minuteOfDay > p.last && minuteOfDay < p.close);
   const state = operatingState(sched, clock(minuteOfDay));
-  return {state, start: arrive, end: arrive + stay, wait: 0, issue: anyLast || state === 'admissionEnded' ? 'lastEntry' : 'closed'};
+  // The latest admission of the day (for "start N minutes earlier" suggestions).
+  const latest = periods.length ? periods.reduce((a, p) => (p.last ?? p.close) > (a.last ?? a.close) ? p : a) : null;
+  return {state, start: arrive, end: arrive + stay, wait: 0, issue: anyLast || state === 'admissionEnded' ? 'lastEntry' : 'closed',
+    close: latest ? toAbs(day, latest.close) : null, lastEntry: latest ? toAbs(day, latest.last ?? latest.close) : null};
 }
 
 // Whole-day status for recommendation filtering: 'open' | 'holiday' | 'confirm' | 'unknown' | 'always'

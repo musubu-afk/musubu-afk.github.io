@@ -48,5 +48,13 @@ export const research = [
   {place: '15450b80-c5a8-404f-9a23-3fd57acedae0', checked: CHECKED, field: 'stay',
     finding: '여행 매체는 역~유노츠보~긴린코 3~4시간, 역→긴린코 도보 10~20분으로 안내. 유후시 관광협회 공식 수치는 찾지 못함.',
     adopted: false, reason: 'MUSUBU 기본값 180분(basis musubu)으로만 사용. 오이타현이라 후쿠오카 당일 일정에 자동 포함하지 않음.',
-    urls: ['https://travel.rakuten.co.jp/mytrip/howto/yufuin-guide', 'https://rurubu.jp/andmore/spot/80040989']}
+    urls: ['https://travel.rakuten.co.jp/mytrip/howto/yufuin-guide', 'https://rurubu.jp/andmore/spot/80040989']},
+  // PHASE 03-B §10 (2026-12-13): official pages for 관촉사, 쌍계사, 선샤인랜드 could not be fetched from
+  // the work environment (DNS failure for nonsan.go.kr, nlms.nonsan.go.kr, tour.chungnam.go.kr,
+  // access.visitkorea.or.kr). No value was changed; the catalog states stay as they are.
+  ...['312e55ba-196c-4bc1-ad86-5f5bc5328cf3', 'ae611a9c-ec22-4fd6-8d3d-5e89fe473b58', '2887ef08-b1a8-4ac4-94fc-c4e742d22337'].map(place => ({
+    place, checked: '2026-12-13', field: 'schedule,fee,stay',
+    finding: '공식 페이지 재확인 시도 — 작업 환경의 네트워크에서 접속 불가(DNS 조회 실패).',
+    adopted: false, reason: '확인하지 못한 값은 바꾸지 않음. 관촉사 충돌(confirm)·쌍계사 일출~일몰(daylight)·선샤인랜드 운영기관 시간 유지.',
+    urls: ['https://www.nonsan.go.kr', 'https://nlms.nonsan.go.kr', 'https://tour.chungnam.go.kr']}))
 ];

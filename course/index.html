@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>MUSUBU 여행 코스 · 개발 미리보기</title>
-<link rel="stylesheet" href="course.css?v=c2">
+<link rel="stylesheet" href="course.css?v=c3">
 <style>body{margin:0;background:#f3f7f5}</style>
 </head>
 <body>
@@ -15,7 +15,7 @@
 <script type="module">
 // Standalone preview. No Supabase keys: places come from a dated snapshot. No route engine is
 // connected, so travel times stay unknown unless ?test=1 (fake TEST DATA, clearly marked).
-import {mountCoursePlanner} from './interface.js?v=c2';
+import {mountCoursePlanner} from './interface.js?v=c3';
 import {mockProvider} from './route-adapter.js';
 import {fromVisitForecast, weatherLookup} from './weather.js';
 const params = new URLSearchParams(location.search);
@@ -25,7 +25,7 @@ try { lang ||= pick(localStorage.getItem('musubu.language')); } catch {}
 lang ||= 'ko';
 const root = document.getElementById('course-root');
 try {
-  const snap = await (await fetch('data/places-snapshot.json?v=c2')).json();
+  const snap = await (await fetch('data/places-snapshot.json?v=c3')).json();
   const testMode = params.get('test') === '1';
   // TEST DATA ONLY (?test=1&weather=rain): a labelled fake forecast for tomorrow-style checks. Without it
   // the preview has no weather (the live page passes visit/weather.js forecasts, today and tomorrow only).

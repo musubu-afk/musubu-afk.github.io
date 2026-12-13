@@ -6,12 +6,12 @@
   color:var(--cp-text);max-width:1240px;margin:0 auto;padding-bottom:72px;line-break:strict;word-break:keep-all;overflow-wrap:anywhere;font-size:15px;line-height:1.5}
 .course-planner *{box-sizing:border-box}
 .course-planner :is(button,input,select){font:inherit;color:inherit}
-.course-planner :is(button,.cp-button){min-height:44px;border:0;background:var(--cp-mint);color:var(--cp-green);border-radius:12px;padding:8px 14px;cursor:pointer;font-weight:700}
-.course-planner :is(button,.cp-button):hover{filter:brightness(.97)}
+.course-planner :where(button,.cp-button){min-height:44px;border:0;background:var(--cp-mint);color:var(--cp-green);border-radius:12px;padding:8px 14px;cursor:pointer;font-weight:700}
+.course-planner :where(button,.cp-button):hover{filter:brightness(.97)}
 .course-planner button[disabled]{opacity:.45;cursor:not-allowed}
 .course-planner :is(button,input,select,summary,a,.cp-button):focus-visible{outline:3px solid #f1b84b;outline-offset:2px}
-.course-planner :is(input,select){min-height:44px;border:1px solid #cfdcd6;border-radius:12px;padding:8px 10px;background:#fff;max-width:100%;width:100%}
-.course-planner input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--cp-green);flex:none}
+.course-planner :where(input,select){min-height:44px;border:1px solid #cfdcd6;border-radius:12px;padding:8px 10px;background:#fff;max-width:100%;width:100%}
+.course-planner :where(input[type=checkbox]){width:22px;height:22px;min-height:0;accent-color:var(--cp-green);flex:none}
 .course-planner .cp-ghost{background:#fff;border:1px solid var(--cp-line);color:var(--cp-text)}
 .course-planner .cp-primary{background:var(--cp-green);color:#fff;padding:10px 20px;font-size:16px}
 .course-planner .cp-link{background:none;min-height:44px;padding:6px 4px;color:var(--cp-green2);text-decoration:underline;text-underline-offset:3px;font-weight:700}
@@ -85,6 +85,7 @@
 .cp-dot{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:50%;background:var(--cp-green);color:#fff;font-size:12px;font-weight:800;padding:0 4px}
 .cp-save-row{display:flex;gap:8px;margin-top:14px}
 .cp-save-row .cp-name{flex:1 1 auto;min-width:0}
+.cp-save-row button{flex:none;white-space:nowrap}
 .cp-autosave{min-height:1.2em}
 
 /* fixes */
@@ -227,8 +228,8 @@
 .cp-file{position:absolute;inset:0;opacity:0;cursor:pointer}
 
 /* small phones */
+@media (max-width:480px){ .cp-stats{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media (max-width:380px){
-  .cp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cp-cost-cats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .cp-row3{grid-template-columns:1fr 1fr}
   .cp-thumb{width:44px;height:44px}

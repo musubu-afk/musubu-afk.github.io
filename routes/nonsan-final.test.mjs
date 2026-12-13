@@ -204,6 +204,13 @@ test('the course adapter leaves a Fukuoka interval shuttle unconfirmed',()=>{
   const check=courseTiming(r,{...q,region:'fukuoka'},{now,serviceVerified:true,arrivalVerified:true});
   assert.equal(check.valid,false);
   assert.equal(check.source,'fukuoka-subway');
+  const rail=(a,b)=>({...bus(a,b),mode:'rail'});
+  const route={...r,legs:[rail(4,15),walk,rail(24,29)],leaveAt:time(1),arrivalAt:time(29)};
+  const result=courseTiming(route,{...q,region:'fukuoka'},{now});
+  assert.equal(result.transferWaitS,240);
+  assert.equal(result.waitS,480);
+  const broken={...route,legs:[rail(4,15),walk,rail(19,29)]};
+  assert.equal(courseTiming(broken,{...q,region:'fukuoka'},{now}).arrivalAt,null);
 });
 
 test('bounded reference panel matches unrestricted order after known cancellations',async()=>{

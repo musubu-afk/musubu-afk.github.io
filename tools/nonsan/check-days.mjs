@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {createNetwork} from '../../routes/nonsan-network.js';
 import {terminalPlan} from '../../routes/nonsan-day.js';
-import {cityClocks} from '../../routes/nonsan-clocks.js';
+import {cityClocks} from '../../.github/review/nonsan/nonsan-clocks.js';
 const net=createNetwork(JSON.parse(readFileSync(new URL('../../routes/data/nonsan/catalog.json',import.meta.url))));
 const origins=[...net.patterns.values()].filter(p=>!p.start);
 for(const date of ['2026-12-14','2026-12-19','2026-12-20','2026-12-25','2027-05-03']){

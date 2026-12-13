@@ -8,7 +8,7 @@ import {routePaths} from './route-map-style.js';
 
 const load = name => JSON.parse(readFileSync(new URL('./data/nonsan/'+name+'.json',import.meta.url)));
 const data = load('catalog');
-const city = load('municipal');
+const city = JSON.parse(readFileSync(new URL('../.github/review/nonsan/municipal.json',import.meta.url)));
 const network = createNetwork(data);
 const routes = Object.values(data.routes);
 const id = suffix => 'TSB29000'+suffix;

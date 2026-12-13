@@ -6,8 +6,9 @@
 //         'unavailable'       nothing can be stated
 // A field that a source does not give stays null and is not shown; nothing is filled in by guessing.
 // Countdowns are computed in the browser from the stored times: refreshing them never calls a service.
-import {legDepartures,nextServiceDate,jstDate} from './fukuoka-subway.js?v=dep8';
-import {shuttleBoard} from './airport-shuttle.js?v=dep8';
+import {legDepartures,nextServiceDate,jstDate} from './fukuoka-subway.js?v=tf1';
+import {busDepartures} from './bus-gtfs.js?v=final1';
+import {shuttleBoard} from './airport-shuttle.js?v=tf1';
 
 export const KINDS=['realtime','provider_estimate','scheduled','headway_estimate','unavailable'];
 // A live prediction older than this is not shown as live any more (the 90 s refresh normally renews it).
@@ -32,25 +33,25 @@ function leadSeconds(route,legIndex){
 
 // Subway leg: the recommended train and the next trains of the same service that call at both stations.
 export function subwayRecord(data,route,legIndex,now=Date.now()){
-  const leg=route.legs[legIndex];
-  if(!data||!leg||leg.mode!=='rail'||!Number.isInteger(leg.boardStation)||!route.serviceDate)return arrivalRecord({mode:'rail'});
+  const leg=route.legs[legIndex],date=leg?.serviceDate||route.serviceDate;
+  if(!data||!leg||leg.mode!=='rail'||!Number.isInteger(leg.boardStation)||!date)return arrivalRecord({mode:'rail'});
   const rec=Date.parse(leg.departAt);
-  const midnight=Date.parse(route.serviceDate+'T00:00:00+09:00');
+  const midnight=Date.parse(date+'T00:00:00+09:00');
   const lead=leadSeconds(route,legIndex);
   // First ride: the visitor must still walk to the platform. Later rides: ready when the previous ride (as planned) is done.
   const ready=lead!==null?now+lead*1000:rec;
   const fromS=Math.min((ready-midnight)/1000,(rec-midnight)/1000);
-  const list=legDepartures(data,{date:route.serviceDate,board:leg.boardStation,alight:leg.alightStation,fromS:Math.floor(fromS),count:6});
+  const list=legDepartures(data,{date,board:leg.boardStation,alight:leg.alightStation,fromS:Math.floor(fromS),count:6});
   let rows=list.map(d=>({departAt:d.departAt,arriveAt:d.arriveAt,headsign:d.headsign,recommended:d.departAt===rec}));
   let last=false,nextDay=false;
   if(rows.length&&rows.length<6){
     // The day's last train is among them: mark it, then add the first train of the next service day.
     last=true;
-    const tomorrow=nextServiceDate(route.serviceDate);
+    const tomorrow=nextServiceDate(date);
     const first=legDepartures(data,{date:tomorrow,board:leg.boardStation,alight:leg.alightStation,count:1})[0];
     if(first)rows.push({departAt:first.departAt,arriveAt:first.arriveAt,headsign:first.headsign,recommended:false,nextDay:true});
   }else if(!rows.length){
-    const tomorrow=nextServiceDate(route.serviceDate);
+    const tomorrow=nextServiceDate(date);
     rows=legDepartures(data,{date:tomorrow,board:leg.boardStation,alight:leg.alightStation,count:3}).map(d=>({...d,recommended:false,nextDay:true}));
     nextDay=rows.length>0;
   }
@@ -62,6 +63,28 @@ export function subwayRecord(data,route,legIndex,now=Date.now()){
     following:rows,recommended:rows.find(r=>r.recommended)||{departAt:rec,arriveAt:Date.parse(leg.arriveAt)},
     firstCatchable,catchable:lead===null?null:rec>=ready,leadS:lead,last,nextDay,
     source:{label:'福岡市交通局 時刻表',url:'https://subway.city.fukuoka.lg.jp/subway/about/data/'},updatedAt:null,estimated:false});
+}
+
+// A GTFS row is eligible only for this exact pair of directed stops. Do not
+// reassign the route's arrival time if a later bus is shown as a fallback.
+export function gtfsBusRecord(data,route,legIndex,now=Date.now()){
+  const leg=route?.legs?.[legIndex],rec=Date.parse(leg?.departAt);
+  if(!leg?.gtfs||!data||!Number.isFinite(rec))return arrivalRecord({mode:'bus'});
+  const date=leg.serviceDate||jstDate(rec);
+  const stops={boardStop:leg.boardStop,alightStop:leg.alightStop};
+  const list=busDepartures(data,{date,...stops,count:Infinity});
+  const i=list.findIndex(row=>row.departAt===rec&&row.arriveAt===Date.parse(leg.arriveAt));
+  if(i<0)return arrivalRecord({mode:'bus'});
+  const rows=list.slice(i).map((row,k)=>({...row,recommended:k===0,last:i+k===list.length-1}));
+  if(rows.length<4){
+    const [first]=busDepartures(data,{...stops,date:nextServiceDate(date),count:1});
+    if(first)rows.push({...first,nextDay:true,recommended:false});
+  }
+  const lead=leadSeconds(route,legIndex),ready=lead===null?rec:now+lead*1000;
+  return arrivalRecord({kind:'scheduled',mode:'bus',line:[leg.label],direction:leg.headsign,board:leg.board,alight:leg.alight,
+    departAt:rec,arriveAt:rows[0].arriveAt,stops:leg.stops,following:rows,recommended:rows[0],
+    firstCatchable:rows.find(row=>row.departAt>=ready)||null,catchable:lead===null?null:rec>=ready,leadS:lead,
+    last:rows[0].last,source:leg.source});
 }
 
 // Airport shuttle leg: listed departures (scheduled) or the 5–6 minute spacing (headway_estimate, no countdown).
@@ -100,7 +123,12 @@ export function clock(at,q){
 }
 const sameDay=(a,b,q)=>new Intl.DateTimeFormat('sv-SE',{timeZone:q.region==='nonsan'?'Asia/Seoul':'Asia/Tokyo'}).format(a)===new Intl.DateTimeFormat('sv-SE',{timeZone:q.region==='nonsan'?'Asia/Seoul':'Asia/Tokyo'}).format(b);
 // "Tomorrow" only when the countdown does not already make the day clear (past midnight within 90 minutes it does).
-const stamp=(at,now,q,t)=>(sameDay(at,now,q)||at-now<COUNTDOWN_MAX_S*1000?'':t('tomorrowShort')+' ')+clock(at,q);
+function stamp(at,now,q,t){
+  if(sameDay(at,now,q)||at-now<COUNTDOWN_MAX_S*1000)return clock(at,q);
+  const tomorrow=sameDay(at,now+86400000,q);
+  const date=tomorrow?t('tomorrowShort'):new Intl.DateTimeFormat('sv-SE',{timeZone:q.region==='nonsan'?'Asia/Seoul':'Asia/Tokyo'}).format(at);
+  return date+' '+clock(at,q);
+}
 
 // The lines shown under a ride: [{text, role}] where role is 'main' (the big line), 'next', 'note' or 'warn'.
 // Departure rows: the recommended one first (or the first one still catchable), then the following ones.

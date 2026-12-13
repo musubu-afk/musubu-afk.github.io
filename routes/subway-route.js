@@ -1,8 +1,8 @@
 // Fukuoka transit in MUSUBU: the subway timetable search runs in the browser (fukuoka-subway.js); only the
 // walking parts of the recommended option are confirmed with openrouteservice (at most two walking requests).
 // NAVITIME is not called: this works whatever JP_TRANSIT_PROVIDER is set to.
-import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=dep8';
-import {nextShuttle,RIDE_S,TERMINAL_S,SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
+import {loadSubway,planSubway,metres,SUBWAY_PROVIDER} from './fukuoka-subway.js?v=tf1';
+import {nextShuttle,RIDE_S,TERMINAL_S,SHUTTLE_SOURCE} from './airport-shuttle.js?v=tf1';
 import {landmarks} from './landmarks.js?v=air1';
 
 const reasons={no_subway_nearby:'subway_none',walk_closer:'subway_walk',no_route:'subway_no_route',invalid:'invalid'};
@@ -48,7 +48,7 @@ async function subwayCore(q,{walk,signal,load=loadSubway,gap=1100}={}){
     if(!Object.keys(override.access).length&&!Object.keys(override.egress).length)break;
     // Plan again with the confirmed walking times so the train choice still holds.
     const again=planSubway(data,{...request,override});
-    if(!again.ok)break;
+    if(!again.ok)return {ok:false,provider:SUBWAY_PROVIDER,reason:reasons[again.reason]||'subway_no_route'};
     plan=again;
   }
   const confirmed={access:done.access,egress:done.egress};
@@ -80,10 +80,11 @@ const name=(place,lang)=>place.names[{ko:0,ja:1,en:2}[lang]??1];
 const SHUTTLE_LABEL={ko:'국내선·국제선',ja:'国内線・国際線',en:'Inter-terminal'};
 function shuttleLeg(from,ready,lang){
   const s=nextShuttle(from,ready);
+  if(!s)throw RangeError('outside_shuttle_schedule');
   const [a,b]=from==='international'?[INTL,DOM]:[DOM,INTL];
   // Names in every language travel with the leg, so a language switch relabels it without a new search.
   const i18n=Object.fromEntries(['ko','ja','en'].map(l=>[l,{label:SHUTTLE_LABEL[l],board:name(a,l),alight:name(b,l)}]));
-  return {mode:'shuttle',role:'shuttle',from,...(i18n[lang]||i18n.ja),i18n,boardPoint:[a.lng,a.lat],alightPoint:[b.lng,b.lat],
+  return {mode:'shuttle',role:'shuttle',serviceDate:s.serviceDate,from,...(i18n[lang]||i18n.ja),i18n,boardPoint:[a.lng,a.lat],alightPoint:[b.lng,b.lat],
     departAt:new Date(s.departAt).toISOString(),arriveAt:new Date(s.arriveAt).toISOString(),
     durationS:RIDE_S,distanceM:null,geometry:null,fare:0,estimated:true,interval:s.interval,nextDay:!!s.nextDay,
     agencies:[{name:lang==='en'?'Fukuoka Airport':'福岡空港',uri:SHUTTLE_SOURCE.url}]};
@@ -92,7 +93,8 @@ function shuttleLeg(from,ready,lang){
 const terminalWalk=()=>({mode:'walk',role:'terminal',durationS:TERMINAL_S,walkS:TERMINAL_S,distanceM:null,geometry:null,estimated:true});
 function finish(option,legs,start,end){
   // rideS counts time on board, so the shuttle ride is added to the subway's.
-  return {...option,legs,rideS:(Number.isFinite(option.rideS)?option.rideS:0)+RIDE_S,leaveAt:new Date(start).toISOString(),arrivalAt:new Date(end).toISOString(),durationS:Math.round((end-start)/1000),
+  return {...option,legs,serviceDate:legs.find(l=>l.serviceDate)?.serviceDate,checkedAt:option.checkedAt||SHUTTLE_SOURCE.checked,
+    validFrom:option.validFrom||SHUTTLE_SOURCE.validFrom,rideS:(Number.isFinite(option.rideS)?option.rideS:0)+RIDE_S,leaveAt:new Date(start).toISOString(),arrivalAt:new Date(end).toISOString(),durationS:Math.round((end-start)/1000),
     distanceM:null,shuttle:true,walkFaster:false,key:(option.key||'')+'|shuttle'};
 }
 // When the trip starts at a shuttle stop, the time to leave is the same base as a subway trip's leaveAt: for a listed
@@ -115,6 +117,8 @@ function distinct(options){
 export async function subwayRoute(q,opts={}){
   const fromIntl=atIntl(q.origin),toIntl=atIntl(q.destination);
   if(!fromIntl&&!toIntl)return subwayCore(q,opts);
+  if(!(Date.parse(q.departureTime)>=Date.parse(SHUTTLE_SOURCE.validFrom+'T00:00:00+09:00')))
+    return {ok:false,provider:SUBWAY_PROVIDER,reason:'subway_no_route'};
   if(fromIntl&&toIntl)return {ok:false,provider:SUBWAY_PROVIDER,reason:'subway_walk'};
   if(fromIntl&&atDomestic(q.destination))return shuttleOnly(q,'international');
   if(toIntl&&atDomestic(q.origin))return shuttleOnly(q,'domestic');

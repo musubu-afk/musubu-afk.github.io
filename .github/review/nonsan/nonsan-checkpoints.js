@@ -1,4 +1,4 @@
-import {terminalPlan} from './nonsan-day.js?v=nh2';
+import {terminalPlan} from '../../../routes/nonsan-day.js?v=tf1';
 
 // City table 0507040211.html, outbound only. A pass is neither a pickup nor an ETA.
 // Keep the departure keys explicit so a changed departure cannot shift later rows.
@@ -13,6 +13,7 @@ const rows = new Map([
 ]);
 
 export function checkpointPlan(net,pattern,instant,{stopId,order,temporary,rules}={}){
+  if(net.reviewCity===false)return null;
   const p=net.patterns.get(pattern),row=rows.get(pattern);
   if(!row||!p||p.start!==0||order!==row[0]||order>=p.end||stopId!==checkpoint||
      p.stops[order]!==checkpoint||net.stops.get(checkpoint)?.name!=='국방대(양촌방면)'||

@@ -1,4 +1,4 @@
-import {liveRecord} from './departures.js?v=nh2';
+import {liveRecord} from './departures.js?v=tf1';
 import {busQuery} from './stops.js?v=u1';
 
 const kstDate=ms=>Math.floor((ms+32400000)/86400000);

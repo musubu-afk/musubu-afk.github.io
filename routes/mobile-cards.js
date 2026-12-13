@@ -2,7 +2,7 @@ import {minutesText,timeLabel} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
-import {cachedPrediction,predictionText,journeyReview,reviewText} from './nonsan-boarding.js?v=nh2';
+import {cachedPrediction,predictionText,journeyReview,reviewText} from './nonsan-boarding.js?v=tf1';
 import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u23';
 
 const copy={
@@ -19,6 +19,7 @@ export function element(tag,cls,text){
 export function busStatus(r,q,t,cache,now){
  const leg=r.legs?.find(l=>l.mode!=='walk');
  if(!leg)return '';
+ if(leg.mode==='shuttle'&&leg.interval)return t('shuttleInterval');
  if(leg.mode!=='bus')return boardingTime(leg,q,t,now);
  const [next,unknown]=mobileWords(q.lang);
  const live=cachedPrediction(r,leg,q,cache,now);
@@ -86,9 +87,15 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
  }else if(review?.separate)box.append(element('small','',reviewText(q.lang,false)));
  if(x?.missed)box.append(element('small','',t('needsUpdate')));
  else if(!review?.invalid&&transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
- if(q.region==='nonsan'&&transit&&!review?.invalid&&x&&!x.missed&&Number.isFinite(x.totalMin)){
+ if(transit&&!review?.invalid&&x&&!x.missed&&Number.isFinite(x.totalMin)){
    const words=({ko:['예정','출발','총'],ja:['予定','出発','合計'],en:['Scheduled','Depart','Total']})[q.lang];
    const facts=[words[0],words[1]+' '+timeLabel(x.leaveAt,q,t,now),words[2]+' '+minutesText(x.totalMin,t)];
+   if(q.region==='fukuoka'){
+     if(r.reference)facts[0]=t('scheduleReference');
+     else if(r.legs.some(l=>l.estimated||l.interval||l.stationS))facts[0]=t('scheduleEstimate');
+     const wait=x.preWaitMin+x.waitMin;
+     if(wait>0)facts.push(t('scheduleWait')+' '+minutesText(wait,t));
+   }
    box.append(element('small','mobile-plan',facts.join(' · ')));
  }
  const affected=review?.invalid&&cachedPrediction(r,review.leg,q,cache,now);

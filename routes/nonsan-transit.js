@@ -1,11 +1,17 @@
-import {referenceFilter,serviceDay,stopStatus,suspendedClocks,exceptionStatus} from './nonsan-day.js?v=nh2';
-import {createNetwork, isWalk, metres} from './nonsan-network.js?v=nh2';
+import {referenceFilter,serviceDay,stopStatus,suspendedClocks,exceptionStatus,scheduleHold} from './nonsan-day.js?v=tf1';
+import {createNetwork, isWalk, metres} from './nonsan-network.js?v=tf1';
 
 const DAY = 86400000;
 const iso = ms => new Date(ms).toISOString();
 const kstDay = ms => iso(ms + 9 * 3600000).slice(0, 10);
 
 function runs(service, date) {
+  // An exception can enable a special service day, never extend a feed's
+  // stated validity. A dates-only service is supported without a weekly rule.
+  if ([service.add,service.remove,service.weekdays].some(a=>a!=null&&!Array.isArray(a))) return false;
+  if (service.start != null || service.end != null) {
+    if (!(service.start<=date && date<=service.end)) return false;
+  }
   if (service.remove?.includes(date)) return false;
   if (service.add?.includes(date)) return true;
   return date >= service.start && date <= service.end &&
@@ -21,9 +27,12 @@ function connections(network, trips, start, {temporary,rules}={}) {
     const pattern = network.patterns.get(trip?.pattern);
     if (!pattern || pattern.review || network.schedule.levels.get(pattern.routeId)?.level === 'D' || trip.verified !== true || !trip.source || !trip.service || !trip.id || !Array.isArray(trip.calls) || trip.calls.length < 2) continue;
     if (trip.routeId && trip.routeId!==pattern.routeId) continue;
+    if (trip.estimated || trip.interval || trip.useAllowed===false) continue;
     let lastOrder = pattern.start-1, lastTime = -1;
     const valid = trip.calls.every(call => {
-      if(!call)return false;
+      if(!call||call.estimated||call.timepoint===false||
+          (call.pickup!==undefined&&typeof call.pickup!=='boolean')||
+          (call.dropoff!==undefined&&typeof call.dropoff!=='boolean'))return false;
       const good = Number.isInteger(call.order) && call.order > lastOrder && call.order <= pattern.end &&
         pattern.stops[call.order] === call.stopId && Number.isInteger(call.arrival) &&
         Number.isInteger(call.departure) && call.arrival >= 0 && call.arrival > lastTime &&
@@ -37,14 +46,16 @@ function connections(network, trips, start, {temporary,rules}={}) {
       const day = midnight + offset * DAY;
       if (!runs(trip.service, kstDay(day))) continue;
       const calendar=serviceDay(iso(day),temporary);
-      if(calendar.calendarDay==='unknown')continue;
+      if(calendar.calendarDay==='unknown'||scheduleHold(network,pattern,calendar))continue;
       const clock=seconds=>iso(day+32400000+seconds*1000).slice(11,16);
       const first=trip.calls[0];
       const originTime=first.order===pattern.start?clock(first.departure):trip.originTime;
-      const excluded=network.uniqueNumber(pattern)?suspendedClocks(pattern,calendar):[];
+      if(trip.originTime!=null && (originTime!==trip.originTime ||
+          !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(originTime)||
+          (first.order!==pattern.start && originTime>clock(first.arrival) && first.arrival<86400)))continue;
+      const excluded=network.uniqueNumber(pattern)?suspendedClocks(pattern,calendar,network):[];
       const exceptions=rules?.[pattern.id]||{};
       if(excluded.length&&(!originTime||excluded.includes(originTime)))continue;
-      if(calendar.holiday&&pattern.number==='801-2')continue;
       if(!originTime&&Object.keys(exceptions).some(k=>k!=='all'))continue;
       const allowed=(call,time)=>stopStatus(network,pattern,calendar,call.stopId,clock(time))==='scheduled'&&
         [exceptions.all,exceptions[originTime]].every(rule=>exceptionStatus(calendar,rule,call.stopId,originTime)==='scheduled');
@@ -77,7 +88,7 @@ function busLeg(network, edge, boarded) {
   const a = network.stops.get(from.stopId), b = network.stops.get(edge.to.stopId);
   const section = run.trip.sections?.find(s => s.from === from.order && s.to === edge.to.order);
   return {mode:'bus', serviceDate:kstDay(run.day),pattern:run.pattern.id,label:run.pattern.number, routeId:run.pattern.routeId, tripId:run.trip.id,
-    board:a.name, alight:b.name, boardId:a.id, alightId:b.id, boardPoint:[a.lng,a.lat], alightPoint:[b.lng,b.lat],
+    boardOrder:from.order,alightOrder:edge.to.order,board:a.name, alight:b.name, boardId:a.id, alightId:b.id, boardPoint:[a.lng,a.lat], alightPoint:[b.lng,b.lat],
     departAt:iso(departure), arriveAt:iso(edge.arrival), stops:edge.to.order-from.order,
     durationS:(edge.arrival-departure)/1000, source:run.trip.source,
     distanceM:section?.verified === true && section.source && Number.isFinite(section.distanceM) &&
@@ -97,7 +108,8 @@ function pointKey(p) {
 }
 
 function verifiedAccess(network, point, edges, inbound) {
-  if (point.stopId && network.stops.has(point.stopId)) {
+  if (point.stopId) {
+    if (!network.stops.has(point.stopId)) return [];
     return [{from:point.stopId, to:point.stopId, durationS:0, distanceM:0}];
   }
   const id = pointKey(point);
@@ -105,18 +117,22 @@ function verifiedAccess(network, point, edges, inbound) {
     e.from === id && network.stops.has(e.to)));
 }
 
-export function planScheduled(network, query, {trips = [], walks = [], transferS = 60, maxTransfers = 2} = {}) {
+export function planScheduled(network, query, {trips = [], walks = [], transferS = 60, maxTransfers = 2, bufferS = 0} = {}) {
   const day=serviceDay(query.departureTime);
   if (!day||day.calendarDay==='unknown'||!trips.length||!query.origin||!query.destination)return [];
   const deadline=query.arriveBy==null?Infinity:serviceDay(query.arriveBy)?Date.parse(query.arriveBy):NaN;
   const start = Date.parse(query.departureTime);
   if (!(deadline>start)||!Number.isFinite(start) || !Number.isInteger(maxTransfers) || maxTransfers < 0 || !Number.isFinite(transferS) || transferS < 0) return [];
+  // The connection scan covers departures on the selected and following
+  // local dates. A later deadline cannot establish a latest departure.
+  if (query.arriveBy && deadline>Date.parse(day.date+'T00:00:00+09:00')+2*DAY) return [];
+  if (!Number.isFinite(bufferS)||bufferS<0) return [];
   const labels = new Map(), onboard = new Map(), options = [];
   const {origin, destination} = query;
   const exits = verifiedAccess(network, destination, walks, true);
   for (const edge of verifiedAccess(network, origin, walks, false)) {
     const legs = edge.durationS ? [walkLeg(edge, origin, network.stops.get(edge.to))] : [];
-    addLabel(labels, edge.to, {at:start+edge.durationS*1000, rides:0, walk:edge.distanceM, legs});
+    addLabel(labels, edge.to, {at:start+(edge.durationS+bufferS)*1000, rides:0, walk:edge.distanceM, legs,transferWalkS:0});
   }
   if (!labels.size || !exits.length) return [];
   const indexByStart=edges=>{
@@ -129,6 +145,7 @@ export function planScheduled(network, query, {trips = [], walks = [], transferS
   };
   const byStart=indexByStart(walks.filter(isWalk)),exitIndex=indexByStart(exits);
   for (const edge of connections(network, trips, start, query)) {
+    if(edge.departure>=deadline)break;
     const {run, from, to} = edge;
     if (from.pickup !== false && network.stops.has(from.stopId)&&run.allowed(from,from.departure)) {
       for (const label of labels.get(from.stopId) || []) {
@@ -151,20 +168,22 @@ export function planScheduled(network, query, {trips = [], walks = [], transferS
         if(arrival>deadline)continue;
         const parts = exit.durationS ? [...legs, walkLeg(exit, stop, destination)] : legs;
         const movementS = parts.reduce((sum,l) => sum+l.durationS, 0);
+        const firstBus=parts.find(l=>l.mode==='bus');
         options.push({ok:true, provider:'nonsan-bus', timing:'schedule', arrivalAt:iso(arrival),
-          leaveAt:iso(label.leave),serviceDate:parts.find(l=>l.mode==='bus').serviceDate,
-          waitS:(arrival-start)/1000-movementS,transferWaitS:(arrival-label.leave)/1000-movementS,
+          leaveAt:iso(label.leave),serviceDate:firstBus.serviceDate,boardAt:firstBus.departAt,
+          alightAt:iso(edge.arrival),transferWalkS:label.transferWalkS,bufferS,
+          waitS:(arrival-start)/1000-movementS,transferWaitS:(arrival-label.leave)/1000-movementS-bufferS,
           transfers:label.rides, distanceM:parts.every(l => Number.isFinite(l.distanceM)) ?
             parts.reduce((sum,l) => sum+l.distanceM,0) : null, walkM:label.walk+exit.distanceM,
           durationS:(arrival-start)/1000, movementS, fare:null, geometry:null, legs:parts});
       }
       if (label.rides >= maxTransfers) continue;
-      const next = {run, leave:label.leave, rides:label.rides+1, at:edge.arrival+transferS*1000, walk:label.walk, legs};
+      const next = {run, transferWalkS:label.transferWalkS, leave:label.leave, rides:label.rides+1, at:edge.arrival+transferS*1000, walk:label.walk, legs};
       addLabel(labels, stop.id, next);
       for (const walk of byStart.get(stop.id)||[]) {
         if (!network.stops.has(walk.to)) continue;
         addLabel(labels, walk.to, {...next, at:next.at+walk.durationS*1000, walk:label.walk+walk.distanceM,
-          legs:[...legs, walkLeg(walk, stop, network.stops.get(walk.to))]});
+          transferWalkS:label.transferWalkS+walk.durationS, legs:[...legs, walkLeg(walk, stop, network.stops.get(walk.to))]});
       }
     }
   }
@@ -172,6 +191,26 @@ export function planScheduled(network, query, {trips = [], walks = [], transferS
   if(query.arriveBy)return options.sort((a,b)=>Date.parse(b.leaveAt)-Date.parse(a.leaveAt)||a.durationS-b.durationS);
   const rank = {transfers:'transfers', walk:'walkM', earliest:'durationS', recommended:'durationS'}[query.sort] || 'durationS';
   return options.sort((a,b) => a[rank]-b[rank] || a.durationS-b.durationS || a.transfers-b.transfers || a.walkM-b.walkM);
+}
+
+// Earliest feasible arrival gives the widest return window. Walks must
+// independently connect in each direction. No result is evidence of a gap
+// in the reviewed set only, never evidence that no buses run.
+export function planRoundTrip(network, query, options) {
+  const {origin,destination,departureTime,stayS,returnBy,rules,temporary}=query;
+  const unknown={ok:false,reason:'unverified_schedule',returnPossible:null};
+  if(!Number.isSafeInteger(stayS)||stayS<0||!serviceDay(departureTime)||!serviceDay(returnBy)||
+      !(Date.parse(returnBy)>Date.parse(departureTime)+stayS*1000)||query.via?.length||
+      (query.region&&query.region!=='nonsan')||(query.mode&&query.mode!=='transit'))return unknown;
+  const [outbound]=planScheduled(network,{origin,destination,departureTime,rules,temporary},options);
+  if(!outbound)return unknown;
+  const ready=Date.parse(outbound.arrivalAt)+stayS*1000;
+  if(ready>=Date.parse(returnBy))return unknown;
+  const [inbound]=planScheduled(network,{origin:destination,destination:origin,
+    departureTime:iso(ready),arriveBy:returnBy,rules,temporary},options);
+  if(!inbound)return unknown;
+  return {ok:true,returnPossible:true,scope:'reviewed-trips',outbound,inbound,
+    readyAt:iso(ready),latestLeaveAt:inbound.leaveAt,slackS:(Date.parse(inbound.leaveAt)-ready)/1000};
 }
 
 // Standalone composition for course planning. The production service is injected, never replaced.

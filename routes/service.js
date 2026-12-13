@@ -1,4 +1,15 @@
-import {subwayRoute} from './subway-route.js?v=dep8';
+import {subwayRoute} from './subway-route.js?v=tf1';
+import {withBus} from './bus-route.js?v=final1';
+
+export async function fukuokaTransit(q,options={}){
+  // A missing subway file should not disable a direct community bus.
+  options.signal?.throwIfAborted();
+  const rail=await subwayRoute(q,options).catch(error=>{
+    if(options.signal?.aborted)throw error;
+    return {ok:false,reason:'unavailable'};
+  });
+  return withBus(q,rail,options);
+}
 export const stations = [
   {id:'Q623739',region:'nonsan',lat:36.207272,lng:127.0925,names:['논산역','論山駅','Nonsan Station'],stationType:'train'},
   {id:'Q137752767',region:'fukuoka',lat:33.589995,lng:130.42056,names:['하카타역','博多駅','Hakata Station'],stationType:'train'},
@@ -13,7 +24,7 @@ export function externalLinks(q){
     travelmode:{transit:'transit',car:'driving',walk:'walking',bike:'bicycling'}[mode]});
   // In Fukuoka the Google Maps link is where JR, Nishitetsu and buses are searched: its label says so.
   const links=[{label:'Google Maps',labelKey:q.country==='JP'&&mode==='transit'?'googleTransitAll':undefined,url:google.href}];
-  // The Fukuoka City Subway is searched in MUSUBU; JR, Nishitetsu and buses stay with the operators and Google Maps.
+  // The Fukuoka City Subway is searched in MUSUBU; JR, Nishitetsu and most buses stay with the operators and Google Maps.
   // Only official top pages: no operator URL scheme that accepts origin/destination was verified.
   if(q.country==='JP' && mode==='transit')links.push({label:'西鉄時刻表',url:'https://jik.nishitetsu.jp/'},
     {label:'福岡市地下鉄',url:'https://subway.city.fukuoka.lg.jp/'},{label:'JR九州',url:'https://www.jrkyushu.co.jp/'});
@@ -29,13 +40,13 @@ export function externalLinks(q){
   return links;
 }
 // Geometry uses GeoJSON [longitude,latitude]; distances in metres, durations in seconds.
-export async function calculateRoute(q,{account=window.MUSUBU_ACCOUNT,signal,walk}={}) {
+export async function calculateRoute(q,{account=globalThis.MUSUBU_ACCOUNT,signal,walk}={}) {
   const fallback={ok:false,provider:null,distanceM:null,durationS:null,fare:null,currency:null,transfers:null,
     arrivalAt:null,geometry:null,legs:[],queriedAt:null,timing:null,externalLinks:externalLinks(q)};
   if(!Number.isFinite(q.origin.lat))return {...fallback,reason:'address'};
   // Fukuoka transit: official subway timetable in the browser; ORS confirms only the walking parts.
   if(q.region==='fukuoka'&&q.mode==='transit'){
-    try{return {...fallback,...await subwayRoute(q,{signal,walk:walk||((w,s)=>calculateRoute(w,{account,signal:s}))})};}
+    try{return {...fallback,...await fukuokaTransit(q,{signal,walk:walk||((w,s)=>calculateRoute(w,{account,signal:s}))})};}
     catch(e){if(signal?.aborted)throw e;return {...fallback,reason:'unavailable'};}
   }
   try{

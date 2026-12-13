@@ -81,7 +81,7 @@ def shape(rows):
 
 def build(folder, ts, national, checked, with_lines):
     schedules, national_stops = portal_files(ts, national)
-    municipal = read(Path(__file__).resolve().parents[2] / 'routes/data/nonsan/municipal.json')
+    municipal = read(Path(__file__).resolve().parents[2] / '.github/review/nonsan/municipal.json')
     hold = {n for issue in municipal['conflicts'] for n in issue.get('hold', [])}
     routes = unique(read(folder / 'routes.json'), 'routeId')
     current = unique(read(folder / 'ts-map')['data'], 'stationId')

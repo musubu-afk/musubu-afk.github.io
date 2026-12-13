@@ -10,7 +10,7 @@ import {createNonsanPlanner} from '../../routes/nonsan-transit.js';
 
 const root = new URL('../../routes/data/nonsan/',import.meta.url);
 const read = file => JSON.parse(readFileSync(new URL(file,root)));
-const data = read('catalog.json'), city = read('municipal.json');
+const data = read('catalog.json'), city = read('../../../.github/review/nonsan/municipal.json');
 const network = createNetwork(data), schedule = network.schedule;
 const check = reviewCheckpoints(network,schedule,city);
 const numbers = new Set(Object.values(city.municipalSchedules).flatMap(x=>x.mentions));

@@ -7,6 +7,7 @@ import {checks} from './places.mjs';
 
 const catalog=JSON.parse(readFileSync(new URL('../../routes/data/nonsan/catalog.json',import.meta.url)));
 const net=createNetwork(catalog);
+if(process.argv.includes("--public"))net.reviewCity=false;
 const points=new Map(checks.filter(([name])=>name.startsWith('station-')).map(([name,,to])=>[name.slice(8),to]));
 points.set('gyeonhwon',{lat:36.119134,lng:127.083746});
 points.set('onbit',{lat:36.206668,lng:127.25154});

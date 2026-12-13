@@ -1,5 +1,24 @@
-import {isWalk} from './nonsan-network.js?v=nh2';
-import {cityClocks,citySuspensions,citySundayOrigins} from './nonsan-clocks.js?v=nh2';
+import {isWalk} from './nonsan-network.js?v=tf1';
+// The city tables are retained only for local Node review. Browser builds
+// must not fetch them, including when a network is constructed by a caller.
+const city = import.meta.url.startsWith('file:') && globalThis.process?.release?.name === 'node'
+  ? await import('../.github/review/nonsan/nonsan-clocks.js?v=tf1') : null;
+const reviewing = net => city !== null && net.reviewCity !== false;
+
+// Disputed routes remain on hold even when the review files are excluded.
+// A hold is not an assertion that a vehicle has been cancelled.
+export function scheduleHold(net,p,day) {
+  if (p.start && ['401','403'].includes(p.number)) return true;
+  if (day.holiday && p.number==='801-2') return true;
+  if (reviewing(net)) return false;
+  if (['801','802','803','805'].includes(p.number)) return true; // branch conflicts
+  if (day.holiday || day.weekday===0) {
+    if (['218','219','422','515','706','707','806'].includes(p.number)) return true;
+    if (['307','316'].includes(p.number)) return true;
+  }
+  return false;
+}
+
 // KASA 월력요항 2026/27, including Labour Day and Constitution Day.
 // Sundays are separate. A civic holiday does not prove Sunday bus service.
 const holidays={
@@ -39,6 +58,7 @@ export function exceptionStatus(day,{days,skip=[],only,dates={},between}={},stop
 export function stopStatus(net,p,day,id,clock){
   if(!id||!['801','802','803','805','808'].includes(p.number))return 'scheduled';
   const name=net.stops.get(id)?.name;
+  if(!reviewing(net)&&['보건소','부영아파트','청솔아파트'].includes(name))return 'unknown';
   if(name==='보건소'&&(day.weekday===0||day.weekday===6))return 'off';
   if(name==='보건소'&&day.holiday)return 'unknown'; // municipal "공요일" is ambiguous
   if(!['보건소','부영아파트','청솔아파트'].includes(name))return 'scheduled';
@@ -48,8 +68,8 @@ export function stopStatus(net,p,day,id,clock){
 
 const combine=states=>states.includes('off')?'off':states.includes('unknown')?'unknown':'scheduled';
 const split=s=>s?s.split(' '):[];
-export function suspendedClocks(p,day){
-  return day.holiday||day.weekday===0?split(citySuspensions[p.number]?.[p.start?1:0]):[];
+export function suspendedClocks(p,day,net={}){
+  return reviewing(net)&&(day.holiday||day.weekday===0)?split(city.citySuspensions[p.number]?.[p.start?1:0]):[];
 }
 
 export function terminalPlan(net,pattern,instant,{stopId,order,alightId,to,temporary=[],rules={}}={}){
@@ -64,15 +84,15 @@ export function terminalPlan(net,pattern,instant,{stopId,order,alightId,to,tempo
   const off={...unknown,status:'off'};
   if(stops==='off'||exceptionStatus(day,{...rule.all,between:null})==='off'||
      ids.some(id=>rule.all?.skip?.includes(id)))return off;
-  if(stops==='unknown'||(p.start&&['401','403'].includes(p.number)))return unknown;
+  if(scheduleHold(net,p,day))return {...unknown,hold:true};
+  if(stops==='unknown')return unknown;
   const side=p.start?1:0;
-  const unique=net.uniqueNumber(p);
-  const entry=unique?cityClocks[p.number]:null;
+  const unique=reviewing(net)&&net.uniqueNumber(p);
+  const entry=unique?city.cityClocks[p.number]:null;
   const listed=split(entry?.[1+side]);
   const cancelled=unique?suspendedClocks(p,day):[];
   if(listed.length&&listed.every(t=>cancelled.includes(t)))return {...off,source:'city',page:entry[0]};
-  if(day.holiday&&p.number==='801-2')return unknown;
-  const sunday=unique&&!side&&day.calendarDay==='sunday'&&citySundayOrigins.has(p.number);
+  const sunday=unique&&!side&&day.calendarDay==='sunday'&&city.citySundayOrigins.has(p.number);
   const w=net.schedule.windows(pattern).find(x=>x.day==='매일'||x.day===(sunday?'공휴일':day.day));
   if(!w)return unknown;
   const values=listed.filter(t=>t>=w.first&&t<=w.last&&(w.day==='매일'||!cancelled.includes(t)));
@@ -120,9 +140,16 @@ export function nextBoarding(net,pattern,instant,{origin,access,temporary,rules,
   const ready=Date.parse(instant)+1000*(bufferS+(origin.stopId===stopId?0:access.durationS));
   if(!Number.isFinite(new Date(ready).getTime()))return null;
   const result=terminalPlan(net,pattern,new Date(ready).toISOString(),{stopId,order:p.start,temporary,rules,alightId,to});
-  if(!result.next||result.day.date!==serviceDay(instant).date)return null;
-  return {pattern,stopId,departAt:result.next,waitS:(Date.parse(result.next)-ready)/1000,
-    source:result.source,arrivalAt:null};
+  if(!result.terminal||result.status!=='scheduled'||result.day.date!==serviceDay(instant).date)return null;
+  // A partial TS table establishes the first departure before boarding
+  // starts, and the last only at that exact instant. Never bridge the gap.
+  const [first,last]=result.departures;
+  const boundary=!result.complete && (ready<=Date.parse(first.at)?first:
+    ready===Date.parse(last?.at)?last:null);
+  const departAt=result.next||(boundary?.status==='scheduled'?boundary.at:null);
+  if(!departAt)return null;
+  return {pattern,stopId,departAt,waitS:(Date.parse(departAt)-ready)/1000,
+    source:result.source,terminalOnly:true,arrivalAt:null};
 }
 
 // One plan per direction for the duration of a single spatial search.
@@ -141,6 +168,6 @@ export function referenceFilter(net,q){
       plans.set(key,plan);
     }
     const plan=plans.get(key);
-    return plan.status!=='off'&&!(leg.from===p.start&&plan.pastLast);
+    return !plan.hold&&plan.status!=='off'&&!(leg.from===p.start&&plan.pastLast);
   };
 }

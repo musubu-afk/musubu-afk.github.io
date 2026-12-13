@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createNetwork} from './nonsan-network.js';
-import {cityClocks,citySundayOrigins,citySuspensions} from './nonsan-clocks.js';
-import {checkpointPlan} from './nonsan-checkpoints.js';
+import {cityClocks,citySundayOrigins,citySuspensions} from '../.github/review/nonsan/nonsan-clocks.js';
+import {checkpointPlan} from '../.github/review/nonsan/nonsan-checkpoints.js';
 
 const load=file=>JSON.parse(readFileSync(new URL('./data/nonsan/'+file,import.meta.url)));
 const data=load('catalog.json'),net=createNetwork(data);
@@ -54,7 +54,7 @@ test('Sunday origin review requires explicit exclusions and matching TS holiday 
 const at=t=>'2026-12-20T'+t+':00+09:00';
 const stopId='TSB290001360';
 test('checkpoint clocks match the city pass table on six outbound patterns only',()=>{
-  const table=load('municipal.json').outboundCheckpoints;
+  const table=JSON.parse(readFileSync(new URL('../.github/review/nonsan/municipal.json',import.meta.url))).outboundCheckpoints;
   const matches=[];
   for(const p of net.patterns.values()){
     const order=p.stops.indexOf(stopId);

@@ -1,13 +1,15 @@
-import {checkpointPlan} from './nonsan-checkpoints.js';
-import {terminalPlan,dayNote,nextBoarding} from './nonsan-day.js?v=nh2';
+// The city extract is confined to the local review suite. Do not fetch it from Pages.
+const checkpointPlan=import.meta.url.startsWith('file:')&&typeof document==='undefined'
+  ?(await import('../.github/review/nonsan/nonsan-checkpoints.js')).checkpointPlan:()=>null;
+import {terminalPlan,dayNote,nextBoarding} from './nonsan-day.js?v=tf1';
 // Review builds only. No URL, localStorage or public runtime switch can enable provider mixing.
 export const reviewIndependentLayers = false;
 
 let loading;
 export function loadNonsan(){
   if (!loading) loading = Promise.all([
-    import('./nonsan-network.js?v=nh2'),
-    import('./nonsan-transit.js?v=nh2'),
+    import('./nonsan-network.js?v=tf1'),
+    import('./nonsan-transit.js?v=tf1'),
     fetch(new URL('./data/nonsan/catalog.json?v=ni1',import.meta.url)).then(r=>{
       if (!r.ok) throw Error('catalog unavailable');
       return r.json();
@@ -15,6 +17,7 @@ export function loadNonsan(){
   ]).then(([{createNetwork},{createNonsanPlanner},data])=>{
     if (data.cityCode !== '34060') throw Error('wrong catalog');
     const network=createNetwork(data);
+    network.reviewCity=false;
     return {network,search:createNonsanPlanner(data,{network}),checked:data.checked,
       checkpoint:(pattern,instant,options)=>checkpointPlan(network,pattern,instant,options),
       boarding:(pattern,instant,options)=>nextBoarding(network,pattern,instant,options),

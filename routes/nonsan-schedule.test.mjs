@@ -5,7 +5,7 @@ import {createNetwork} from './nonsan-network.js';
 import {reviewCheckpoints} from './nonsan-schedule.js';
 import {planScheduled} from './nonsan-transit.js';
 const read=name=>JSON.parse(readFileSync(new URL('./data/nonsan/'+name+'.json',import.meta.url)));
-const data=read('catalog'), city=read('municipal'), net=createNetwork(data);
+const data=read('catalog'), city=JSON.parse(readFileSync(new URL('../.github/review/nonsan/municipal.json',import.meta.url))), net=createNetwork(data);
 const {schedule}=net;
 const pattern=(number,side=0)=>[...net.patterns.values()].find(p=>p.number===number&&p.id.endsWith('/'+side));
 

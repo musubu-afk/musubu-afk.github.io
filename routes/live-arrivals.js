@@ -1,8 +1,9 @@
-import {prediction,predictionText,journeyReview,reviewText,liveEligible} from './nonsan-boarding.js?v=nh2';
+import {prediction,predictionText,journeyReview,reviewText,liveEligible} from './nonsan-boarding.js?v=tf1';
 import {busQuery} from './stops.js?v=u1';
-import {loadSubway} from './fukuoka-subway.js?v=dep8';
-import {subwayRecord,shuttleRecord,providerRecord,boardLines,clock} from './departures.js?v=nh2';
-import {labels} from './labels.js?v=u14';
+import {loadSubway} from './fukuoka-subway.js?v=tf1';
+import {loadedBusGtfs} from './bus-gtfs.js?v=final1';
+import {subwayRecord,shuttleRecord,providerRecord,gtfsBusRecord,boardLines,clock} from './departures.js?v=tf1';
+import {labels} from './labels.js?v=tf1';
 
 const copy={
   ko:['출발 예정','내일','분 후 도착','개 정류장 전','실시간 도착정보 확인 불가'],
@@ -43,6 +44,71 @@ function note(entry){
   const stats=(window.MUSUBU_ROUTE_STATS||={});
   stats.tago=[...(stats.tago||[]),entry].slice(-TAGO_LOG_MAX);
 }
+// A cold lookup may reserve four or more upstream calls. Keep one in flight per
+// page cache. Matching views subscribe to it, other legs wait for the quota result.
+const flights=new WeakMap();
+function subscribe(flight,signal){
+  flight.subscribers++;
+  const release=()=>{
+    flight.subscribers--;
+    // A synchronous language/card remount can take over the same request.
+    if(!flight.subscribers)queueMicrotask(()=>{
+      if(!flight.subscribers&&flights.get(flight.cache)===flight){
+        flights.delete(flight.cache);
+        flight.cache.delete(flight.id);
+        flight.controller.abort();
+      }
+    });
+  };
+  signal.addEventListener('abort',release,{once:true});
+  flight.pending.then(()=>signal.removeEventListener('abort',release));
+  return flight.pending;
+}
+async function invoke(bus,region,signal){
+  return window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{
+    body:{operation:'bus-arrivals',region,bus},signal});
+}
+function request(cache,id,bus,region){
+  const cached=cache.get(id),started=Date.now();
+  const flight={cache,id,controller:new AbortController(),subscribers:0};
+  flights.set(cache,flight);
+  flight.pending=(async()=>{
+    let result;
+    try{
+      result=await invoke(bus,region,flight.controller.signal);
+    }catch(error){result={error};}
+    if(flights.get(cache)!==flight)return;
+    flights.delete(cache);
+    const {data,error}=result||{};
+    const ms=Date.now()-started,diagnostic=data?.diagnostic;
+    // On v27 only the final upstream duration is exposed. The residual includes
+    // transport, auth and matching, and cannot be attributed to any one of them.
+    const remainingMs=diagnostic?.stage==='done'&&Number.isFinite(diagnostic.ms)&&diagnostic.ms>=0&&diagnostic.ms<=ms
+      ?ms-diagnostic.ms:null;
+    note({at:new Date(started).toISOString(),ms,remainingMs,line:bus.line,ok:data?.ok===true,
+      reason:data?.reason||(error?'network':null),status:error?.context?.status??null,
+      count:Array.isArray(data?.arrivals)?data.arrivals.length:null,diagnostic:diagnostic||null});
+    const failed=!data?.ok&&data?.reason!=='no_arrivals';
+    const failures=failed?(cached?.failures||0)+1:0;
+    const limit=[401,403,429].includes(error?.context?.status)||
+      ['auth','provider_auth','quota','visitor_quota','not_configured'].includes(data?.reason);
+    const paused=limit||failures>=3;
+    const hold=data?.reason==='no_match'?Infinity:paused?300000:90000;
+    cache.set(id,{data,failures,paused,until:Date.now()+hold});
+    if(limit)blockedUntil.set(cache,Date.now()+hold);
+    // Infinite no-match backoffs otherwise accumulate stop coordinates for
+    // every failed route on a long-lived page. Keep only the last 32 keys.
+    if(cache.size>32){
+      for(const [key,item] of cache){
+        if(cache.size<=32)break;
+        if(key!==id&&!item.pending&&(item.until<=Date.now()||item.until===Infinity))cache.delete(key);
+      }
+      while(cache.size>32)cache.delete(cache.keys().next().value);
+    }
+  })();
+  cache.set(id,{...cached,pending:flight.pending,until:started+90000});
+  return flight;
+}
 export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
   const controller=new AbortController(),words=copy[q.lang]||copy.en,t=labels(q.lang);
   let netTimer,tickTimer,subway=null;
@@ -58,12 +124,18 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
     const {leg,route,legIndex}=e;
     if(leg.mode==='shuttle'&&route)return shuttleRecord(route,legIndex,now);
     if(route?.provider==='fukuoka-subway'&&leg.mode==='rail')return subway?subwayRecord(subway,route,legIndex,now):null;
+    if(leg.gtfs&&route)return gtfsBusRecord(loadedBusGtfs(),route,legIndex,now);
     if(liveable(leg)){
       const cached=cache.get(busKey(leg));
       const live=cached&&prediction(route,leg,cached.data,q,now);
       if(live)return live;
       const base=providerRecord(leg);
-      const failed=cached&&!cached.pending&&!cached.data?.ok&&!['no_match','no_arrivals'].includes(cached.data?.reason);
+      if(cached?.pending)return base;
+      // A rejected or stale prediction is not proof that TAGO returned an empty list.
+      if(blockedUntil.get(cache)>now||cached?.data?.ok||
+         (cached?.data?.reason==='no_arrivals'&&cached.data.diagnostic?.rawCount>0))
+        return {...base,liveNote:'paused'};
+      const failed=cached&&!cached.data?.ok&&!['no_match','no_arrivals'].includes(cached.data?.reason);
       return {...base,liveNote:cached?.paused?'paused':cached?(cached.data?.reason==='no_match'?'liveNoMatch':failed?'liveRetry':'liveNone'):null,retryAt:failed?cached.until:null};
     }
     const base=providerRecord(leg);
@@ -109,39 +181,20 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
     entries.at(-1)?.element.dispatchEvent(new Event('arrival-update'));
   }
   async function refresh(){
-    if(blockedUntil.get(cache)>Date.now())return;
     for(const {leg} of entries){
-      if(controller.signal.aborted||document.hidden)return;
       if(!liveable(leg))continue;
-      const id=busKey(leg),bus=busQuery(leg);let cached=cache.get(id);
-      if(cached&&(cached.pending||cached.until>Date.now())){
-        if(cached.pending)await cached.pending;
-        if(blockedUntil.get(cache)>Date.now())break;
-        continue;
-      }
-      const started=Date.now();
-      const pending=window.MUSUBU_ACCOUNT.db.functions.invoke('travel-route',{body:{operation:'bus-arrivals',region:q.region,bus},signal:controller.signal}).catch(e=>({error:e}));
-      cache.set(id,{...cached,pending,until:started+90000});
-      const {data,error}=await pending;
-      if(controller.signal.aborted){
-        if(cache.get(id)?.pending===pending)cache.delete(id);
-        return;
-      }
-      note({at:new Date(started).toISOString(),ms:Date.now()-started,line:bus.line,ok:data?.ok===true,reason:data?.reason||(error?'network':null),
-        status:error?.context?.status??null,count:Array.isArray(data?.arrivals)?data.arrivals.length:null,diagnostic:data?.diagnostic||null});
-      // A journey whose stops do not match TAGO's stop order is not asked again on this page (it cannot match later).
-      const failed=!data?.ok&&data?.reason!=='no_arrivals';
-      const failures=failed?(cached?.failures||0)+1:0;
-      const limit=[401,403,429].includes(error?.context?.status)||['provider_auth','quota','visitor_quota','not_configured'].includes(data?.reason);
-      const paused=limit||failures>=3;
-      const hold=data?.reason==='no_match'?Infinity:paused?300000:90000;
-      cache.set(id,{data,failures,paused,until:Date.now()+hold});
-      // Evict expired live payloads only. Keep permanent no_match decisions.
-      if(cache.size>32)for(const [key,item] of cache){
-        if(!item.pending&&item.until<Date.now()-90000)cache.delete(key);
-      }
-      if(limit){
-        blockedUntil.set(cache,Date.now()+hold);
+      const id=busKey(leg);
+      while(!controller.signal.aborted&&!document.hidden&&!(blockedUntil.get(cache)>Date.now())){
+        const flight=flights.get(cache);
+        if(flight?.id!==id&&cache.get(id)?.until>Date.now())break;
+        if(flight&&flight.id!==id){
+          await flight.pending;
+          if(!liveable(leg))break;
+          continue;
+        }
+        await subscribe(flight||request(cache,id,busQuery(leg),q.region),controller.signal);
+        // Do not delay the first boarding prediction until every transfer has loaded.
+        if(!document.hidden)paint();
         break;
       }
     }
@@ -151,14 +204,17 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
     if(busy||controller.signal.aborted)return;busy=true;clearTimeout(netTimer);
     try{if(!document.hidden)await refresh();}finally{
       busy=false;
-      if(!controller.signal.aborted){
-        paint();
-        const active=entries.some(({leg})=>{
-          if(!liveable(leg))return false;
+      if(!controller.signal.aborted&&!document.hidden){
+        // Re-arm paused searches after the five-minute backoff. A permanent
+        // direction mismatch remains excluded even after the tab is restored.
+        const now=Date.now();
+        let next=Infinity;
+        for(const {leg} of entries)if(liveable(leg)){
           const item=cache.get(busKey(leg));
-          return !item?.paused&&item?.until!==Infinity;
-        });
-        if(active&&!(blockedUntil.get(cache)>Date.now()))netTimer=setTimeout(network,90000);
+          next=Math.min(next,item?.until??now+90000);
+        }
+        if(Number.isFinite(next))
+          netTimer=setTimeout(network,Math.max(1000,next-now,(blockedUntil.get(cache)||0)-now));
       }
     }
   }
@@ -171,6 +227,6 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
   const detach=pageClock?pageClock.add(()=>paint()):null;
   // Back from a background tab or sleep: redraw from the real clock at once and renew a stale prediction.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){paint();network();}},{signal:controller.signal});
-  paint();if(!pageClock)tick();network();
+  if(pageClock)paint();else tick();network();
   return ()=>{controller.abort();clearTimeout(netTimer);clearTimeout(tickTimer);detach?.();};
 }

@@ -36,7 +36,10 @@ export function createNetwork(data) {
   }
 
   // Precompute static approach coordinates only. No visitor positions or itineraries retained.
-  const platforms=Array.from(byStop.keys(),id=>stops.get(id));
+  // A latitude range lookup avoids a full scan for every endpoint. Preserve
+  // original order for equidistant platforms, including opposite sides.
+  const platforms=Array.from(byStop.keys(),(id,index)=>({stop:stops.get(id),index})).sort((a,b)=>a.stop.lat-b.stop.lat);
+  const ordinal=new Map([...patterns.keys()].map((id,i)=>[id,i]));
   function nearby(point, radius = 800) {
     if (point?.stopId) {
       const stop = stops.get(point.stopId);
@@ -44,12 +47,19 @@ export function createNetwork(data) {
     }
     if (!isPoint(point)) return [];
     const found = [];
-    for (const stop of platforms) {
-      if(Math.abs(stop.lat-point.lat)*111000>radius)continue;
-      const straightM = metres(point, stop);
-      if (straightM <= radius) found.push({...stop, straightM});
+    const min=point.lat-radius/111000,max=point.lat+radius/111000;
+    let lo=0,hi=platforms.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(platforms[mid].stop.lat<min)lo=mid+1;else hi=mid;
     }
-    return found.sort((a,b) => a.straightM - b.straightM);
+    for(let i=lo;i<platforms.length&&platforms[i].stop.lat<=max;i++){
+      const {stop,index}=platforms[i];
+      const straightM=metres(point,stop);
+      if(straightM<=radius)found.push({stop,index,straightM});
+    }
+    return found.sort((a,b)=>a.straightM-b.straightM||a.index-b.index)
+      .map(({stop,straightM})=>({...stop,straightM}));
   }
 
   function candidates(end) {
@@ -109,19 +119,23 @@ export function createNetwork(data) {
       links.get(edge.from).push(edge);
     }
     const best = new Map();
-    function add(start, end, rides, transfer) {
-      const key = rides.length===2?rides[0].pattern+'|'+rides[1].pattern:rides.map(r => r.pattern).join('|');
-      const distance = start.straightM + end.straightM + (transfer?.distanceM || 0);
-      const old = best.get(key);
-      const hops = rides.reduce((n,r) => n + r.to - r.from, 0);
-      if (!old || distance < old.distance || (distance === old.distance && hops < old.hops)) {
-        best.set(key, {rides, transfer, accessStraightM:start.straightM, egressStraightM:end.straightM, distance, hops});
-      }
+    function add(start,end,first,last,transfer,middle){
+      // A numeric pair is unique for this catalog. Allocate the ride list
+      // only if this interchange beats the current label for the same pair.
+      const key=middle?[first.pattern,middle.pattern,last.pattern].join('|'):last?
+        ordinal.get(first.pattern)*ordinal.size+ordinal.get(last.pattern):first.pattern;
+      const distance=start.straightM+end.straightM+(transfer?.distanceM||0);
+      const old=best.get(key);
+      if(old&&old.distance<distance)return;
+      const hops=first.to-first.from+(last?last.to-last.from:0)+(middle?middle.to-middle.from:0);
+      if(old&&old.distance===distance&&old.hops<=hops)return;
+      const rides=middle?[first,middle,last]:last?[first,last]:[first];
+      best.set(key,{rides,transfer,accessStraightM:start.straightM,egressStraightM:end.straightM,distance,hops});
     }
     // A transfer can never outrank a direct connection. Finish all direct
     // matches first, then skip the interchange scan when the panel is full.
     for(const start of starts){
-      for(const {leg,end} of downstream.get(start.id)||[])add(start,end,[leg]);
+      for(const {leg,end} of downstream.get(start.id)||[])add(start,end,leg);
     }
     if(best.size<referenceLimit)for (const start of starts) {
       for (const {pattern, order} of byStop.get(start.id) || []) {
@@ -134,7 +148,7 @@ export function createNetwork(data) {
           for (const edge of links.has(id)?[null,...links.get(id)]:[null]) {
             for (const {leg, end} of downstream.get(edge?.to ?? id) || []) {
               if (leg.routeId === pattern.routeId || end.id === start.id || end.id === id) continue;
-              add(start, end, [first, leg], edge);
+              add(start,end,first,leg,edge);
             }
           }
         }
@@ -158,7 +172,7 @@ export function createNetwork(data) {
               if(!allowed(midLeg))continue;
               for(const {leg,end} of downstream.get(b)||[]){
                 if([first.routeId,middle.routeId].includes(leg.routeId)||[start.id,a].includes(end.id))continue;
-                add(start,end,[firstLeg,midLeg,leg]);
+                add(start,end,firstLeg,leg,undefined,midLeg);
               }
             }
           }

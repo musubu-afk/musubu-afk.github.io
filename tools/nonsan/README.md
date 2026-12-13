@@ -12,7 +12,7 @@
 - [국방대](https://www.nonsan.go.kr/kor/html/sub05/0507040211.html) 314번 22시 05분과 공단 22시 10분의 불일치, [양촌](https://www.nonsan.go.kr/kor/html/sub05/0507040210.html)과 국방대 표의 06시 318-1·318 표기 차이, [802 주말 보건소 미경유](https://www.nonsan.go.kr/kor/html/sub05/0507040209.html)는 municipal.json의 hold로 격리한다. 408-3 공휴일 회차 시각은 공란이다. 주말·공휴일별 개편 공지를 모두 확인한 상태가 아니다.
 - [행복버스](https://www.nonsan.go.kr/kor/html/sub05/05070902.html) DRT-1~5는 별도 서비스로 표 첫 행의 시각만 보관한다. 차량 8대를 노선 수에 더하지 않는다. 예약 조건과 운행일이 확인될 때까지 정기 노선으로 검색하지 않는다. [시내 기본요금](https://www.nonsan.go.kr/kor/html/sub05/05070401.html)은 성인 현금 1,600원·카드 1,500원 등으로 기록했다. 하차 태그, 관내, 타 노선, 60분 이내 1회 등 조건이 있고 시계외 구간도 있어 엔진은 운임을 자동 확정하지 않는다.
 
-[노선별 점검표](../../routes/data/nonsan/routes.csv)와 [카탈로그](../../routes/data/nonsan/catalog.json)를 같이 본다. stops 값은 이름·경도·위도, routes 키는 TSB와 공단 ID를 합친 문자열이다. stops 순서와 turn은 0부터 센다. hours는 요일 구분, 운행 횟수, 기점 첫·막차, 종점 첫·막차, 최소·최대 배차분 순이다. null은 미확인이다. 매일 91행, 평일 41행, 토요일 41행, 공휴일 32행이다. [시청 자료](../../routes/data/nonsan/municipal.json)는 표별 노선 색인, 일부 기종점 출발표 및 국방대 경유시각, 특수 운행, 운임과 충돌 근거를 분리한다. 승객이 모든 정류장에서 이용할 수 있는 운행편별 시각표 확보율은 0/132다.
+[노선별 점검표](../../routes/data/nonsan/routes.csv)와 [카탈로그](../../routes/data/nonsan/catalog.json)를 같이 본다. stops 값은 이름·경도·위도, routes 키는 TSB와 공단 ID를 합친 문자열이다. stops 순서와 turn은 0부터 센다. hours는 요일 구분, 운행 횟수, 기점 첫·막차, 종점 첫·막차, 최소·최대 배차분 순이다. null은 미확인이다. 매일 91행, 평일 41행, 토요일 41행, 공휴일 32행이다. [시청 자료](../../.github/review/nonsan/municipal.json)는 표별 노선 색인, 일부 기종점 출발표 및 국방대 경유시각, 특수 운행, 운임과 충돌 근거를 분리한다. 승객이 모든 정류장에서 이용할 수 있는 운행편별 시각표 확보율은 0/132다.
 
 ## 사용 방법
 

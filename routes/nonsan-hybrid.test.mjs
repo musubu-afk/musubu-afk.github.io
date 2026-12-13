@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createNetwork} from './nonsan-network.js';
 import {terminalPlan,nextBoarding,serviceDay,exceptionStatus,dayNote} from './nonsan-day.js';
 import {prediction} from './nonsan-boarding.js';
-import {cityClocks} from './nonsan-clocks.js';
+import {cityClocks} from '../.github/review/nonsan/nonsan-clocks.js';
 import {journeyTimes} from './summary.js';
 
 const net=createNetwork(JSON.parse(readFileSync(new URL('./data/nonsan/catalog.json',import.meta.url))));

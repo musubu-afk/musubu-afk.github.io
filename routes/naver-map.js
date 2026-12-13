@@ -1,5 +1,5 @@
-import {placeLayer,placeMarker} from './nearby-places.js?v=u13';
-import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon,PICK_PIN} from './route-map-style.js?v=u11';
+import {placeLayer,placeMarker} from './nearby-places.js?v=u23';
+import {routeOutline,routePaths,routePins,mapPins,placePopup,closePlacePopup,arrangeLabels,directionMarkers,directionIcon,PICK_PIN,bicycleParkingIcon} from './route-map-style.js?v=u23';
 import {mapControls} from './map-controls.js';
 import {sdkLoader} from './sdk-loader.js';
 let authFailed=false;
@@ -34,7 +34,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
   function fit(ps){if(!map||!active)return;const a=ps.filter(valid);if(!a.length)return;if(a.length===1){map.setCenter(ll(a[0]));map.setZoom(15);return;}const bounds=new api.LatLngBounds(ll(a[0]),ll(a[0]));a.forEach(p=>bounds.extend(ll(p)));const pad=host.clientHeight<260?25:55;map.fitBounds(bounds,{top:pad,right:70,bottom:pad,left:50});}
   // 1.1: green MUSUBU pin for a chosen or previewed point (tip = coordinate).
   function greenPin(p,title,list,draggable=false){if(!valid(p))return null;const m=new api.Marker({map,position:ll(p),title,draggable,zIndex:60,icon:{content:'<div class="journey-pick-pin">'+PICK_PIN.svg+'</div>',size:new api.Size(PICK_PIN.w,PICK_PIN.h),anchor:new api.Point(PICK_PIN.ax,PICK_PIN.ay)}});list?.push(m);return m;}
-  function marker(p,label,kind='end',list=overlays){if(!valid(p))return;const html=document.createElement('span');html.className='journey-native-marker '+kind;html.textContent=kind==='parking'?'P':kind==='gps'?'':kind==='start'?'●':'●';const m=new api.Marker({map,position:ll(p),title:label,icon:{content:html.outerHTML,anchor:new api.Point(12,12)}});list.push(m);return m;}
+  function marker(p,label,kind='end',list=overlays){if(!valid(p))return;const html=document.createElement('span');html.className='journey-native-marker '+kind;if(kind==='bikeparking')html.innerHTML=bicycleParkingIcon;else html.textContent=kind==='parking'?'P':kind==='gps'?'':'●';const m=new api.Marker({map,position:ll(p),title:label,icon:{content:html.outerHTML,anchor:new api.Point(12,12)}});list.push(m);return m;}
   const marks=[],previews=[],sections=[];
   function line(raw,color,weight=5,dotted=false,list=overlays,zIndex=undefined){const path=coords(raw);if(path.length<2)return;const l=new api.Polyline({map,path:path.map(ll),strokeColor:color,strokeWeight:weight,strokeOpacity:.95,strokeStyle:dotted?'shortdot':'solid',strokeLineCap:'round',strokeLineJoin:'round',clickable:true,...(zIndex?{zIndex}:{})});list.push(l);return l;}
   function routeMarker(spec,list=overlays){
@@ -83,7 +83,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     else{map=new api.Map(host,{center:ll(point||q.destination),zoom:14,zoomControl:false,mapTypeControl:false,scaleControl:true,mapDataControl:true,logoControl:true});naverCache.set(slot,{host,map,loaded:false});}
     let refreshArrows=()=>{};
     if(point&&!point.mute)greenPin(point,point.name,overlays);
-    else{
+    else if(!point){
       const paths=routePaths(q,r);
       for(const path of paths){
         const width=q.mode==='walk'?5:6;
@@ -134,7 +134,7 @@ export function naverMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitBu
     fitPoints(ps){fit(ps);},
     highlight(raw){if(!map)return;highlighted?.setMap(null);highlighted=line(raw,'#6FB482',8);fit(coords(raw));},
     clearParking(){info?.close();lots.splice(0).forEach(m=>m.setMap(null));refreshPlaces();},
-    parking(p,showCard){const m=marker(p,p.name,'parking',lots);if(!m)return null;refreshPlaces();const show=()=>{info?.close();map.setCenter(ll(p));map.setZoom(16);showCard();};listen(m,'click',show);return {show};},
+    parking(p,showCard){const m=marker(p,p.name,p.kind==='bikeparking'?'bikeparking':'parking',lots);if(!m)return null;refreshPlaces();const show=()=>{info?.close();map.setCenter(ll(p));map.setZoom(16);showCard();};listen(m,'click',show);return {show};},
     fitParking(ps){fit(ps);},
     close(){active=false;nearby.clear();cancelAnimationFrame(arrowFrame);stopWaiting?.();info?.close();listeners.forEach(l=>api?.Event.removeListener(l));[...overlays,...arrows,...lots,...marks,...previews,...sections,pin,dot,accuracy,focusedStop].forEach(o=>o?.setMap(null));host.remove();controls.remove();fitWrap.remove();}
   };

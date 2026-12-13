@@ -54,13 +54,11 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 }
 
 #placeDialog{background:white;width:min(980px,calc(100% - 28px));margin:auto}
-#placeDialog .p2-hero{height:auto;aspect-ratio:3.2/1;object-position:center}
 #placeDialog .p2-title{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:0;margin:2px 0;align-items:center}
 #placeDialog #placeDetailTitle{grid-column:1;text-align:start;color:#164c2e;font-size:clamp(30px,2.4vw,34px);line-height:1.25}
 #placeDialog .p2-title .ux-bookmark{grid-column:2;width:44px;height:44px;border:0;background:transparent;box-shadow:none;color:#185433}
 #placeDialog .p2-chips{justify-content:flex-start}
-#placeDialog .p2-chips span{background:#e7f1e3;color:#194e2c;font-weight:700}
-#placeDialog .p2-distance,#placeDialog .p2-meta:has(>span:first-child[hidden]){display:none}
+#placeDialog .p2-distance{display:none}
 #placeDialog .p2-meta{justify-content:flex-start}
 #placeDialog .p2-intro{display:block;width:100%;max-width:none;text-align:left;overflow:visible;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:18px;line-height:1.65;color:#202922;margin:9px 0}
 #placeDialog .detail-audio .audioBox{margin:12px 0;padding:8px 12px;background:#edf5e8;border:0;border-radius:14px}
@@ -77,7 +75,6 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 #placeDialog .p2-gallery,#placeDialog .p2-recent{margin-top:12px}
 @media(max-width:600px){
  #placeDialog{width:calc(100% - 12px);border-radius:20px}
- #placeDialog .p2-hero{height:auto;aspect-ratio:2.15/1}
  #placeDialog .p2-actions .p2-button{flex-direction:row}
 }
 
@@ -136,21 +133,11 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
   }
 }
 
-/* Preserve the text padding; only the leading hero reaches the scroll area's edges. */
+/* Align the leading gallery with the reading edge. */
 #placeDialog .place-scroll {
   --place-content-gutter:clamp(8px,1.6vw,18px);
   padding-top:0;
   padding-inline:var(--place-content-gutter);
-}
-#placeDialog .p2-detail > .p2-hero {
-  display:block;
-  width:calc(100% + var(--place-content-gutter) + var(--place-content-gutter));
-  max-width:none;
-  margin:0 calc(-1 * var(--place-content-gutter));
-  height:auto;
-  object-fit:cover;
-  object-position:center;
-  border-radius:0 0 15px 15px;
 }
 @media(max-width:600px) {
   #placeDialog .place-scroll {--place-content-gutter:6px}
@@ -293,3 +280,47 @@ html[lang=ja] .travel-detail .festival-info {word-break:normal;line-break:strict
 .p2-change-submit:disabled{opacity:.6}
 .p2-change-status{margin:0;color:#335743}
 @media(max-width:600px){#shopDialog .p2-shop-management .p2-button{font-size:12px;gap:4px;padding:6px 3px}.p2-change-head,.p2-change-form{padding:14px}}
+
+/* Approved place photos use the same reading edge as the title and intro. */
+#placeDialog .place-photo-grid{position:relative;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);height:clamp(240px,34vw,420px);gap:8px;margin:4px 0 10px}
+#placeDialog .place-photo-grid[data-photos="1"]{grid-template-columns:minmax(0,1fr)}
+#placeDialog .place-photo-grid :is(.p2-hero,.place-photo-tile){width:100%;height:100%;min-height:0;display:block;object-fit:cover;border-radius:15px;background:#ebf2eb;cursor:zoom-in}
+#placeDialog .place-photo-grid :focus-visible{outline:3px solid #285b43;outline-offset:-4px}
+.place-photo-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));min-height:0;gap:8px}
+[data-photos="2"]>.place-photo-tiles{grid-template:1fr / 1fr}
+[data-photos="3"]>.place-photo-tiles{grid-template-columns:1fr}
+[data-photos="4"]>.place-photo-tiles>button:last-child{grid-column:1/-1}
+.place-photo-tile{padding:0;border:0;overflow:hidden}
+.place-photo-tile img{display:block;width:100%;height:100%;object-fit:cover}
+#placeDialog .place-photo-all{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 12px;border:0;border-radius:12px;font:inherit;font-weight:750;cursor:pointer}
+.place-photo-all svg{width:21px;height:21px;flex:none}
+.place-photo-chevron{font-size:22px;line-height:1;margin-inline-start:auto}
+#placeDialog .place-photo-all-desktop{position:absolute;bottom:12px;right:12px;background:#102218e8;color:white}
+#placeDialog .place-photo-all-mobile{display:none;width:100%;background:#e9f1e8;color:#185433;margin:10px 0}
+#placeDialog #placeDetailTitle{font-size:clamp(30px,2.4vw,32px)}
+#placeDialog .p2-title{margin:0}
+#placeDialog .p2-meta{display:flex;align-items:center;gap:10px;color:#57645c;margin:0 0 5px}
+#placeDialog .p2-meta:not(:has(.place-rating:not([hidden]),.p2-chips>span)){display:none}
+#placeDialog .p2-meta .p2-chips{min-width:0;gap:5px 8px}
+#placeDialog .p2-meta .p2-chips span{padding:0;border:0;border-radius:0;background:none;color:inherit;font-size:15px;font-weight:600}
+#placeDialog .p2-meta .place-rating{display:inline-flex;align-items:baseline;gap:5px;flex:none;font-size:17px}
+#placeDialog .place-rating-star{color:#af790a;font-size:1.15em}
+#placeDialog .place-rating-number{color:#202922}
+#placeDialog .place-rating-count{font-size:.86em;color:#57645c}
+#placeDialog .place-rating:not([hidden])~.p2-chips:has(>span){border-inline-start:1px solid #c6cec8;padding-inline-start:10px}
+#placeDialog .place-credit-trigger{border:0;background:none;color:#51675a;padding-inline:0}
+.place-photo-picker{width:min(860px,94vw)}
+.p2-viewer.place-photo-picker .p2-viewer-photo{width:100%;max-width:100%}
+.place-photo-picker .place-photo-pick{display:block;width:100%;padding:0;border:0;background:transparent;cursor:zoom-in}
+.place-photo-picker .place-photo-pick img{margin:auto;max-height:36vh;object-fit:contain}
+.place-photo-picker .is-expanded .place-photo-pick img{max-height:76dvh}
+.place-photo-picker .is-expanded .place-photo-pick{cursor:zoom-out}
+@media(max-width:600px){
+ #placeDialog .place-photo-grid{display:block;height:auto;margin-block:4px 8px}
+ #placeDialog .place-photo-grid .p2-hero{height:auto;aspect-ratio:1.83/1}
+ #placeDialog .place-photo-all-desktop,#placeDialog .place-photo-tiles{display:none}
+ #placeDialog .place-photo-all-mobile{display:flex}
+ #placeDialog #placeDetailTitle{font-size:clamp(25px,6.4vw,28px)}
+ #placeDialog .p2-meta .place-rating{font-size:16px}
+ #placeDialog .p2-meta .p2-chips span{font-size:14px}
+}

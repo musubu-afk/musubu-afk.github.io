@@ -154,9 +154,9 @@ export function providerRecord(leg){
 // TAGO response → realtime record (only predictions for this stop and route; nothing when the list is empty or old).
 export function liveRecord(leg,data,now=Date.now()){
   const queried=Date.parse(data?.queriedAt);
-  const list=(data?.arrivals||[]).filter(a=>Number.isFinite(a.seconds)&&a.seconds>=0).sort((a,b)=>a.seconds-b.seconds);
+  if(!Array.isArray(data?.arrivals)||queried>now)return null;
+  const list=data.arrivals.filter(a=>Number.isFinite(a?.seconds)&&a.seconds>=0&&queried+a.seconds*1000>=now).sort((a,b)=>a.seconds-b.seconds);
   if(!data?.ok||!list.length||!Number.isFinite(queried)||(now-queried)/1000>LIVE_MAX_AGE_S)return null;
-  if(list[0].seconds-(now-queried)/1000<0)return null;
   return arrivalRecord({kind:'realtime',mode:'bus',line:leg.label,board:leg.board,alight:leg.alight,seconds:list[0].seconds,
     remainingStops:/^\d+$/.test(String(list[0].remainingStops??''))?Number(list[0].remainingStops):null,
     following:list.slice(1,3).map(a=>({seconds:a.seconds})),updatedAt:queried,

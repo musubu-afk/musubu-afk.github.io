@@ -216,3 +216,29 @@
  }
  .journey-three .journey-native-fit{left:12px;right:auto}
 }
+
+
+/* Keep an icon with its label and a separator with the following leg. */
+.mobile-chain .mobile-chain-group{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-width:0}
+.mobile-chain .mobile-chain-leg{min-width:0;overflow-wrap:anywhere}
+.mobile-chain :is(.mobile-chain-arrow,.mobile-chain-leg svg){flex:none}
+.travel-viewer[data-region=fukuoka] :is(.journey-zoom,.leaflet-control-zoom){display:none}
+.journey-push-sections>summary{cursor:pointer;min-height:44px}
+.journey-push-sections>summary strong{display:inline}
+.journey-push-sections>summary small{display:block;margin-inline-start:14px}
+.journey-push-list{margin:4px 0;padding:0;list-style:none;display:grid;gap:4px}
+.journey-push-list button[aria-pressed=true]{border-color:#cc8a38;background:#fff1d9}
+.journey-section-feedback .journey-section-legend{align-items:center;padding-inline-start:4px;overflow:visible}
+.journey-section-feedback .journey-section-legend::before{flex:0 0 22px;margin:0}
+.journey-parking-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 10px;margin:7px 0;font-size:13px;line-height:1.42}
+.journey-parking-facts dt{font-weight:750;color:#294b38}
+.journey-parking-facts dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.journey-parking-facts dd>span{display:block}
+.journey-place-symbol svg{width:28px;height:28px}
+:is(.journey-bike-parking,.journey-native-marker.bikeparking){display:grid;place-items:center;background:#276956;color:white;border:2px solid white;border-radius:50%;box-sizing:border-box}
+:is(.journey-bike-parking,.journey-native-marker.bikeparking) svg{width:17px;height:17px}
+.journey-native-marker.bikeparking{width:24px;height:24px}
+
+.journey-independent-walk{position:absolute;z-index:3;top:10px;left:10px;max-width:calc(100% - 76px);padding:6px 9px;background:#fffffff5;border-radius:8px;color:#224a36;font-size:11px}
+.journey-independent-walk strong,.journey-independent-walk small{display:block}
+.journey-independent-walk a{margin-inline-end:6px;color:inherit}

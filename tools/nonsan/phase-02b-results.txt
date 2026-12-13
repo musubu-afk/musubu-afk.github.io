@@ -1,0 +1,89 @@
+$ node --test routes/*.test.mjs tests/*.test.mjs tests/*.test.cjs
+ℹ tests 303
+ℹ suites 0
+ℹ pass 303
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10756.934246
+$ python -B -m unittest discover -s tools/nonsan
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.106s
+
+OK
+$ node tools/nonsan/check-days.mjs
+2026-12-14 { scheduled: 123, off: 0, full: 116, city: 103, outbound: 342 }
+2026-12-19 { scheduled: 123, off: 0, full: 116, city: 103, outbound: 342 }
+2026-12-20 { scheduled: 96, off: 4, full: 91, city: 83, outbound: 246 }
+2026-12-25 { scheduled: 113, off: 4, full: 102, city: 90, outbound: 270 }
+2027-05-03 { scheduled: 113, off: 4, full: 102, city: 90, outbound: 270 }
+city facts 546
+$ node tools/nonsan/check-schedule.mjs
+routes, terminal windows, checkpoint pairs 132 309 14
+$ python -Bu tools/nonsan/browser_check.py
+Chromium 156.0.8078.79 offline
+1280px future ko → ja → en OK ['transit']
+360px scheduled ko → ja → en OK ['transit', 'bus-arrivals', 'map-config']
+360px quota ko → ja → en OK ['transit']
+360px missed ko → ja → en OK ['transit', 'bus-arrivals', 'map-config', 'transit']
+390px scheduled ko → ja → en OK ['transit', 'bus-arrivals', 'map-config']
+390px quota ko → ja → en OK ['transit']
+390px missed ko → ja → en OK ['transit', 'bus-arrivals', 'map-config', 'transit']
+412px scheduled ko → ja → en OK ['transit', 'bus-arrivals', 'map-config']
+412px quota ko → ja → en OK ['transit']
+412px missed ko → ja → en OK ['transit', 'bus-arrivals', 'map-config', 'transit']
+430px scheduled ko → ja → en OK ['transit', 'bus-arrivals', 'map-config']
+430px quota ko → ja → en OK ['transit']
+430px missed ko → ja → en OK ['transit', 'bus-arrivals', 'map-config', 'transit']
+1280px scheduled ko → ja → en OK ['transit', 'bus-arrivals', 'map-config']
+1280px quota ko → ja → en OK ['transit']
+1280px missed ko → ja → en OK ['transit', 'bus-arrivals', 'map-config', 'transit']
+Baseline a7a6ce8 (/tmp/phase66), then b53a61b (.) per pair. Node v24.22.3, check.mjs + check-integration.mjs
+/tmp/phase66
+100 searches, ms 2198 external 0
+100 fallback searches in ms 845 retries 0
+.
+100 searches, ms 1355 external 0
+100 fallback searches in ms 40 retries 0
+/tmp/phase66
+100 searches, ms 2038 external 0
+100 fallback searches in ms 849 retries 0
+.
+100 searches, ms 1374 external 0
+100 fallback searches in ms 28 retries 0
+/tmp/phase66
+100 searches, ms 2284 external 0
+100 fallback searches in ms 817 retries 0
+.
+100 searches, ms 1498 external 0
+100 fallback searches in ms 32 retries 0
+start,destination,direct,oneChange,directMon,directSun,directHoliday,directLines
+station,bridge,3,243,3,2,2,419|419-1|422
+station,gaetaesa,3,328,3,3,3,303-2|305|303
+station,gwanchoksa,26,2769,25,13,22,401|402|403|404|405|406|406-1|407|408|408-3|413|415|418|421|404-4|413-1|419|419-1|422|801|801-1|801-2|805|802-2|802-1|803
+station,donam,18,2014,15,14,15,306|301|302|303|303-2|304|304-1|305|312|313|315|317|318|318-1|320|321|323|314
+station,sunshine,1,77,1,1,1,216
+station,ssanggyesa,1,106,1,0,1,406-1
+station,gyeonhwon,1,97,1,0,1,215
+station,onbit,3,325,3,2,3,304|323|304-1
+station,business-1,12,1082,12,7,10,801|801-1|801-2|805|419|419-1|422|802-2|802-1|803|804|809
+terminal,bridge,0,58,0,0,0,
+terminal,gaetaesa,3,166,3,3,3,303-2|305|303
+terminal,gwanchoksa,20,521,19,9,17,401|402|403|404|404-4|405|406|406-1|407|408|408-3|413|413-1|415|418|421|801|801-1|801-2|805
+terminal,donam,18,1040,15,14,15,306|301|302|303|303-2|304|304-1|305|312|313|314|315|317|318|318-1|320|321|323
+terminal,sunshine,0,0,0,0,0,
+terminal,ssanggyesa,1,20,1,0,1,406-1
+terminal,gyeonhwon,0,4,0,0,0,
+terminal,onbit,3,163,3,2,3,304|323|304-1
+terminal,business-1,4,117,4,1,3,801|801-1|801-2|805
+hall,bridge,3,20,3,2,2,419|419-1|422
+hall,gaetaesa,0,3,0,0,0,
+hall,gwanchoksa,6,64,6,4,5,419|419-1|422|802-1|802-2|803
+hall,donam,0,18,0,0,0,
+hall,sunshine,0,1,0,0,0,
+hall,ssanggyesa,0,4,0,0,0,
+hall,gyeonhwon,0,1,0,0,0,
+hall,onbit,0,3,0,0,0,
+hall,business-1,16,114,16,10,13,419|419-1|420|422|801|801-1|801-2|805|419|419-1|422|802-1|802-2|803|804|809

@@ -5,7 +5,8 @@
 import {ZONES, DAY, dayWindow, toIso, fromIso, toLocal, fitVisit, parseClock, clock} from './constraints.js';
 import {usable} from './route-adapter.js';
 
-export const PLAN_VERSION = 1;
+// 1: PHASE 03-A. 2: PHASE 03-B (custom points, style, budget limit, created/updated times); v1 loads as v2.
+export const PLAN_VERSION = 2;
 // verified: every move individually verified and nothing left to check (never a guarantee of future service)
 // conditional: every time known, but some rest on planned/estimated values (listed in `basis`)
 // draft: order and visits are set, but some travel time or the day's starting point is unknown

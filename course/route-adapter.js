@@ -1,126 +1,311 @@
-// Course ↔ route-engine boundary. The course engine only ever sees CourseLeg objects (below); the
-// route engine (routes/service.js calculateRoute, maintained elsewhere) is injected at integration
-// time and converted here. Nothing in this file imports routes/.
+// Course ↔ route-engine boundary. The course engine only sees CourseLeg objects. The route engine
+// (routes/service.js calculateRoute and routes/course-timing.js courseTiming, maintained elsewhere)
+// is injected at integration time and converted here. Nothing in this file imports routes/.
 //
-// CourseLeg = {
-//   status: 'verified'|'scheduled'|'estimated'|'unknown'|'not_running'|'needs_refresh',
-//   available: boolean,            // a usable time exists
-//   mode, departAt, boardAt, arriveAt (ISO with offset or null),
-//   totalMinutes, moveMinutes, walkMinutes, waitMinutes, transferMinutes, transfers,
-//   fare: {amount, currency} | null,  // null = unknown (never 0 for unknown)
-//   source: {provider, label, mock}, queriedAt, running: true|false|null, refresh: boolean, reason
+// CourseLeg (times are ISO strings with offset; durations are minutes; unknown = null, never 0):
+// {
+//   status: verified | scheduled | provider | estimated | reference | unknown | not_running | needs_refresh,
+//   available,                 // a usable time exists (verified/scheduled/provider/estimated)
+//   mode, when: 'now'|'future'|null, timeDependent,
+//   searchAt,                  // the time the request starts from (= course "ready to leave" time)
+//   leaveAt,                   // when the traveller must start moving (≥ searchAt)
+//   boardAt, arriveAt,         // first boarding; arrival at the destination (final walk included)
+//   totalMinutes,              // arriveAt − searchAt (pre-departure waiting included)
+//   moveMinutes, walkMinutes, waitMinutes, preWaitMinutes, transferWaitMinutes, transferWalkMinutes,
+//   transfers, distanceMetres,
+//   fare: {amount, currency, basis:'official'|'provider', per:'person', child?} | null,
+//   vehicleCosts: {toll?, parking?, fuel?} | null,   // per vehicle, never multiplied by people
+//   source: {provider, kind:'official'|'provider'|'realtime'|'engine'|'test', label, mock},
+//   serviceDate, validUntil, queriedAt, realtime, running, refresh, reason
 // }
 export const LEG_STATUS = Object.freeze({
-  VERIFIED: 'verified',          // live / operator-confirmed for this departure
-  SCHEDULED: 'scheduled',        // official or provider timetable for this departure
-  ESTIMATED: 'estimated',        // computed travel time (road/walk engine, average timing)
-  UNKNOWN: 'unknown',            // no usable information (engine pending, budget, error)
+  VERIFIED: 'verified',          // service and arrival individually confirmed (injected, never automatic)
+  SCHEDULED: 'scheduled',        // official timetable for this departure (e.g. Fukuoka subway tables)
+  PROVIDER: 'provider',          // the route provider's planned times (e.g. Google Routes transit)
+  ESTIMATED: 'estimated',        // grounded estimate (road/walk/bike engine, average or headway timing)
+  REFERENCE: 'reference',        // a reference route only: no usable time
+  UNKNOWN: 'unknown',            // no usable information (engine pending, budget, error, departure unknown)
   NOT_RUNNING: 'not_running',    // the provider says there is no service
-  NEEDS_REFRESH: 'needs_refresh' // a timed result whose departure was missed or is stale
+  NEEDS_REFRESH: 'needs_refresh' // missed, stale or contradictory: search again
 });
-const TIMED = ['verified', 'scheduled', 'estimated'];
-export const usable = leg => !!leg && TIMED.includes(leg.status) && Number.isFinite(leg.totalMinutes);
+const TIMED = ['verified', 'scheduled', 'provider', 'estimated'];
+export const usable = leg => !!leg && TIMED.includes(leg.status) && Number.isFinite(leg.totalMinutes ?? leg.moveMinutes);
+
+// Which provider names count as which kind of source. Unknown providers are treated as 'provider'.
+export const SOURCE_KINDS = {ors: 'engine', openrouteservice: 'engine', google: 'provider', navitime: 'provider',
+  'fukuoka-subway': 'official', subway: 'official', 'airport-shuttle': 'official', shuttle: 'official',
+  tago: 'realtime', 'nonsan-gtfs': 'official', mock: 'test'};
+export const sourceKind = provider => SOURCE_KINDS[String(provider || '').toLowerCase()] || 'provider';
+
+// Cache policy by mode and source kind.
+//  - Road/walk/bike results do not depend on the departure time: reuse for 5 minutes in page memory
+//    (the same rule as routes/route-cache.js).
+//  - Transit: only official timetables computed locally (and test data) are stored, and a stored
+//    journey is reused only while it is still boardable (see reusable()). Provider (Google) and
+//    realtime (TAGO) results are never stored beyond the in-flight request, as in the route planner.
+export const DEFAULT_POLICY = {
+  timeless: {modes: ['car', 'walk', 'bike'], ttlMs: 5 * 60000},
+  transit: {storeKinds: ['official', 'test'], ttlMs: 10 * 60000, realtimeStaleMs: 180000, nowWindowMs: 5 * 60000}
+};
+
+const minutesOf = s => Number.isFinite(s) ? Math.round(s / 60) : null;
+const iso = ms => Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 
 export function unknownLeg(request, reason = 'engine_pending') {
-  return {status: 'unknown', available: false, mode: request?.mode || null, departAt: null, boardAt: null, arriveAt: null,
-    totalMinutes: null, moveMinutes: null, walkMinutes: null, waitMinutes: null, transferMinutes: null, transfers: null,
-    fare: null, source: {provider: null, label: null, mock: false}, queriedAt: null, running: null, refresh: false, reason};
+  return {status: 'unknown', available: false, mode: request?.mode || null, when: request?.when || null,
+    timeDependent: request?.mode === 'transit', searchAt: request?.departAt || null, leaveAt: null, boardAt: null, arriveAt: null,
+    totalMinutes: null, moveMinutes: null, walkMinutes: null, waitMinutes: null, preWaitMinutes: null,
+    transferWaitMinutes: null, transferWalkMinutes: null, transfers: null, distanceMetres: null, fare: null, vehicleCosts: null,
+    source: {provider: null, kind: null, label: null, mock: false}, serviceDate: null, validUntil: null, queriedAt: null,
+    realtime: false, running: null, refresh: false, reason};
 }
 
-// Request key: same endpoints, mode and 15-minute departure bucket share one request.
+// Pair key: same endpoints, mode and language. The exact departure minute is added for transit.
+const pointKey = x => x?.placeId || (Number.isFinite(x?.lat) ? x.lat.toFixed(5) + ',' + x.lng.toFixed(5) : 'none');
+export const pairKey = req => [req.region, req.mode, pointKey(req.origin), pointKey(req.destination), req.lang || 'ko'].join('|');
 export function requestKey(req) {
-  const p = x => x?.placeId || (Number.isFinite(x?.lat) ? x.lat.toFixed(5) + ',' + x.lng.toFixed(5) : 'none');
-  // Only timetable modes depend on the departure time; road/walk/bike results are reused for any time.
-  const t = req.mode === 'transit' && req.departAt ? Math.floor(Date.parse(req.departAt) / 900000) : 'any';
-  return [req.region, req.mode, p(req.origin), p(req.destination), t, req.lang || 'ko'].join('|');
+  if (req.mode !== 'transit') return pairKey(req) + '|any';
+  const t = Date.parse(req.departAt || '');
+  return pairKey(req) + '|' + (Number.isFinite(t) ? Math.floor(t / 60000) : 'none');
 }
 
-// createRouteAdapter({provider, maxCalls, production, ttlMs, now})
+// A stored transit journey found for departure time T0 can serve a later request T (T0 ≤ T) only
+// while T is not after its leave time: the journey is still catchable and, being the earliest
+// arrival from T0, nothing better exists from T. A departed or stale journey is never reused.
+export function reusable(entry, request, now, policy = DEFAULT_POLICY) {
+  const leg = entry.leg;
+  if (request.mode !== 'transit') return now - entry.at < policy.timeless.ttlMs;
+  if (now - entry.at >= policy.transit.ttlMs) return false;
+  if (leg.status === 'not_running') return Date.parse(entry.request.departAt) === Date.parse(request.departAt);
+  const t0 = Date.parse(entry.request.departAt), t = Date.parse(request.departAt), leave = Date.parse(leg.leaveAt);
+  if (![t0, t, leave].every(Number.isFinite)) return false;
+  if (leg.realtime && now - Date.parse(leg.queriedAt || 0) >= policy.transit.realtimeStaleMs) return false;
+  return t >= t0 && t <= leave && leave > now;
+}
+
+// createRouteAdapter({provider, maxCalls, maxCallsByMode, production, policy, now})
 //  provider(request, {signal}) → CourseLeg | Promise<CourseLeg>
-//  maxCalls: hard budget per adapter (planner session). Over budget → unknown('budget'), no call.
+//  maxCalls: hard budget per adapter (planner page). Over budget → unknown('budget'), no call.
 //  production: true refuses mock providers (mock results never reach visitors).
-export function createRouteAdapter({provider = null, maxCalls = 12, production = true, ttlMs = 10 * 60000, now = () => Date.now()} = {}) {
-  const cache = new Map(), inflight = new Map(), stats = {calls: 0, hits: 0, shared: 0, blocked: 0, budget: maxCalls};
-  async function get(request, {signal} = {}) {
-    if (!request?.origin || !request?.destination) return unknownLeg(request, 'endpoint');
+export function createRouteAdapter({provider = null, maxCalls = 24, maxCallsByMode = {}, production = true,
+  policy = DEFAULT_POLICY, now = () => Date.now()} = {}) {
+  const store = new Map(), inflight = new Map();
+  const stats = {calls: 0, hits: 0, shared: 0, blocked: 0, overBudget: 0, skipped: 0, budget: maxCalls, byMode: {}};
+  const stamp = request => {
+    const t = Date.parse(request.departAt || '');
+    return {...request, when: request.mode !== 'transit' || !Number.isFinite(t) ? null : t <= now() + policy.transit.nowWindowMs ? 'now' : 'future'};
+  };
+  const lookup = request => (store.get(pairKey(request)) || []).find(e => reusable(e, request, now(), policy)) || null;
+  const keep = (request, leg) => {
+    const timeless = policy.timeless.modes.includes(request.mode);
+    if (!timeless && !policy.transit.storeKinds.includes(leg.source?.kind)) return;
+    if (!(TIMED.includes(leg.status) || leg.status === 'not_running')) return;
+    const key = pairKey(request), maxAge = Math.max(policy.timeless.ttlMs, policy.transit.ttlMs);
+    const list = (store.get(key) || []).filter(e => now() - e.at < maxAge);
+    list.push({request, leg, at: now()});
+    store.set(key, list.slice(-8));
+  };
+  const abortable = (promise, signal, request) => !signal ? promise : new Promise(resolve => {
+    const onAbort = () => resolve(unknownLeg(request, 'aborted'));
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, {once: true});
+    promise.then(v => { signal.removeEventListener('abort', onAbort); resolve(v); });
+  });
+  async function get(raw, {signal} = {}) {
+    if (!raw?.origin || !raw?.destination) return unknownLeg(raw, 'endpoint');
+    const request = stamp(raw);
+    if (![request.origin, request.destination].every(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))) return unknownLeg(request, 'no_location');
+    // A timetable search needs a departure time: never query transit from an unknown time.
+    if (request.mode === 'transit' && !Number.isFinite(Date.parse(request.departAt || ''))) { stats.skipped++; return unknownLeg(request, 'departure_unknown'); }
     if (!provider) return unknownLeg(request, 'engine_pending');
     if (production && provider.mock) { stats.blocked++; return unknownLeg(request, 'mock_blocked'); }
-    const key = requestKey(request), hit = cache.get(key);
-    if (hit && now() - hit.at < ttlMs) { stats.hits++; return hit.leg; }
-    if (inflight.has(key)) { stats.shared++; return inflight.get(key); }
-    if (stats.calls >= maxCalls) return unknownLeg(request, 'budget');
+    const hit = lookup(request);
+    if (hit) { stats.hits++; return rebase(hit.leg, request); }
+    const key = requestKey(request);
+    if (inflight.has(key)) { stats.shared++; return abortable(inflight.get(key), signal, request); }
+    const modeUsed = stats.byMode[request.mode] || 0;
+    if (stats.calls >= maxCalls || (Number.isFinite(maxCallsByMode[request.mode]) && modeUsed >= maxCallsByMode[request.mode])) {
+      stats.overBudget++; return unknownLeg(request, 'budget');
+    }
     if (signal?.aborted) return unknownLeg(request, 'aborted');
-    stats.calls++;
+    stats.calls++; stats.byMode[request.mode] = modeUsed + 1;
     const job = (async () => {
       try {
         const leg = await provider(request, {signal});
-        const out = leg && typeof leg === 'object' ? leg : unknownLeg(request, 'empty');
-        if (TIMED.includes(out.status) || out.status === 'not_running') cache.set(key, {leg: out, at: now()});
+        const out = leg && typeof leg === 'object' ? {...unknownLeg(request, null), ...leg, when: request.when} : unknownLeg(request, 'empty');
+        if (out.status === 'unknown' && !out.reason) out.reason = 'empty';
+        out.available = usable(out);
+        keep(request, out);
         return out;
       } catch (e) {
         return unknownLeg(request, signal?.aborted || e?.name === 'AbortError' ? 'aborted' : 'error');
       } finally { inflight.delete(key); }
     })();
     inflight.set(key, job);
-    return job;
+    return abortable(job, signal, request);
   }
-  return {get, stats, invalidate(pred) { for (const k of [...cache.keys()]) if (!pred || pred(k)) cache.delete(k); },
+  return {get, stats, policy,
+    invalidate(pred) {
+      for (const [k, list] of [...store]) { const rest = pred ? list.filter(e => !pred(e)) : []; if (rest.length) store.set(k, rest); else store.delete(k); }
+    },
     get remaining() { return Math.max(0, maxCalls - stats.calls); }};
 }
 
-// TEST ONLY. table: key(origin.placeId|destination.placeId|mode) → partial leg. Marked mock: the
-// production adapter refuses it, and every leg it returns carries source.mock=true.
+// A reused transit journey keeps its vehicle times; its searchAt and pre-departure wait follow the
+// new request. Road results keep their durations and carry no absolute times.
+function rebase(leg, request) {
+  const out = {...leg, searchAt: request.departAt || leg.searchAt, when: request.when, reused: true};
+  if (request.mode === 'transit' && leg.leaveAt && leg.arriveAt && request.departAt) {
+    const pre = Math.round((Date.parse(leg.leaveAt) - Date.parse(request.departAt)) / 60000);
+    const inRoute = Math.max(0, (leg.waitMinutes ?? 0) - (leg.preWaitMinutes ?? 0));
+    Object.assign(out, {preWaitMinutes: pre, waitMinutes: pre + inRoute,
+      totalMinutes: Math.round((Date.parse(leg.arriveAt) - Date.parse(request.departAt)) / 60000)});
+  }
+  return out;
+}
+
+// TEST ONLY. table: 'originPlaceId>destPlaceId|mode' → partial leg (or function(request) → partial leg),
+// or table itself a function(request). Marked mock: the production adapter refuses it.
 export function mockProvider(table, {defaultMinutes = null} = {}) {
   const fn = async request => {
     const k = (request.origin.placeId || 'origin') + '>' + (request.destination.placeId || 'destination') + '|' + request.mode;
-    const row = table[k] ?? (defaultMinutes == null ? null : {status: 'estimated', totalMinutes: defaultMinutes});
+    let row = typeof table === 'function' ? table(request) : table[k];
+    if (typeof row === 'function') row = row(request);
+    row ??= defaultMinutes == null ? null : {status: 'estimated', totalMinutes: defaultMinutes, moveMinutes: defaultMinutes};
     if (!row) return unknownLeg(request, 'mock_missing');
-    return {...unknownLeg(request, null), available: TIMED.includes(row.status), ...row,
-      source: {provider: 'mock', label: 'TEST DATA', mock: true}, queriedAt: new Date().toISOString()};
+    if (row.departAt && !row.leaveAt) row = {...row, leaveAt: row.departAt}; // 03-A test rows
+    return {...unknownLeg(request, null), ...row, available: TIMED.includes(row.status),
+      source: {provider: 'mock', kind: 'test', label: 'TEST DATA', mock: true}, queriedAt: row.queriedAt || new Date().toISOString()};
   };
   fn.mock = true;
   return fn;
 }
 
-// Converts a routes/service.js calculateRoute() result (shape read on main 9a729fc) into a CourseLeg.
-// Known fields: ok, provider, distanceM, durationS, fare, currency, transfers, arrivalAt, leaveAt,
-// legs[{mode, durationS, departAt, arriveAt, walkS, role}], queriedAt, timing ('average'), live, reason.
-export function fromRouteResult(r, request, {now = Date.now(), staleMinutes = 30} = {}) {
-  if (!r || r.ok === false) {
-    const noService = ['no_service', 'not_running', 'no_route_time'].includes(r?.reason);
-    return {...unknownLeg(request, r?.reason || 'unavailable'), status: noService ? 'not_running' : 'unknown', running: noService ? false : null};
+// Gaps between vehicles minus the walking between them (same rule as routes/course-timing.js).
+// The first platform wait is not a transfer. null when timestamps contradict each other.
+export function transferWaitSeconds(legs) {
+  let previous = null, walk = 0, total = 0;
+  for (const leg of legs) {
+    if (leg.mode === 'walk') { walk += leg.durationS || 0; continue; }
+    const board = Date.parse(leg.departAt), alight = Date.parse(leg.arriveAt);
+    if (!Number.isFinite(board) || !Number.isFinite(alight) || alight <= board) return null;
+    if (previous !== null) { const wait = (board - previous) / 1000 - walk; if (!(wait >= 0)) return null; total += wait; }
+    previous = alight; walk = 0;
   }
-  const legs = Array.isArray(r.legs) ? r.legs : [];
-  const rides = legs.filter(l => l.mode && l.mode !== 'walk');
-  const min = s => Number.isFinite(s) ? Math.round(s / 60) : null;
-  const walkS = legs.filter(l => l.mode === 'walk').reduce((a, l) => a + (Number.isFinite(l.walkS) ? l.walkS : l.durationS || 0), 0);
-  const moveS = legs.reduce((a, l) => a + (Number.isFinite(l.durationS) ? l.durationS : 0), 0);
-  const leave = Date.parse(r.leaveAt || rides[0]?.departAt || ''), arrive = Date.parse(r.arrivalAt || rides.at(-1)?.arriveAt || '');
-  const timed = rides.length && Number.isFinite(leave) && Number.isFinite(arrive) && arrive > leave;
-  const total = timed ? Math.round((arrive - leave) / 60000) : min(r.durationS);
-  let status = rides.length ? (r.live === true ? 'verified' : timed && r.timing !== 'average' ? 'scheduled' : 'estimated') : 'estimated';
-  if (!Number.isFinite(total)) status = 'unknown';
-  const boardAt = rides[0]?.departAt || null;
-  const queried = Date.parse(r.queriedAt || '');
-  if ((status === 'scheduled' || status === 'verified') && ((boardAt && Date.parse(boardAt) < now) ||
-    (Number.isFinite(queried) && now - queried > staleMinutes * 60000))) status = 'needs_refresh';
-  const transferS = legs.filter(l => l.role === 'transfer').reduce((a, l) => a + (l.durationS || 0), 0);
-  return {status, available: TIMED.includes(status), mode: request?.mode || null,
-    departAt: timed ? new Date(leave).toISOString() : null, boardAt, arriveAt: timed ? new Date(arrive).toISOString() : (r.arrivalAt || null),
-    totalMinutes: total, moveMinutes: min(moveS) ?? min(r.durationS), walkMinutes: min(walkS),
-    waitMinutes: timed ? Math.max(0, total - Math.round(moveS / 60)) : null, transferMinutes: min(transferS),
-    transfers: rides.length ? rides.length - 1 : Number.isFinite(r.transfers) ? r.transfers : null,
-    fare: Number.isFinite(r.fare) && r.currency ? {amount: r.fare, currency: r.currency} : null,
-    source: {provider: r.provider || null, label: r.provider || null, mock: false}, queriedAt: r.queriedAt || null,
-    running: true, refresh: status === 'needs_refresh', reason: null, distanceMetres: Number.isFinite(r.distanceM) ? r.distanceM : null};
+  return total;
 }
 
-// Integration hook: wraps calculateRoute(q,{signal}) from routes/service.js. Not used in this branch.
-export function routesServiceProvider(calculateRoute, {now = () => Date.now()} = {}) {
+// calculateRoute() result (main 9a729fc shape) → CourseLeg. When routes/course-timing.js is
+// available, pass its output as options.timing: it then decides the times and verification.
+// serviceVerified / arrivalVerified: only from an explicit per-trip review (never automatic).
+// A realtime arrival alone (live:true) does not verify the journey.
+export function fromRouteResult(r, request, {now = Date.now(), timing = null, serviceVerified = false, arrivalVerified = false,
+  policy = DEFAULT_POLICY} = {}) {
+  const base = unknownLeg(request, null);
+  if (!r || r.ok === false) {
+    const noService = ['no_service', 'not_running', 'no_route_time', 'service_ended'].includes(r?.reason);
+    return {...base, status: r?.reference ? 'reference' : noService ? 'not_running' : 'unknown', running: noService ? false : null,
+      reason: r?.reason || 'unavailable', source: {provider: r?.provider || null, kind: r?.provider ? sourceKind(r.provider) : null, label: r?.provider || null, mock: false}};
+  }
+  const provider = r.provider || null, kind = sourceKind(provider);
+  const legs = Array.isArray(r.legs) ? r.legs : [];
+  const rides = legs.filter(l => l.mode && l.mode !== 'walk');
+  const first = legs.findIndex(l => l.mode && l.mode !== 'walk'), last = legs.findLastIndex(l => l.mode && l.mode !== 'walk');
+  const walkS = legs.filter(l => l.mode === 'walk').reduce((a, l) => a + (Number.isFinite(l.walkS) ? l.walkS : l.durationS || 0), 0);
+  // Ride time from the vehicle's own timestamps when given (durationS may include platform waiting).
+  const rideS = l => { const d = (Date.parse(l.arriveAt || '') - Date.parse(l.departAt || '')) / 1000; return Number.isFinite(d) && d >= 0 ? d : l.durationS || 0; };
+  const moveS = walkS + rides.reduce((a, l) => a + rideS(l), 0);
+  const common = {...base, mode: request?.mode || null, transfers: rides.length ? rides.length - 1 : Number.isFinite(r.transfers) ? r.transfers : null,
+    distanceMetres: Number.isFinite(r.distanceM) ? r.distanceM : null,
+    fare: Number.isFinite(r.fare) && r.currency ? {amount: r.fare, currency: r.currency, basis: kind === 'official' ? 'official' : 'provider', per: 'person',
+      ...(Number.isFinite(r.fareChild) ? {child: r.fareChild} : {})} : null,
+    vehicleCosts: r.vehicleCosts && typeof r.vehicleCosts === 'object' ? r.vehicleCosts : null,
+    source: {provider, kind, label: provider, mock: false}, queriedAt: r.queriedAt || null, running: true,
+    realtime: r.live === true && request?.when !== 'future'};
+
+  // Time-independent modes (car/walk/bike): a duration from the engine, no timetable.
+  if (request?.mode !== 'transit') {
+    const total = minutesOf(r.durationS);
+    return {...common, status: Number.isFinite(total) ? 'estimated' : 'unknown', available: Number.isFinite(total), timeDependent: false,
+      totalMinutes: total, moveMinutes: total, walkMinutes: request?.mode === 'walk' ? total : minutesOf(walkS) || 0,
+      waitMinutes: 0, preWaitMinutes: 0, transferWaitMinutes: 0, transferWalkMinutes: 0, reason: Number.isFinite(total) ? null : 'no_duration',
+      validUntil: iso(Date.parse(r.queriedAt || '') + policy.timeless.ttlMs)};
+  }
+  if (timing) return fromCourseTiming(timing, r, request, {now, common, policy});
+  if (!rides.length) {
+    // A transit search that only found a walk: usable as an engine estimate with no timetable.
+    const total = minutesOf(r.durationS);
+    return {...common, status: r.walkOnly && Number.isFinite(total) ? 'estimated' : 'unknown', available: !!r.walkOnly && Number.isFinite(total),
+      timeDependent: false, totalMinutes: total, moveMinutes: total, walkMinutes: total, waitMinutes: 0, preWaitMinutes: 0,
+      transferWaitMinutes: 0, transferWalkMinutes: 0, reason: r.walkOnly ? null : 'no_rides'};
+  }
+
+  const searchAt = Date.parse(request?.departAt || r.queriedAt || '');
+  const walkBefore = legs.slice(0, first).reduce((a, l) => a + (l.durationS || 0), 0);
+  const walkAfter = legs.slice(last + 1).reduce((a, l) => a + (l.durationS || 0), 0);
+  const boardAt = Date.parse(rides[0].departAt || ''), alightAt = Date.parse(rides.at(-1).arriveAt || '');
+  const leaveAt = Date.parse(r.leaveAt || '') || (Number.isFinite(boardAt) ? boardAt - walkBefore * 1000 : NaN);
+  // Arrival is at the destination point, so the walk after the last vehicle is included.
+  const arriveAt = Date.parse(r.arrivalAt || '') || (Number.isFinite(alightAt) ? alightAt + walkAfter * 1000 : NaN);
+  const transferS = transferWaitSeconds(legs);
+  const timed = [searchAt, leaveAt, boardAt, arriveAt].every(Number.isFinite) && arriveAt > leaveAt && transferS !== null;
+  if (!timed) {
+    return {...common, status: r.reference ? 'reference' : 'unknown', available: false, timeDependent: true,
+      moveMinutes: minutesOf(moveS), walkMinutes: minutesOf(walkS), reason: transferS === null ? 'inconsistent_times' : 'no_times'};
+  }
+  const estimatedParts = r.timing === 'average' || legs.some(l => l.interval || l.estimated);
+  let status = estimatedParts ? 'estimated' : kind === 'official' ? 'scheduled' : 'provider';
+  if (serviceVerified === true && arrivalVerified === true && !estimatedParts && !r.warnings?.length && !r.reference) status = 'verified';
+  let reason = null;
+  if (leaveAt < searchAt) { status = 'needs_refresh'; reason = 'leave_before_ready'; }
+  if (request?.when !== 'future' && boardAt < now) { status = 'needs_refresh'; reason = 'missed'; }
+  if (common.realtime && now - Date.parse(r.queriedAt || 0) >= policy.transit.realtimeStaleMs) { status = 'needs_refresh'; reason = 'stale_realtime'; }
+  const preWait = Math.max(0, leaveAt - searchAt) / 60000, span = (arriveAt - leaveAt) / 60000;
+  const transferWalkS = legs.slice(first + 1, last).filter(l => l.mode === 'walk').reduce((a, l) => a + (l.durationS || 0), 0);
+  return {...common, status, available: TIMED.includes(status), timeDependent: true, searchAt: iso(searchAt), leaveAt: iso(leaveAt),
+    boardAt: iso(boardAt), arriveAt: iso(arriveAt), totalMinutes: Math.round((arriveAt - searchAt) / 60000), moveMinutes: minutesOf(moveS),
+    walkMinutes: minutesOf(walkS), preWaitMinutes: Math.round(preWait), waitMinutes: Math.round(preWait + Math.max(0, span - moveS / 60)),
+    transferWaitMinutes: minutesOf(transferS), transferWalkMinutes: minutesOf(transferWalkS),
+    serviceDate: r.serviceDate || null, refresh: status === 'needs_refresh', reason,
+    validUntil: iso(common.realtime ? Date.parse(r.queriedAt) + policy.transit.realtimeStaleMs : leaveAt)};
+}
+
+// routes/course-timing.js courseTiming() output (PR #67, ec8f856: searchAt, source, serviceDate, requiresRequery,
+// valid, verification, leaveAt, arrivalAt, durationS, movementS, walkS, transferWalkS, waitS, transferWaitS) → CourseLeg.
+export function fromCourseTiming(t, route, request, {now = Date.now(), common = null, policy = DEFAULT_POLICY} = {}) {
+  void now;
+  const base = common || {...unknownLeg(request, null), source: {provider: t.source || route?.provider || null,
+    kind: sourceKind(t.source || route?.provider), label: t.source || route?.provider || null, mock: false}, queriedAt: route?.queriedAt || null, running: true};
+  const kind = base.source?.kind;
+  const planned = kind === 'official' ? 'scheduled' : 'provider';
+  // verification 'verified' needs valid === true (set only from an explicit review); otherwise planned.
+  const map = {verified: t.valid === true ? 'verified' : planned, scheduled: planned, recheck: 'needs_refresh', reference: 'reference', unknown: 'unknown'};
+  let status = t.requiresRequery ? 'needs_refresh' : map[t.verification] || 'unknown';
+  const has = Number.isFinite(t.durationS) && !!t.leaveAt && !!t.arrivalAt;
+  if (!has && TIMED.includes(status)) status = 'unknown';
+  const leave = Date.parse(t.leaveAt || ''), search = Date.parse(t.searchAt || request?.departAt || '');
+  const firstRide = (route?.legs || []).find(l => l.mode && l.mode !== 'walk');
+  return {...base, status, available: TIMED.includes(status), timeDependent: true,
+    searchAt: Number.isFinite(search) ? iso(search) : null, leaveAt: t.leaveAt || null, boardAt: firstRide?.departAt || null, arriveAt: t.arrivalAt || null,
+    totalMinutes: minutesOf(t.durationS), moveMinutes: minutesOf(t.movementS), walkMinutes: minutesOf(t.walkS),
+    waitMinutes: minutesOf(t.waitS), preWaitMinutes: Number.isFinite(leave) && Number.isFinite(search) ? Math.max(0, Math.round((leave - search) / 60000)) : null,
+    transferWaitMinutes: minutesOf(t.transferWaitS), transferWalkMinutes: minutesOf(t.transferWalkS),
+    serviceDate: t.serviceDate || null, refresh: status === 'needs_refresh', reason: status === 'needs_refresh' ? 'recheck' : has ? null : 'no_times',
+    validUntil: iso(base.realtime ? Date.parse(base.queriedAt || 0) + policy.transit.realtimeStaleMs : leave)};
+}
+
+// Integration hook. calculateRoute(q, {signal, ...extra}) from routes/service.js; courseTiming from
+// routes/course-timing.js (optional, transit only). extra: what the route planner passes today (account, walk).
+export function routesServiceProvider(calculateRoute, {now = () => Date.now(), courseTiming = null, extra = {}, timingCache} = {}) {
   return async (request, {signal} = {}) => {
     const end = p => ({id: p.placeId || null, lat: p.lat, lng: p.lng, kind: p.placeId ? 'place' : 'point', name: p.name || ''});
     const q = {region: request.region, country: request.region === 'fukuoka' ? 'JP' : 'KR', mode: request.mode,
-      origin: end(request.origin), destination: end(request.destination), lang: request.lang || 'ko', departureTime: request.departAt || undefined};
-    return fromRouteResult(await calculateRoute(q, {signal}), request, {now: now()});
+      origin: end(request.origin), destination: end(request.destination), lang: request.lang || 'ko',
+      departureTime: request.departAt || undefined, timeMode: request.when === 'future' ? 'depart' : 'now',
+      when: request.departAt || undefined, searchedAt: request.departAt || undefined};
+    const route = await calculateRoute(q, {...extra, signal});
+    const t = now();
+    const timing = courseTiming && request.mode === 'transit' && route?.ok ? courseTiming(route, q, {now: t, cache: timingCache}) : null;
+    return fromRouteResult(route, request, {now: t, timing});
   };
 }

@@ -31,10 +31,13 @@ test('adapter: in-flight sharing, cache, call budget, abort', async () => {
   assert.equal((await b.get(req(), {signal: ctrl.signal})).reason, 'aborted');
 });
 
-test('adapter: car/walk keys ignore time; transit keys use a 15-minute bucket', () => {
+test('adapter: car/walk keys ignore time; transit keys use the exact departure minute', () => {
   assert.equal(requestKey(req('car', '2026-12-14T09:00:00+09:00')), requestKey(req('car', '2026-12-14T15:00:00+09:00')));
-  assert.equal(requestKey(req('transit', '2026-12-14T09:01:00+09:00')), requestKey(req('transit', '2026-12-14T09:14:00+09:00')));
+  // 03-B §4: the 03-A 15-minute bucket could hand a 09:01 search the bus found for 09:14 (or the
+  // reverse). Keys are now exact; reuse across times is decided by reusable() (boardability).
+  assert.notEqual(requestKey(req('transit', '2026-12-14T09:01:00+09:00')), requestKey(req('transit', '2026-12-14T09:14:00+09:00')));
   assert.notEqual(requestKey(req('transit', '2026-12-14T09:00:00+09:00')), requestKey(req('transit', '2026-12-14T09:20:00+09:00')));
+  assert.equal(requestKey(req('transit', '2026-12-14T09:01:10+09:00')), requestKey(req('transit', '2026-12-14T09:01:50+09:00')));
 });
 
 test('adapter: provider errors become unknown, never a time', async () => {
@@ -50,9 +53,16 @@ test('fromRouteResult maps the current calculateRoute shape to statuses', () => 
     leaveAt: '2026-12-14T09:50:00+09:00', arrivalAt: '2026-12-14T10:30:00+09:00',
     legs: [{mode: 'walk', durationS: 300}, {mode: 'bus', durationS: 1500, departAt: '2026-12-14T09:55:00+09:00', arriveAt: '2026-12-14T10:25:00+09:00'}, {mode: 'walk', durationS: 300}]};
   const s = fromRouteResult(ride, req('transit'), {now});
-  assert.equal(s.status, 'scheduled'); assert.equal(s.totalMinutes, 40); assert.equal(s.walkMinutes, 10);
-  assert.deepEqual(s.fare, {amount: 1500, currency: 'KRW'}); assert.equal(s.transfers, 0);
-  assert.equal(fromRouteResult({...ride, live: true}, req('transit'), {now}).status, 'verified');
+  // 03-B §5: a Google timetable is 'provider' (공급자 시간표), not an operator's official timetable.
+  // 03-B §4: totalMinutes counts from the ready time (09:00) to the arrival (10:30), pre-departure
+  // wait (09:00→09:50) included, as routes' journeyTimes() does; the journey itself is still 40 min.
+  assert.equal(s.status, 'provider'); assert.equal(s.totalMinutes, 90); assert.equal(s.preWaitMinutes, 50);
+  assert.equal((Date.parse(s.arriveAt) - Date.parse(s.leaveAt)) / 60000, 40); assert.equal(s.walkMinutes, 10);
+  assert.equal(s.fare.amount, 1500); assert.equal(s.fare.currency, 'KRW'); assert.equal(s.transfers, 0);
+  // 03-B §5: live:true alone is not verification.
+  assert.equal(fromRouteResult({...ride, live: true}, req('transit'), {now}).status, 'provider');
+  assert.equal(fromRouteResult({...ride, live: true}, req('transit'), {now, serviceVerified: true, arrivalVerified: true}).status, 'verified');
+  assert.equal(fromRouteResult({...ride, provider: 'fukuoka-subway'}, req('transit'), {now}).status, 'scheduled');
   assert.equal(fromRouteResult({...ride, timing: 'average'}, req('transit'), {now}).status, 'estimated');
   assert.equal(fromRouteResult(ride, req('transit'), {now: Date.parse('2026-12-14T01:00:00Z')}).status, 'needs_refresh');
   assert.equal(fromRouteResult({ok: false, reason: 'no_service'}, req('transit')).status, 'not_running');

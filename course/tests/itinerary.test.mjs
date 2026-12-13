@@ -52,15 +52,27 @@ test('known legs give a timetable; changing a stay moves later items only', asyn
   assert.equal(adapter.stats.hits, 1);
 });
 
-test('verified status needs timetable legs and nothing to check', async () => {
-  const leg = {status: 'scheduled', totalMinutes: 30, departAt: '2026-12-14T10:00:00+09:00', arriveAt: '2026-12-14T10:30:00+09:00'};
-  const adapter = testAdapter({[ID.gaetae + '>' + ID.tapjeong + '|transit']: leg});
-  const it = await computeItinerary(plan([ID.gaetae, ID.tapjeong], {mode: 'transit', stays: {[ID.gaetae]: 45, [ID.tapjeong]: 60}}), ctx, adapter);
+test('timetable legs give a conditional schedule; only individually verified legs give verified', async () => {
+  // 03-B §5: a timetable alone must not promote the itinerary to verified.
+  const sched = {status: 'scheduled', totalMinutes: 30, departAt: '2026-12-14T10:00:00+09:00', arriveAt: '2026-12-14T10:30:00+09:00'};
+  const s = await computeItinerary(plan([ID.gaetae, ID.tapjeong], {mode: 'transit', stays: {[ID.gaetae]: 45, [ID.tapjeong]: 60}}), ctx,
+    testAdapter({[ID.gaetae + '>' + ID.tapjeong + '|transit']: sched}));
+  assert.equal(s.status, 'conditional');
+  const leg = {status: 'verified', totalMinutes: 30, departAt: '2026-12-14T10:00:00+09:00', arriveAt: '2026-12-14T10:30:00+09:00'};
+  const first = {status: 'verified', totalMinutes: 15, departAt: '2026-12-14T08:45:00+09:00', arriveAt: '2026-12-14T09:00:00+09:00'};
+  const adapter = testAdapter({['origin>' + ID.gaetae + '|transit']: first, [ID.gaetae + '>' + ID.tapjeong + '|transit']: leg});
+  const p = plan([ID.gaetae, ID.tapjeong], {mode: 'transit', origin: 'st:Q623739', days: [{start: '08:45', end: '18:00'}],
+    stays: {[ID.gaetae]: 45, [ID.tapjeong]: 60}});
+  const it = await computeItinerary(p, ctx, adapter);
   const [a, b] = visits(it);
   assert.equal(clock(a.end), '09:45');
-  assert.equal(it.legs[0].wait, 15, 'wait for the 10:00 departure');
+  assert.equal(it.legs[1].wait, 15, 'wait for the 10:00 departure');
   assert.equal(clock(b.start), '10:30');
   assert.equal(it.status, 'verified');
+  // Without an origin the first move is unknown: never verified (03-B §9).
+  const noOrigin = await computeItinerary({...p, origin: null}, ctx, adapter);
+  assert.equal(noOrigin.status, 'conditional');
+  assert.ok(noOrigin.warnings.some(w => w.type === 'originMissing'));
 });
 
 test('a departure earlier than the previous arrival is rejected (needs refresh)', async () => {
@@ -69,16 +81,19 @@ test('a departure earlier than the previous arrival is rejected (needs refresh)'
     testAdapter({[ID.gaetae + '>' + ID.tapjeong + '|transit']: leg}));
   assert.equal(it.legs[0].issue, 'departBeforeReady');
   assert.equal(visits(it)[1].start, null);
-  assert.equal(it.status, 'draft');
+  // 03-B §13: a conflict makes the schedule 'review' (재검토 필요); 03-A had no separate status.
+  assert.equal(it.status, 'review');
   assert.ok(it.conflicts.some(c => c.type === 'departBeforeReady'));
 });
 
-test('no service: leg is not running and the plan stays a draft', async () => {
+test('no service: leg is not running and the plan needs review (never confirmed)', async () => {
   const it = await computeItinerary(plan([ID.gaetae, ID.tapjeong], {mode: 'transit'}), ctx,
     testAdapter({[ID.gaetae + '>' + ID.tapjeong + '|transit']: {status: 'not_running', running: false}}));
   assert.equal(it.legs[0].leg.status, 'not_running');
   assert.ok(it.conflicts.some(c => c.type === 'notRunning'));
-  assert.equal(it.status, 'draft');
+  // 03-B §13: conflicts → 'review'. Still not verified/conditional, as in 03-A.
+  assert.equal(it.status, 'review');
+  assert.equal(visits(it)[1].start, null);
 });
 
 test('holiday, last entry and end-time overrun are reported', async () => {

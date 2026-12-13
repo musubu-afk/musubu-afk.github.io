@@ -42,6 +42,11 @@ function feeOf(site, region) {
   return {currency, amount: null, status: 'unknown', extras: []};
 }
 
+// Themes for places without a supplement entry, from the registration category (i18n mapCategory_*).
+// MUSUBU classification for recommendations only. 'history' cannot be inferred from a category.
+export const CATEGORY_THEMES = {scenery: ['nature', 'photo'], walk: ['nature'], photo: ['photo'], rest: ['nature'],
+  local: ['food'], meal: ['food'], other: []};
+
 // place: a row like window.MUSUBU_EXPLORE.places[i]; options.stay: user override in minutes.
 export function visitInfo(place, options = {}) {
   if (!place?.id) return null;
@@ -50,12 +55,15 @@ export function visitInfo(place, options = {}) {
   const schedule = site?.schedule || null;
   return {
     id: place.id, region: place.region, timezone: ZONES[place.region],
-    names: {ko: place.name || '', ja: place.translations?.ja?.name || '', en: place.translations?.en?.name || ''},
+    // Missing translations fall back to the registered name at display time (never invented).
+    names: {ko: place.translations?.ko?.name || place.name || '', ja: place.translations?.ja?.name || '', en: place.translations?.en?.name || '',
+      original: place.name || ''},
     point: finite(place.latitude) && finite(place.longitude) ? {lat: Number(place.latitude), lng: Number(place.longitude)} : null,
     image: typeof place.image_url === 'string' && place.image_url ? place.image_url : null,
     origin: official ? 'official' : place.is_example ? 'example' : place.kind === 'resident' ? 'user' : 'other',
     category: place.category || null, story: !!place.story_key,
-    themes: extra?.themes || [], outdoor: extra?.outdoor ?? null, outOfArea: !!extra?.outOfArea,
+    themes: extra?.themes || CATEGORY_THEMES[place.category] || [], themeBasis: extra?.themes ? 'supplement' : CATEGORY_THEMES[place.category] ? 'category' : 'none',
+    outdoor: extra?.outdoor ?? null, outOfArea: !!extra?.outOfArea, entrance: extra?.entrance || null,
     schedule, hours: !schedule ? 'unknown' : schedule.mode,
     scope: site?.scope || null, note: site?.note || null,
     stay: stayOf(site, extra, options.stay), fee: feeOf(site, place.region),

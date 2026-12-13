@@ -1,6 +1,7 @@
+import {prediction,predictionText} from './nonsan-boarding.js';
 import {busQuery} from './stops.js?v=u1';
 import {loadSubway} from './fukuoka-subway.js?v=dep8';
-import {subwayRecord,shuttleRecord,providerRecord,liveRecord,boardLines,clock} from './departures.js?v=dep8';
+import {subwayRecord,shuttleRecord,providerRecord,boardLines,clock} from './departures.js?v=dep8';
 import {labels} from './labels.js?v=u14';
 
 const copy={
@@ -49,7 +50,7 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
   const liveable=leg=>{
     const bus=busQuery(leg),date=Date.parse(leg.departAt);
     // Live predictions belong to a search from now only: never to a chosen future departure time or another day.
-    return q.region==='nonsan'&&q.timeMode!=='depart'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight&&!(Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region));
+    return q.region==='nonsan'&&q.timeMode!=='depart'&&q.timeMode!=='arrive'&&leg.mode==='bus'&&bus.line&&bus.board&&bus.alight&&!(Number.isFinite(date)&&day(date,q.region)!==day(Date.now(),q.region));
   };
   function record(e,now){
     const {leg,route,legIndex}=e;
@@ -57,7 +58,7 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
     if(route?.provider==='fukuoka-subway'&&leg.mode==='rail')return subway?subwayRecord(subway,route,legIndex,now):null;
     if(liveable(leg)){
       const cached=cache.get(busKey(leg));
-      const live=cached&&liveRecord(leg,cached.data,now);
+      const live=cached&&prediction(route,leg,cached.data,q,now);
       if(live)return live;
       const base=providerRecord(leg);
       const failed=cached&&!cached.data?.ok&&!['no_match','no_arrivals'].includes(cached.data?.reason);
@@ -73,6 +74,8 @@ export function trackArrivals(entries,q,cache,{clock:pageClock=null}={}){
       const r=record(e,now);
       if(!r){e.element.textContent=scheduled(e.leg,q)||words[4];continue;}
       const lines=boardLines(r,now,q,t);
+      if(r.kind==='realtime'&&(r.catchable===false||r.skipped))
+        lines.unshift({role:'warn',text:predictionText(r,q.lang)});
       if(r.liveNote)lines.splice(lines.length-1,0,{role:'note',text:t(r.liveNote).replace('{a}',Number.isFinite(r.retryAt)?clock(r.retryAt,q):'')});
       e.element.replaceChildren(...lines.map(l=>{const x=document.createElement(l.role==='main'?'strong':'small');x.className='journey-dep-'+l.role;x.textContent=l.text;return x;}));
       // The planned train can no longer be reached from here: offer a new search from the current time.

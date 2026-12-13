@@ -2,7 +2,7 @@ import {minutesText,timeLabel} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
-import {liveRecord} from './departures.js?v=dep8';
+import {prediction,predictionText} from './nonsan-boarding.js';
 import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u23';
 
 const copy={
@@ -24,10 +24,11 @@ export function busStatus(r,q,t,cache,now){
  const date=Date.parse(leg.departAt);
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'});
  const live=q.region==='nonsan'&&q.timeMode!=='depart'&&(!Number.isFinite(date)||today.format(date)===today.format(now))
-   &&liveRecord(leg,cache?.get(JSON.stringify(busQuery(leg)))?.data,now);
+   &&prediction(r,leg,cache?.get(JSON.stringify(busQuery(leg)))?.data,q,now);
  if(live){
+   if(live.catchable===false)return predictionText(live,q.lang);
    const left=live.seconds-(now-live.updatedAt)/1000;
-   return next+' '+(left<60?t('arrivingSoon'):minutesText(Math.floor(left/60),t));
+   return (live.skipped||q.departureTime?predictionText(live,q.lang):next)+' '+(left<60?t('arrivingSoon'):minutesText(Math.floor(left/60),t));
  }
  return boardingTime(leg,q,t,now)||unknown;
 }
@@ -83,6 +84,11 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
  const arrival=x?.arriveAt||r.arrivalAt;
  if(x?.missed)box.append(element('small','',t('needsUpdate')));
  else if(transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
+ if(q.region==='nonsan'&&transit&&x&&!x.missed&&Number.isFinite(x.totalMin)){
+   const words=({ko:['예정','출발','총'],ja:['予定','出発','合計'],en:['Scheduled','Depart','Total']})[q.lang];
+   const facts=[words[0],words[1]+' '+timeLabel(x.leaveAt,q,t,now),words[2]+' '+minutesText(x.totalMin,t)];
+   box.append(element('small','mobile-plan',facts.join(' · ')));
+ }
  const bus=!x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
  const parts=movement?.parts||(Number.isFinite(r.durationS)?[{leg:{mode:q.mode},seconds:r.durationS,min:Math.ceil(r.durationS/60)}]:[]);
  const finalWalk=transit?finalWalkLegs(r.legs):[];

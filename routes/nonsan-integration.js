@@ -1,3 +1,4 @@
+import {terminalPlan,dayNote,nextBoarding} from './nonsan-day.js';
 // Review builds only. No URL, localStorage or public runtime switch can enable provider mixing.
 export const reviewIndependentLayers = false;
 
@@ -13,7 +14,9 @@ export function loadNonsan(){
   ]).then(([{createNetwork},{createNonsanPlanner},data])=>{
     if (data.cityCode !== '34060') throw Error('wrong catalog');
     const network=createNetwork(data);
-    return {network,search:createNonsanPlanner(data,{network}),checked:data.checked};
+    return {network,search:createNonsanPlanner(data,{network}),checked:data.checked,
+      boarding:(pattern,instant,options)=>nextBoarding(network,pattern,instant,options),
+      departures:(pattern,instant,options)=>terminalPlan(network,pattern,instant,options)};
   }).catch(error=>{loading=null;throw error;});
   return loading;
 }
@@ -64,8 +67,12 @@ export async function referenceForFailure(q,result,{signal,load=loadNonsan}={}){
     if(signal?.aborted||!found.reference?.length)return null;
     // Keep the reference display bounded even for a large city-centre intersection.
     const items=found.reference.slice(0,3).map(x=>x.rides.map(leg=>{
-      const windows=network.schedule.windows(leg.pattern).map(h=>({...h,name:network.stops.get(h.stopId).name}));
-      return {...leg,board:network.stops.get(leg.board).name,alight:network.stops.get(leg.alight).name,windows};
+      const plan=terminalPlan(network,leg.pattern,q.when&&q.timeMode==='depart'?q.when:q.departureTime,
+        {stopId:leg.board,order:leg.from});
+      const windows=network.schedule.windows(leg.pattern).filter(h=>!(leg.number==='401'&&h.back)).map(h=>({...h,name:network.stops.get(h.stopId).name}));
+      // A spatial candidate says nothing about reaching a terminal in time.
+      plan.terminal=false;
+      return {...leg,plan,board:network.stops.get(leg.board).name,alight:network.stops.get(leg.alight).name,windows};
     }));
     return {items,checked};
   }catch{return null;} // Keep the external failure notice and existing map links.
@@ -82,6 +89,7 @@ export function referencePanel({items,checked},lang){
     detail.append(el('summary',rides.map(r=>r.number+' · '+r.board+' → '+r.alight).join(' / '+words[2]+' / ')));
     for(const ride of rides){
       detail.append(el('strong',ride.number+' · '+words[11]+' '+(ride.from+1)+' → '+(ride.to+1)));
+      if(ride.plan?.day)detail.append(el('small',dayNote(ride.plan,lang)));
       for(const h of ride.windows){
         const time=h.first===h.last?h.first:words[5]+' '+h.first+'–'+h.last;
         detail.append(el('small',[words[6+days.indexOf(h.day)],h.name,words[h.back?4:3],time].join(' · ')));

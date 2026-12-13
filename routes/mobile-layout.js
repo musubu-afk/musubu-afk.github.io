@@ -1,4 +1,4 @@
-import {element,mobileSummary,mobileTransferDisclosure,updateMobileSummary} from './mobile-cards.js?v=nh1';
+import {element,mobileSummary,mobileTransferDisclosure,updateMobileSummary} from './mobile-cards.js?v=nh2';
 // Reuse the original route form and route details in a responsive, map-first layout.
 const states=['peek','half','full'];
 export function sheetTarget(state,direction){
@@ -52,6 +52,7 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
    routeOptions.forEach((route,n)=>{
     const info=routeInfo(route,q,t,now),{card,hasDisclosure}=cards[n];
     const summary=mobileSummary(route,q,t,info,arrivalCache,now,hasDisclosure);
+    card.querySelector('.mobile-card-label').textContent=t(summary.dataset.recheck==='true'?'needsUpdate':n?'alternative':'primaryRoute');
     if(n===index)updateMobileSummary(detailHead,summary.cloneNode(true));
     updateMobileSummary(card,summary);
    });

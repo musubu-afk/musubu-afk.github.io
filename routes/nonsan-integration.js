@@ -1,12 +1,13 @@
-import {terminalPlan,dayNote,nextBoarding} from './nonsan-day.js';
+import {checkpointPlan} from './nonsan-checkpoints.js';
+import {terminalPlan,dayNote,nextBoarding} from './nonsan-day.js?v=nh2';
 // Review builds only. No URL, localStorage or public runtime switch can enable provider mixing.
 export const reviewIndependentLayers = false;
 
 let loading;
 export function loadNonsan(){
   if (!loading) loading = Promise.all([
-    import('./nonsan-network.js?v=ni2'),
-    import('./nonsan-transit.js?v=ni2'),
+    import('./nonsan-network.js?v=nh2'),
+    import('./nonsan-transit.js?v=nh2'),
     fetch(new URL('./data/nonsan/catalog.json?v=ni1',import.meta.url)).then(r=>{
       if (!r.ok) throw Error('catalog unavailable');
       return r.json();
@@ -15,6 +16,7 @@ export function loadNonsan(){
     if (data.cityCode !== '34060') throw Error('wrong catalog');
     const network=createNetwork(data);
     return {network,search:createNonsanPlanner(data,{network}),checked:data.checked,
+      checkpoint:(pattern,instant,options)=>checkpointPlan(network,pattern,instant,options),
       boarding:(pattern,instant,options)=>nextBoarding(network,pattern,instant,options),
       departures:(pattern,instant,options)=>terminalPlan(network,pattern,instant,options)};
   }).catch(error=>{loading=null;throw error;});
@@ -56,6 +58,11 @@ const copy={
   en:['Possible connections · times unverified','Nearby stops only. Check walking access and connections.','Change','Origin departures','Turnaround departures','First–last','Daily','Weekdays','Saturday','Holidays','Route data','Stop order']
 };
 const days=['매일','평일','토요일','공휴일'];
+const timetableCopy={
+  ko:['일요일','출발 시간표','기점 시각이며 중간 정류장의 승차시각은 미확인입니다.'],
+  ja:['日曜','出発時刻表','始発地の時刻です。途中の停留所の乗車時刻は未確認です。'],
+  en:['Sunday','Departures','Terminal times only. Boarding times at intermediate stops are unknown.']
+};
 
 export async function referenceForFailure(q,result,{signal,load=loadNonsan}={}){
   if(result?.ok||q.region!=='nonsan'||q.mode!=='transit'||q.via?.length||signal?.aborted||
@@ -63,23 +70,32 @@ export async function referenceForFailure(q,result,{signal,load=loadNonsan}={}){
   try{
     const {network,search,checked}=await load();
     if(signal?.aborted)return null;
-    const found=await search({...q,offline:true,twoChanges:true},{signal});
+    const found=await search({...q,offline:true,twoChanges:true,referenceLimit:3},{signal});
     if(signal?.aborted||!found.reference?.length)return null;
     // Keep the reference display bounded even for a large city-centre intersection.
-    const items=found.reference.slice(0,3).map(x=>x.rides.map(leg=>{
-      const plan=terminalPlan(network,leg.pattern,q.when&&q.timeMode==='depart'?q.when:q.departureTime,
-        {stopId:leg.board,order:leg.from});
-      const windows=network.schedule.windows(leg.pattern).filter(h=>!(leg.number==='401'&&h.back)).map(h=>({...h,name:network.stops.get(h.stopId).name}));
-      // A spatial candidate says nothing about reaching a terminal in time.
-      plan.terminal=false;
-      return {...leg,plan,board:network.stops.get(leg.board).name,alight:network.stops.get(leg.alight).name,windows};
-    }));
-    return {items,checked};
+    const items=[];
+    for(const candidate of found.reference){
+      const rides=candidate.rides.map(leg=>{
+        const plan=terminalPlan(network,leg.pattern,q.when&&q.timeMode==='depart'?q.when:q.departureTime,
+          {stopId:leg.board,order:leg.from,alightId:leg.alight,to:leg.to,rules:q.rules,temporary:q.temporary});
+        if(plan.status==='off'||plan.pastLast)return null;
+        const windows=plan.status==='scheduled'?[{...plan.window,name:network.stops.get(plan.window.stopId).name}]:[];
+        // A spatial candidate says nothing about reaching a terminal in time.
+        plan.terminal=false;
+        plan.next=null;
+        const pass=checkpointPlan(network,leg.pattern,q.when&&q.timeMode==='depart'?q.when:q.departureTime,
+          {stopId:leg.board,order:leg.from,temporary:q.temporary,rules:q.rules});
+        return {...leg,plan,pass,board:network.stops.get(leg.board).name,alight:network.stops.get(leg.alight).name,windows};
+      });
+      if(rides.every(Boolean))items.push(rides);
+      if(items.length===3)break;
+    }
+    return items.length?{items,checked}:null;
   }catch{return null;} // Keep the external failure notice and existing map links.
 }
 
 export function referencePanel({items,checked},lang){
-  const words=copy[lang]||copy.ko;
+  const words=copy[lang]||copy.ko,notes=timetableCopy[lang]||timetableCopy.ko;
   const el=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n;};
   const panel=el('section','');
   panel.className='nonsan-reference';
@@ -90,9 +106,27 @@ export function referencePanel({items,checked},lang){
     for(const ride of rides){
       detail.append(el('strong',ride.number+' · '+words[11]+' '+(ride.from+1)+' → '+(ride.to+1)));
       if(ride.plan?.day)detail.append(el('small',dayNote(ride.plan,lang)));
+      if(ride.pass){
+        const note={ko:'통과 예정 · 승차 미확인',ja:'通過予定・乗車未確認',en:'Scheduled pass · boarding unconfirmed'};
+        detail.append(el('small',ride.pass.passAt.slice(11,16)+' · '+note[lang]));
+      }
+      if(ride.plan?.page){
+        const source=el('a',words[10]+' · '+({ko:'논산시청',ja:'論山市庁',en:'Nonsan City'})[lang]);
+        source.href='https://www.nonsan.go.kr/kor/html/sub05/05070402'+String(ride.plan.page).padStart(2,'0')+'.html';
+        source.target='_blank';source.rel='noopener noreferrer';detail.append(source);
+      }
       for(const h of ride.windows){
         const time=h.first===h.last?h.first:words[5]+' '+h.first+'–'+h.last;
-        detail.append(el('small',[words[6+days.indexOf(h.day)],h.name,words[h.back?4:3],time].join(' · ')));
+        const day=ride.plan.day.calendarDay==='sunday'?notes[0]:words[6+days.indexOf(h.day)];
+        detail.append(el('small',[day,h.name,words[h.back?4:3],time].join(' · ')));
+        if(ride.plan.complete){
+          const active=ride.plan.departures.filter(d=>d.status==='scheduled');
+          if(active.length>2){
+            const clocks=el('details','');
+            clocks.append(el('summary',h.name+' · '+notes[1]),el('small',active.map(d=>d.time).join(' · ')),el('small',notes[2]));
+            detail.append(clocks);
+          }
+        }
       }
     }
     panel.append(detail);

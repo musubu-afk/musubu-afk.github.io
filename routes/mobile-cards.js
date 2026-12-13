@@ -2,7 +2,7 @@ import {minutesText,timeLabel} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
-import {prediction,predictionText} from './nonsan-boarding.js';
+import {cachedPrediction,predictionText,journeyReview,reviewText} from './nonsan-boarding.js?v=nh2';
 import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u23';
 
 const copy={
@@ -21,10 +21,7 @@ export function busStatus(r,q,t,cache,now){
  if(!leg)return '';
  if(leg.mode!=='bus')return boardingTime(leg,q,t,now);
  const [next,unknown]=mobileWords(q.lang);
- const date=Date.parse(leg.departAt);
- const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'});
- const live=q.region==='nonsan'&&q.timeMode!=='depart'&&(!Number.isFinite(date)||today.format(date)===today.format(now))
-   &&prediction(r,leg,cache?.get(JSON.stringify(busQuery(leg)))?.data,q,now);
+ const live=cachedPrediction(r,leg,q,cache,now);
  if(live){
    if(live.catchable===false)return predictionText(live,q.lang);
    const left=live.seconds-(now-live.updatedAt)/1000;
@@ -81,15 +78,22 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
  metrics.append(element('strong','',movement?(movement.minutes===null?'—':minutesText(movement.minutes,t)):info.time));
  if(info.distance)metrics.append(element('span','mobile-distance',info.distance));
  box.append(metrics);
+ const review=transit&&journeyReview(r,q,cache,now);
  const arrival=x?.arriveAt||r.arrivalAt;
+ if(review?.invalid){
+   box.dataset.recheck='true';
+   box.append(element('small','journey-dep-warn',reviewText(q.lang,true)));
+ }else if(review?.separate)box.append(element('small','',reviewText(q.lang,false)));
  if(x?.missed)box.append(element('small','',t('needsUpdate')));
- else if(transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
- if(q.region==='nonsan'&&transit&&x&&!x.missed&&Number.isFinite(x.totalMin)){
+ else if(!review?.invalid&&transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
+ if(q.region==='nonsan'&&transit&&!review?.invalid&&x&&!x.missed&&Number.isFinite(x.totalMin)){
    const words=({ko:['예정','출발','총'],ja:['予定','出発','合計'],en:['Scheduled','Depart','Total']})[q.lang];
    const facts=[words[0],words[1]+' '+timeLabel(x.leaveAt,q,t,now),words[2]+' '+minutesText(x.totalMin,t)];
    box.append(element('small','mobile-plan',facts.join(' · ')));
  }
- const bus=!x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
+ const affected=review?.invalid&&cachedPrediction(r,review.leg,q,cache,now);
+ const bus=review?.invalid ? (affected&&[busQuery(review.leg).line,'TAGO',predictionText(affected,q.lang),
+   timeLabel(affected.updatedAt+affected.seconds*1000,q,t,now)].join(' ')) : !x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
  const parts=movement?.parts||(Number.isFinite(r.durationS)?[{leg:{mode:q.mode},seconds:r.durationS,min:Math.ceil(r.durationS/60)}]:[]);
  const finalWalk=transit?finalWalkLegs(r.legs):[];
  const gauge=element('span','mobile-gauge'),track=element('span','mobile-gauge-track'),summary=element('span','mobile-chain');

@@ -8,8 +8,8 @@ for(const date of ['2026-12-14','2026-12-19','2026-12-20','2026-12-25','2027-05-
   const plans=origins.map(p=>terminalPlan(net,p.id,date+'T00:00:00+09:00',{order:0,stopId:p.stops[0]}));
   const timed=plans.filter(p=>p.next);
   console.log(date,{scheduled:plans.filter(p=>p.status==='scheduled').length,
-    full:timed.length,city:timed.filter(p=>p.page).length,
-    outbound:timed.reduce((n,p)=>n+p.departures.length,0)});
+    off:plans.filter(p=>p.status==='off').length,full:timed.length,city:timed.filter(p=>p.page).length,
+    outbound:timed.reduce((n,p)=>n+p.departures.filter(x=>x.status==='scheduled').length,0)});
 }
 for(const p of net.patterns.values()){
   if(!cityClocks[p.number]?.[p.start?2:1])continue;

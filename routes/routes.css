@@ -1115,3 +1115,10 @@ dialog.travel-viewer.journey-pickmode[open]>.travel-canvas{display:block!importa
 .nonsan-reference details{border-top:1px solid #dee7df;padding:5px 0}
 .nonsan-reference summary{cursor:pointer;padding:6px 0;font-weight:600}
 .nonsan-reference a{font-size:.8rem;color:inherit}
+
+/* A missed bus invalidates the timed steps, including any onward connection. */
+.journey-timeline[data-recheck=true] :is(.journey-start-time,.journey-dep-facts,.mobile-planned-board,.mobile-stop-time),
+:where(.journey-option-group,.mobile-route-row):has(.mobile-trip[data-recheck=true]) .mobile-transfer,
+.mobile-detail-head:has(.mobile-trip[data-recheck=true]) + .mobile-transfer,
+.journey-summary-card:has(.mobile-trip[data-recheck=true]) + .mobile-transfer{display:none!important}
+.mobile-trip[data-recheck=true] .journey-dep-warn{color:#8a4b12;font-weight:700}

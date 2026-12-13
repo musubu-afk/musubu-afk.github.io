@@ -1,10 +1,10 @@
-import {reviewIndependentLayers} from './nonsan-integration.js?v=nh1';
-import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=nh1';
+import {reviewIndependentLayers} from './nonsan-integration.js?v=nh2';
+import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=nh2';
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u23';
 import {placePopup,PICK_PIN,bicycleParkingIcon,parkingFactList} from './route-map-style.js?v=u23';
 import {pickCandidate,viewerState} from './pick-state.js?v=u11';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
-import {mobileJourneyLayout} from './mobile-layout.js?v=nh1';
+import {mobileJourneyLayout} from './mobile-layout.js?v=nh2';
 import {mobileMapRoute} from './mobile-transit.js?v=u23';
 import {googleMap} from './google-map.js?v=ni1';
 import {naverMap} from './naver-map.js?v=u23';
@@ -195,6 +195,10 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
         b.append(tag,chevron);
         const summary=routeSummary?.(n);
         if(summary){
+          if(summary.querySelector('[data-recheck=true]')){
+            b.dataset.recommended='false';
+            tag.firstChild.textContent=t('needsUpdate');
+          }
           const transfer=summary.querySelector(':scope > .mobile-transfer');
           if(transfer){transfer.open=expanded.has(String(n));summary.dataset.transferOutside='true';}
           b.insertBefore(summary,chevron);

@@ -1,4 +1,5 @@
-import {createNetwork, isWalk, metres} from './nonsan-network.js?v=ni2';
+import {referenceFilter,serviceDay,stopStatus,suspendedClocks,exceptionStatus} from './nonsan-day.js?v=nh2';
+import {createNetwork, isWalk, metres} from './nonsan-network.js?v=nh2';
 
 const DAY = 86400000;
 const iso = ms => new Date(ms).toISOString();
@@ -13,14 +14,16 @@ function runs(service, date) {
 
 // Stop calls must come from a reviewed trip with its own service calendar.
 // Terminal departure ranges and waypoint pass times never enter this scan.
-function connections(network, trips, start) {
+function connections(network, trips, start, {temporary,rules}={}) {
   const edges = [];
   const midnight = Date.parse(kstDay(start) + 'T00:00:00+09:00');
   for (const trip of trips) {
-    const pattern = network.patterns.get(trip.pattern);
+    const pattern = network.patterns.get(trip?.pattern);
     if (!pattern || pattern.review || network.schedule.levels.get(pattern.routeId)?.level === 'D' || trip.verified !== true || !trip.source || !trip.service || !trip.id || !Array.isArray(trip.calls) || trip.calls.length < 2) continue;
+    if (trip.routeId && trip.routeId!==pattern.routeId) continue;
     let lastOrder = pattern.start-1, lastTime = -1;
     const valid = trip.calls.every(call => {
+      if(!call)return false;
       const good = Number.isInteger(call.order) && call.order > lastOrder && call.order <= pattern.end &&
         pattern.stops[call.order] === call.stopId && Number.isInteger(call.arrival) &&
         Number.isInteger(call.departure) && call.arrival >= 0 && call.arrival > lastTime &&
@@ -33,7 +36,19 @@ function connections(network, trips, start) {
     for (const offset of [-1, 0, 1]) {
       const day = midnight + offset * DAY;
       if (!runs(trip.service, kstDay(day))) continue;
-      const run = {trip, pattern, day};
+      const calendar=serviceDay(iso(day),temporary);
+      if(calendar.calendarDay==='unknown')continue;
+      const clock=seconds=>iso(day+32400000+seconds*1000).slice(11,16);
+      const first=trip.calls[0];
+      const originTime=first.order===pattern.start?clock(first.departure):trip.originTime;
+      const excluded=network.uniqueNumber(pattern)?suspendedClocks(pattern,calendar):[];
+      const exceptions=rules?.[pattern.id]||{};
+      if(excluded.length&&(!originTime||excluded.includes(originTime)))continue;
+      if(calendar.holiday&&pattern.number==='801-2')continue;
+      if(!originTime&&Object.keys(exceptions).some(k=>k!=='all'))continue;
+      const allowed=(call,time)=>stopStatus(network,pattern,calendar,call.stopId,clock(time))==='scheduled'&&
+        [exceptions.all,exceptions[originTime]].every(rule=>exceptionStatus(calendar,rule,call.stopId,originTime)==='scheduled');
+      const run = {trip, pattern, day,allowed};
       for (let i = 1; i < trip.calls.length; i++) {
         const from = trip.calls[i-1], to = trip.calls[i];
         const departure = day + from.departure * 1000;
@@ -61,7 +76,7 @@ function busLeg(network, edge, boarded) {
   const {from, departure, run} = boarded;
   const a = network.stops.get(from.stopId), b = network.stops.get(edge.to.stopId);
   const section = run.trip.sections?.find(s => s.from === from.order && s.to === edge.to.order);
-  return {mode:'bus', label:run.pattern.number, routeId:run.pattern.routeId, tripId:run.trip.id,
+  return {mode:'bus', serviceDate:kstDay(run.day),pattern:run.pattern.id,label:run.pattern.number, routeId:run.pattern.routeId, tripId:run.trip.id,
     board:a.name, alight:b.name, boardId:a.id, alightId:b.id, boardPoint:[a.lng,a.lat], alightPoint:[b.lng,b.lat],
     departAt:iso(departure), arriveAt:iso(edge.arrival), stops:edge.to.order-from.order,
     durationS:(edge.arrival-departure)/1000, source:run.trip.source,
@@ -72,7 +87,7 @@ function busLeg(network, edge, boarded) {
 
 function addLabel(labels, key, label) {
   const previous = labels.get(key) || [];
-  const dominates = (a,b) => a.at <= b.at && a.rides <= b.rides && a.walk <= b.walk && a.run === b.run;
+  const dominates = (a,b) => a.at <= b.at && a.rides <= b.rides && a.walk <= b.walk && a.run === b.run && (a.leave??0)>=(b.leave??0);
   if (previous.some(old => dominates(old,label))) return;
   labels.set(key, [...previous.filter(old => !dominates(label,old)), label]);
 }
@@ -91,9 +106,11 @@ function verifiedAccess(network, point, edges, inbound) {
 }
 
 export function planScheduled(network, query, {trips = [], walks = [], transferS = 60, maxTransfers = 2} = {}) {
-  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(query.departureTime)) return [];
+  const day=serviceDay(query.departureTime);
+  if (!day||day.calendarDay==='unknown'||!trips.length||!query.origin||!query.destination)return [];
+  const deadline=query.arriveBy==null?Infinity:serviceDay(query.arriveBy)?Date.parse(query.arriveBy):NaN;
   const start = Date.parse(query.departureTime);
-  if (!Number.isFinite(start) || !Number.isInteger(maxTransfers) || maxTransfers < 0 || !Number.isFinite(transferS) || transferS < 0) return [];
+  if (!(deadline>start)||!Number.isFinite(start) || !Number.isInteger(maxTransfers) || maxTransfers < 0 || !Number.isFinite(transferS) || transferS < 0) return [];
   const labels = new Map(), onboard = new Map(), options = [];
   const {origin, destination} = query;
   const exits = verifiedAccess(network, destination, walks, true);
@@ -102,42 +119,57 @@ export function planScheduled(network, query, {trips = [], walks = [], transferS
     addLabel(labels, edge.to, {at:start+edge.durationS*1000, rides:0, walk:edge.distanceM, legs});
   }
   if (!labels.size || !exits.length) return [];
-  for (const edge of connections(network, trips, start)) {
+  const indexByStart=edges=>{
+    const index=new Map();
+    for(const edge of edges){
+      if(!index.has(edge.from))index.set(edge.from,[]);
+      index.get(edge.from).push(edge);
+    }
+    return index;
+  };
+  const byStart=indexByStart(walks.filter(isWalk)),exitIndex=indexByStart(exits);
+  for (const edge of connections(network, trips, start, query)) {
     const {run, from, to} = edge;
-    if (from.pickup !== false && network.stops.has(from.stopId)) {
+    if (from.pickup !== false && network.stops.has(from.stopId)&&run.allowed(from,from.departure)) {
       for (const label of labels.get(from.stopId) || []) {
         if (label.at > edge.departure || label.rides > maxTransfers || label.run === run) continue;
         // Never rejoin another surviving fragment of the same incomplete service.
         if (run.trip.fragmentOf && label.run?.day === run.day &&
             label.run.trip.fragmentOf === run.trip.fragmentOf) continue;
         // Past transfers do not affect onward boarding once on this vehicle.
-        addLabel(onboard, run, {...label, run, at:edge.departure, boarded:edge});
+        const leave=label.leave??edge.departure-(label.at-start);
+        addLabel(onboard, run, {...label, leave, run, at:edge.departure, boarded:edge});
       }
     }
-    if (to.dropoff === false || !network.stops.has(to.stopId)) continue;
+    if (to.dropoff === false || !network.stops.has(to.stopId)||!run.allowed(to,to.arrival)) continue;
     for (const label of onboard.get(run) || []) {
       if (to.stopId === label.boarded.from.stopId) continue;
       const legs = [...label.legs, busLeg(network, edge, label.boarded)];
       const stop = network.stops.get(to.stopId);
-      for (const exit of exits.filter(w => w.from === stop.id)) {
+      for (const exit of exitIndex.get(stop.id)||[]) {
         const arrival = edge.arrival + exit.durationS*1000;
+        if(arrival>deadline)continue;
         const parts = exit.durationS ? [...legs, walkLeg(exit, stop, destination)] : legs;
         const movementS = parts.reduce((sum,l) => sum+l.durationS, 0);
         options.push({ok:true, provider:'nonsan-bus', timing:'schedule', arrivalAt:iso(arrival),
+          leaveAt:iso(label.leave),serviceDate:parts.find(l=>l.mode==='bus').serviceDate,
+          waitS:(arrival-start)/1000-movementS,transferWaitS:(arrival-label.leave)/1000-movementS,
           transfers:label.rides, distanceM:parts.every(l => Number.isFinite(l.distanceM)) ?
             parts.reduce((sum,l) => sum+l.distanceM,0) : null, walkM:label.walk+exit.distanceM,
           durationS:(arrival-start)/1000, movementS, fare:null, geometry:null, legs:parts});
       }
       if (label.rides >= maxTransfers) continue;
-      const next = {run, rides:label.rides+1, at:edge.arrival+transferS*1000, walk:label.walk, legs};
+      const next = {run, leave:label.leave, rides:label.rides+1, at:edge.arrival+transferS*1000, walk:label.walk, legs};
       addLabel(labels, stop.id, next);
-      for (const walk of walks) {
-        if (!isWalk(walk) || walk.from !== stop.id || !network.stops.has(walk.to)) continue;
+      for (const walk of byStart.get(stop.id)||[]) {
+        if (!network.stops.has(walk.to)) continue;
         addLabel(labels, walk.to, {...next, at:next.at+walk.durationS*1000, walk:label.walk+walk.distanceM,
           legs:[...legs, walkLeg(walk, stop, network.stops.get(walk.to))]});
       }
     }
   }
+  // Latest verified start reaching the destination by the requested deadline.
+  if(query.arriveBy)return options.sort((a,b)=>Date.parse(b.leaveAt)-Date.parse(a.leaveAt)||a.durationS-b.durationS);
   const rank = {transfers:'transfers', walk:'walkM', earliest:'durationS', recommended:'durationS'}[query.sort] || 'durationS';
   return options.sort((a,b) => a[rank]-b[rank] || a.durationS-b.durationS || a.transfers-b.transfers || a.walkM-b.walkM);
 }
@@ -148,9 +180,10 @@ export function createNonsanPlanner(catalog, {external, trips = [], walks = [], 
   async function resolve(q, signal) {
     const local = () => planScheduled(network, q, {trips, walks, transferS});
     const scheduled = options => ({...options[0], alternatives:options.slice(1)});
-    if (q.localFirst) {
+    if (q.localFirst||q.arriveBy) {
       const options = local();
       if (options.length) return scheduled(options);
+      if(q.arriveBy)return {ok:false,reason:'unverified_schedule'};
     }
     let failed;
     if (external && !q.offline) {
@@ -166,7 +199,7 @@ export function createNonsanPlanner(catalog, {external, trips = [], walks = [], 
     const options = q.localFirst ? [] : local();
     if (options.length) return scheduled(options);
     return {...failed, ok:false, reason:failed?.reason || 'unverified_schedule',
-      reference:network.reference({...q, transfers:walks})};
+      reference:network.reference({...q, transfers:walks,acceptRide:referenceFilter(network,q)})};
   }
   return function search(q, {signal} = {}) {
     if (signal?.aborted) return Promise.reject(signal.reason);

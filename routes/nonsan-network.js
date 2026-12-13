@@ -12,12 +12,13 @@ const isPoint = p => Number.isFinite(p?.lat) && Number.isFinite(p?.lng);
 export function createNetwork(data) {
   const stops = new Map();
   const patterns = new Map();
-  const byStop = new Map();
+  const byStop = new Map(), numbers = new Map();
   for (const [id, [name, lng, lat]] of Object.entries(data.stops)) {
     if (!data.conflicts[id]) stops.set(id, {id, name, lat, lng});
   }
   for (const [routeId, route] of Object.entries(data.routes)) {
     if (route.status !== 'listed') continue;
+    numbers.set(route.number,(numbers.get(route.number)||0)+1);
     // The turnaround can be the end of a ride or the start of a new one.
     const last = route.stops.length - 1;
     const ranges = route.turn == null ? [[0, last]] : [[0, route.turn], [route.turn, last]];
@@ -34,6 +35,8 @@ export function createNetwork(data) {
     }
   }
 
+  // Precompute static approach coordinates only. No visitor positions or itineraries retained.
+  const platforms=Array.from(byStop.keys(),id=>stops.get(id));
   function nearby(point, radius = 800) {
     if (point?.stopId) {
       const stop = stops.get(point.stopId);
@@ -41,8 +44,8 @@ export function createNetwork(data) {
     }
     if (!isPoint(point)) return [];
     const found = [];
-    for (const id of byStop.keys()) {
-      const stop = stops.get(id);
+    for (const stop of platforms) {
+      if(Math.abs(stop.lat-point.lat)*111000>radius)continue;
       const straightM = metres(point, stop);
       if (straightM <= radius) found.push({...stop, straightM});
     }
@@ -83,17 +86,20 @@ export function createNetwork(data) {
 
   // Direct and one-change topology, with a bounded two-change fallback. Stop indexes remain in the published zero-based order.
   // Even a shared platform does not imply there is time to catch another bus.
-  function reference({origin, destination, radius = 800, transfers = [], twoChanges = false}) {
+  function reference({origin, destination, radius = 800, transfers = [], twoChanges = false, acceptRide, referenceLimit = Infinity}) {
     const starts = nearby(origin, radius);
     const ends = nearby(destination, radius);
     const downstream = new Map();
+    const allowed=leg=>!patterns.get(leg.pattern).orderReview&&(!acceptRide||acceptRide(leg));
     for (const end of ends) {
       for (const {pattern, order} of byStop.get(end.id) || []) {
         for (let i = pattern.start; i < order; i++) {
           const id = pattern.stops[i];
           if (!stops.has(id) || id === end.id) continue;
+          const leg=ride(pattern,i,order);
+          if(!allowed(leg))continue;
           if (!downstream.has(id)) downstream.set(id, []);
-          downstream.get(id).push({leg:ride(pattern, i, order), end});
+          downstream.get(id).push({leg, end});
         }
       }
     }
@@ -104,8 +110,7 @@ export function createNetwork(data) {
     }
     const best = new Map();
     function add(start, end, rides, transfer) {
-      if (rides.some(leg=>patterns.get(leg.pattern).orderReview)) return;
-      const key = rides.map(r => r.pattern).join('|');
+      const key = rides.length===2?rides[0].pattern+'|'+rides[1].pattern:rides.map(r => r.pattern).join('|');
       const distance = start.straightM + end.straightM + (transfer?.distanceM || 0);
       const old = best.get(key);
       const hops = rides.reduce((n,r) => n + r.to - r.from, 0);
@@ -113,16 +118,23 @@ export function createNetwork(data) {
         best.set(key, {rides, transfer, accessStraightM:start.straightM, egressStraightM:end.straightM, distance, hops});
       }
     }
-    for (const start of starts) {
-      for (const {leg, end} of downstream.get(start.id) || []) add(start, end, [leg]);
+    // A transfer can never outrank a direct connection. Finish all direct
+    // matches first, then skip the interchange scan when the panel is full.
+    for(const start of starts){
+      for(const {leg,end} of downstream.get(start.id)||[])add(start,end,[leg]);
+    }
+    if(best.size<referenceLimit)for (const start of starts) {
       for (const {pattern, order} of byStop.get(start.id) || []) {
         for (let i = order+1; i <= pattern.end; i++) {
           const id = pattern.stops[i];
           if (!stops.has(id) || id === start.id) continue;
-          for (const edge of [null, ...(links.get(id) || [])]) {
+          if(!downstream.has(id)&&!links.has(id))continue;
+          const first=ride(pattern,order,i);
+          if(!allowed(first))continue;
+          for (const edge of links.has(id)?[null,...links.get(id)]:[null]) {
             for (const {leg, end} of downstream.get(edge?.to ?? id) || []) {
               if (leg.routeId === pattern.routeId || end.id === start.id || end.id === id) continue;
-              add(start, end, [ride(pattern, order, i), leg], edge);
+              add(start, end, [first, leg], edge);
             }
           }
         }
@@ -135,15 +147,18 @@ export function createNetwork(data) {
         if(first.orderReview)continue;
         for(let i=order+1;i<=first.end;i++){
           const a=first.stops[i];
-          if(a===start.id)continue;
+          const firstLeg=ride(first,order,i);
+          if(a===start.id||!allowed(firstLeg))continue;
           for(const {pattern:middle,order:at} of byStop.get(a)||[]){
             if(middle.orderReview||middle.routeId===first.routeId)continue;
             for(let j=at+1;j<=middle.end;j++){
               const b=middle.stops[j];
-              if(b===a||b===start.id)continue;
+              if(b===a||b===start.id||!downstream.has(b))continue;
+              const midLeg=ride(middle,at,j);
+              if(!allowed(midLeg))continue;
               for(const {leg,end} of downstream.get(b)||[]){
                 if([first.routeId,middle.routeId].includes(leg.routeId)||[start.id,a].includes(end.id))continue;
-                add(start,end,[ride(first,order,i),ride(middle,at,j),leg]);
+                add(start,end,[firstLeg,midLeg,leg]);
               }
             }
           }
@@ -151,7 +166,7 @@ export function createNetwork(data) {
       }
     }
     return Array.from(best.values()).sort((a,b) => a.rides.length-b.rides.length ||
-      a.distance-b.distance || a.hops-b.hops).map(({distance, hops, ...result}) => result);
+      a.distance-b.distance || a.hops-b.hops).slice(0,referenceLimit).map(({distance, hops, ...result}) => result);
   }
   // Only first/last departures at the published terminals. Day class comes from a
   // reviewed Korean service calendar. Do not project these times onto nearby stops.
@@ -168,7 +183,8 @@ export function createNetwork(data) {
   }
   const byLine = (id,number) => byStop.get(id)?.some(({pattern}) => pattern.number === String(number));
   const schedule = createSchedule(data,{patterns,stops});
-  return {nearby, match, reference, terminalHours, schedule, patterns, stops, byLine};
+  const uniqueNumber = pattern => numbers.get(pattern.number)===1;
+  return {uniqueNumber, nearby, match, reference, terminalHours, schedule, patterns, stops, byLine};
 }
 
 export function isWalk(edge) {

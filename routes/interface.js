@@ -1,7 +1,7 @@
-import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=nh1';
+import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=nh2';
 import {busQuery,stopDisclosure} from './stops.js?v=ni1';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=nh1';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=nh2';
 import {loadNaverMaps} from './naver-map.js?v=u23';
 import {loadGoogleMaps} from './google-map.js?v=ni1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
@@ -15,9 +15,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=nh1';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=nh2';
 import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
-import {openViewer} from './viewer.js?v=nh1';
+import {openViewer} from './viewer.js?v=nh2';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=ni1';
 import {labels} from './labels.js?v=ni1';
@@ -478,10 +478,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
       }else if(access?.type==='unverified')target.accessNote=t('accessUnverified');
     }
     if(start.lat===end.lat && start.lng===end.lng){status.textContent=t('same');return;}
-    // A mobile search always uses the current clock, including after restoring a desktop session.
+    // A fresh mobile search starts now. Restoring an existing trip preserves the selected departure.
     const mobile=mobileMedia.matches;
     const slotTime=restoreSlot?.q;
-    const depart=!mobile&&mode.value==='transit'&&(slotTime?slotTime.timeMode==='depart':timeMode==='depart');
+    const depart=mode.value==='transit'&&(slotTime?slotTime.timeMode==='depart':!mobile&&timeMode==='depart');
     const chosen=depart?(slotTime?Date.parse(slotTime.when):Date.parse(whenInput.value+':00+09:00')):NaN;
     if(depart&&!slotTime){
       if(!Number.isFinite(chosen)||chosen<Date.now()-60000){status.textContent=t('timePast');whenInput.focus();return;}
@@ -494,7 +494,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     const q={avoidTolls:!mobile&&mode.value==='car'&&avoid.checked,origin:start,destination:target,region,country:region==='nonsan'?'KR':'JP',mode:mode.value,lang,
       searchedAt:new Date(searchedAt).toISOString(),timeMode:depart?'depart':'now',...(depart?{when:new Date(chosen).toISOString()}:{}),
       departureTime:new Date(depart?chosen:searchedAt+(mode.value==='transit'?90000:0)).toISOString()};
-    const slot=mobile&&slotTime?.timeMode==='depart'?null:restoreSlot,refresh=refreshNext;restoreSlot=null;refreshNext=false;
+    const slot=restoreSlot,refresh=refreshNext;restoreSlot=null;refreshNext=false;
     if(slot){q.departureTime=slot.q.departureTime;if(slot.q.searchedAt)q.searchedAt=slot.q.searchedAt;if(slot.q.allowLoggedOrigin)q.allowLoggedOrigin=true;}
     const reuse=slot?.r&&slot.key===routeKey(q)?slot:null;
     status.textContent=t('loading');
@@ -535,7 +535,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         // changes over the whole trip (the airport shuttle included).
         const durationKey=q.mode==='transit'?'rankS':'durationS';
         const uniqueRoutes=[r,...(r.alternatives||[])].filter(option=>{
-          const key=JSON.stringify(option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
+          const key=JSON.stringify(region==='nonsan'&&q.mode==='transit'?[option.geometry,option.legs]:option.geometry||option.legs);if(seen.has(key))return false;seen.add(key);return true;
         });
         // NAVITIME (timing 'average') gives one total average time per route; other providers sum the moving legs.
         const timedRoutes=q.mode==='transit'?uniqueRoutes.map(option=>{const travelDurationS=option.timing==='average'&&Number.isFinite(option.durationS)?option.durationS:transitTravelSeconds(option.legs);
@@ -587,7 +587,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
         };
         const action=node('div',null,'journey-card-action');action.hidden=true;
         const transit=q.mode==='transit';
-        const again=timed?button(t('recalcNow')):null;
+        const again=(timed||transit&&region==='nonsan'&&r.legs.some(l=>l.mode==='bus'))?button(t('recalcNow')):null;
         if(again){
           again.className='journey-recalc';
           again.onclick=()=>{setTimeMode('now');go.disabled=false;go.click();};
@@ -599,7 +599,12 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
           const notes=latest.times?.missed?extra(latest.times):[];
           if(notes.length)trip.append(...notes);
           updateMobileSummary(host,trip);
-          return latest.times;
+          const option=host.closest('.journey-route-option');
+          if(option&&region==='nonsan'&&trip.dataset.recheck==='true'){
+            option.dataset.recommended='false';
+            option.querySelector('.journey-option-heading span').textContent=t('needsUpdate');
+          }
+          return trip.dataset.recheck==='true'?{missed:true}:latest.times;
         }
         function transitBlock(){
           const host=node('div',null,'journey-shared-summary');
@@ -615,6 +620,10 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
             if(host!==summary)paintSummary(host,now,!!host.querySelector(':scope > .mobile-transfer')||host.dataset.transferOutside==='true');
           }
           if(again)action.hidden=!state?.missed;
+          if(region==='nonsan'){
+            summary.dataset.recommended=String(!state?.missed&&index===0);
+            top.firstChild.textContent=state?.missed?t('needsUpdate'):r.walkOnly?t('walkOnlyRoute'):t(index?'alternative':'primaryRoute');
+          }
         }
         painters[index]={transitBlock,all:paintAll};
         const chevron=node('span',t('details')+' ›','journey-chevron');
@@ -780,7 +789,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
               // Shuttle: the interval board already says fare and riding time; posted-time rides keep the short estimate note.
               if(leg.mode==='shuttle'&&!interval)box.append(node('small',t('shuttleStep'),'journey-dep-through'));
               item.querySelector('.journey-step-metrics')?.after(box);if(!box.parentNode)item.append(box);
-              liveEntries.push({leg,element:live,route:r,legIndex,refresh:runAgain});
+              liveEntries.push({leg,element:live,route:r,legIndex,refresh:()=>{setTimeMode('now');runAgain();}});
             }
             steps.append(item);
             const bus=busQuery(leg);

@@ -1,7 +1,7 @@
-import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=ni2';
+import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=nh1';
 import {busQuery,stopDisclosure} from './stops.js?v=ni1';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
-import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=u14';
+import {trackArrivals,scheduled,recommendedOrder} from './live-arrivals.js?v=nh1';
 import {loadNaverMaps} from './naver-map.js?v=u23';
 import {loadGoogleMaps} from './google-map.js?v=ni1';
 import {chooseJourneyMap} from './map-provider.js?v=journey-final1';
@@ -15,9 +15,9 @@ import {SHUTTLE_SOURCE} from './airport-shuttle.js?v=dep8';
 import {loadRail,railHint,railParts} from './rail-hint.js?v=u1';
 import {railReading} from './transit-names.js?v=u1';
 import {localizeSubway,rideName} from './transit-names.js?v=u1';
-import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=ni2';
+import {mobileSummary,mobileTransferDisclosure,updateMobileSummary,finalWalkLegs,alightingWalkLabel,boardingTime} from './mobile-cards.js?v=nh1';
 import {detailedWalk,mobileMovement,movementStepMinutes} from './mobile-transit.js?v=u23';
-import {openViewer} from './viewer.js?v=ni2';
+import {openViewer} from './viewer.js?v=nh1';
 import {bikeParkingNear} from './bike-parking.js?v=u14';
 import {mountPointMap} from './point-map.js?v=ni1';
 import {labels} from './labels.js?v=ni1';
@@ -762,6 +762,13 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
               // stop count (bus: stops, rail: stations), direction and through service, then the stop list.
               const live=node('div',null,'journey-live-status');live.append(node('small',scheduled(leg,q)));
               const box=node('div',null,'journey-dep-box');box.append(live);
+              if(region==='nonsan'&&leg.mode==='bus'&&!laterBus){
+                const times=routeInfo(r,q,t).times;
+                if(times&&!times.missed&&times.preWaitMin+times.waitMin>0){
+                  const title={ko:'전체 대기 예정',ja:'待ち時間合計（予定）',en:'Scheduled waiting time'}[q.lang];
+                  box.append(node('small',title+' '+minutesText(times.preWaitMin+times.waitMin,t),'journey-dep-facts'));
+                }
+              }
               const planned=laterBus?boardingTime(leg,q,t):'';
               if(planned){box.classList.add('journey-mobile-transfer-board');box.prepend(node('strong',planned,'mobile-planned-board'));}
               const interval=leg.mode==='shuttle'&&leg.interval;

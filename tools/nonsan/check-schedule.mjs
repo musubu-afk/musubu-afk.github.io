@@ -61,7 +61,7 @@ for (const [key,[name,lng,lat]] of Object.entries(feed.stops)) {
   else if (offset<=1) throughOnly.set(key,stop.id); // exact ID, sub-metre precision, no stop alias
 }
 const totals = {regular:0,drt:0,regularCalls:0,drtCalls:0,exact:0,interior:0,tenSecondDwell:0};
-const historical = [], audit = new Map(), deltas=[];
+const historical = [], audit = new Map(), deltas=[], samples=[];
 const time = s=>Math.floor(s/3600)*60+Math.floor(s/60)%60;
 const mins = s=>Number(s.slice(0,2))*60+Number(s.slice(3));
 for (const [trip,line] of Object.entries(feed.trips)) {
@@ -85,7 +85,11 @@ for (const [trip,line] of Object.entries(feed.trips)) {
   if (schedule.levels.get(id).level!=='B') continue;
   for (const checkRow of check.accepted.filter(x=>x.number===r.number && mins(x.calls[0].departure)===time(records[0][2]))) {
     const matches=records.filter(x=>linked.get(x[0])===checkRow.calls[1].stopId);
-    if (matches.length===1) deltas.push(matches[0][2]-mins(checkRow.calls[1].pass)*60);
+    if (matches.length===1) {
+      const delta=matches[0][2]-mins(checkRow.calls[1].pass)*60;
+      deltas.push(delta);
+      samples.push({number:r.number,period:records[0][2]<43200?'AM':'PM',delta});
+    }
   }
   // A segment must be contiguous in both versions. No stop renumbering, ID substitution or gap joining.
   for (const side of [0,1]) {
@@ -129,7 +133,14 @@ console.log(totals,{lines:Object.keys(feed.lines).length,regularIds:audit.size,s
   withFragments:stats.filter(x=>x.fragments).length,fragments:historical.length,weekdayBoundsAndCount:boundaries.length,
   checkpointDeltaSeconds:deltas});
 assert.equal(audit.size,132);
+for(const field of ['period','number']){
+  for(const [name,group] of Map.groupBy(samples,x=>x[field])){
+    const errors=group.map(x=>Math.abs(x.delta)).sort((a,b)=>a-b);
+    console.log('source gap',name,errors.length,errors.reduce((a,b)=>a+b,0)/errors.length,errors.at(-1));
+  }
+}
 const diff = deltas.map(Math.abs).sort((a,b)=>a-b);
+console.log('median absolute gap', (diff[Math.floor((diff.length-1)/2)]+diff[Math.floor(diff.length/2)])/2);
 console.log('cross-source absolute differences only, mean / p90 / max seconds',
   diff.reduce((a,b)=>a+b,0)/diff.length,diff[Math.ceil(diff.length*0.9)-1],diff.at(-1));
 // Fixed test epoch, not an assertion that the survey occurred on this particular weekday.

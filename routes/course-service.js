@@ -24,20 +24,45 @@ export function shortlist(origin,candidates,limit=4){
     .sort((a,b)=>a.d-b.d).slice(0,limit).map(x=>x.p);
 }
 
-// Claude's current itinerary.js promotes 'scheduled' to a verified day.
+// Claude PHASE 03-A itinerary.js promotes 'scheduled' to a verified day.
 // Keep unconfirmed legs conditional and preserve their precise status in timing.
 export function courseLeg(timing){
   const status=timing.requiresRequery?'needs_refresh':timing.valid?'verified':
     timing.verification==='not_running'?'not_running':timing.arrivalAt?'estimated':'unknown';
   const available=['verified','estimated'].includes(status);
   const value=v=>available?v:null;
-  return {status,available,mode:timing.mode,departAt:value(timing.leaveAt),boardAt:value(timing.boardAt),
+  return {status,available,mode:timing.mode,leaveAt:value(timing.leaveAt),departAt:value(timing.leaveAt),boardAt:value(timing.boardAt),
     arriveAt:value(timing.arrivalAt),totalMinutes:value(minutes(timing.durationS)),moveMinutes:value(minutes(timing.movementS)),
     walkMinutes:value(minutes(timing.walkS)),waitMinutes:value(minutes(timing.waitS)),transferMinutes:value(minutes(timing.transferS)),
     transfers:value(timing.transfers),distanceMetres:value(timing.distanceM),
     fare:available&&timing.fare!=null?{amount:timing.fare,currency:timing.currency}:null,
     source:{provider:timing.source,label:timing.sources.join(' · ')||null,mock:false},queriedAt:timing.queriedAt,
     running:status==='not_running'?false:timing.valid?true:null,refresh:timing.requiresRequery,reason:timing.reason,timing};
+}
+
+// PHASE 03-B uses leaveAt, separates official fares from provider estimates,
+// and rebases road legs by duration. Its cache must never retain absolute
+// times from an earlier road request or an embedded, stale timing object.
+function advancedLeg(t){
+  const {timing,departAt,...leg}=courseLeg(t);
+  const transit=t.mode==='transit';
+  const kind=!t.source?null:t.source==='fukuoka-subway'?'official':
+    ['ors','fossgis'].includes(t.source)?'engine':'provider';
+  const status=t.verification==='reference'?'reference':t.verification==='scheduled'?
+    (kind==='official'?'scheduled':'provider'):leg.status;
+  // Allow only whole minutes at home, so a rebase cannot round past boarding.
+  const preWait=leg.available?Math.floor((instant(t.leaveAt)-instant(t.searchAt))/60000):null;
+  const leaveAt=transit&&leg.available?new Date(instant(t.searchAt)+preWait*60000).toISOString():null;
+  const fuel=t.estimatedCosts?.fuelCost;
+  // The course planner tracks whole minutes. Don't start a visit before arrival.
+  const arriveAt=transit&&leg.arriveAt?new Date(Math.ceil(instant(leg.arriveAt)/60000)*60000).toISOString():null;
+  return {...leg,status,timeDependent:transit,searchAt:t.searchAt,leaveAt,arriveAt,
+    preWaitMinutes:preWait,transferWaitMinutes:leg.available?minutes(t.transferWaitS):null,
+    transferWalkMinutes:leg.available?minutes(t.transferWalkS):null,
+    source:{...leg.source,kind},serviceDate:transit?t.serviceDate:null,
+    validUntil:leaveAt,realtime:false,
+    fare:leg.fare?{...leg.fare,basis:kind==='official'?'official':'provider',per:'person',child:t.childFare}:null,
+    vehicleCosts:leg.available&&Number.isFinite(fuel)?{fuel}:null};
 }
 
 function pause(ms,signal){
@@ -126,5 +151,10 @@ export function createCourseRoutes({maxCalls=6,account,now=Date.now,route=calcul
   async function get(request,options){
     return courseLeg(await search(request,options));
   }
-  return {search,get,stats,get remaining(){return stats.remaining;}};
+  async function provider(request,options){
+    if(request.mode==='transit'&&request.departAt==null&&request.departureTime==null)
+      return advancedLeg(courseTiming(failed('departure_unknown'),request));
+    return advancedLeg(await search(request,options));
+  }
+  return {search,get,provider,stats,get remaining(){return stats.remaining;}};
 }

@@ -58,7 +58,7 @@ export function courseTiming(route,q,{now=Date.now(),cache,serviceVerified=false
     serviceDate:route?.serviceDate||null,serviceDays:[...new Set(legs.map(l=>l?.serviceDate).filter(Boolean))],
     warnings:route?.warnings||[],valid:false,requiresRequery:false,verification:'unknown',reason:null,
     leaveAt:null,boardAt:null,arrivalAt:null,durationS:null,movementS:null,walkS:null,waitS:null,
-    transferS:null,transferWalkS:null,transferWaitS:null,transfers:null,distanceM:null,fare:null,
+    transferS:null,transferWalkS:null,transferWaitS:null,transfers:null,distanceM:null,fare:null,childFare:null,
     currency:null,estimatedCosts:null,meetsDeadline:null,unknown:[]};
   const fail=(reason,verification='unknown')=>({...base,verification,reason,requiresRequery:verification==='recheck',
     unknown:['arrivalAt','durationS','fare']});
@@ -94,6 +94,7 @@ export function courseTiming(route,q,{now=Date.now(),cache,serviceVerified=false
     // The engine total already includes all operators. Never add the component fares twice.
     if(number(route.fare)&&route.currency===(q.region==='nonsan'?'KRW':'JPY')){
       base.fare=route.fare;base.currency=route.currency;
+      if(number(route.childFare))base.childFare=route.childFare;
     }
     if(!base.boardAt)base.unknown.push('boardAt');
     if(base.fare===null)base.unknown.push('fare');

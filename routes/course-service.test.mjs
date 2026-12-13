@@ -150,3 +150,36 @@ test('immediate transit counts the provider lead once and an unresolved start ne
   assert.equal(session.stats.calls,1);
   assert.equal(courseTiming({ok:false,reason:'no_route_time'},input).verification,'unknown');
 });
+
+test('03-B provider separates official child fares, scheduled vehicles and conditional estimates',async()=>{
+  const service=createCourseRoutes({now,maxCalls:0});
+  const stop=id=>bus.stops.find(s=>s.id===id);
+  const leg=await service.provider({...q,origin:stop('S09_out'),destination:stop('S20')});
+  assert.equal(leg.status,'scheduled');
+  assert.equal(leg.leaveAt,at(30));
+  assert.equal(leg.preWaitMinutes,30);
+  assert.equal(leg.totalMinutes,51);
+  assert.equal(leg.source.kind,'official');
+  assert.deepEqual(leg.fare,{amount:260,child:160,basis:'official',per:'person',currency:'JPY'});
+  assert.equal((await service.provider({...q,departAt:undefined})).reason,'departure_unknown');
+  assert.equal((await service.provider({...q,departAt:'2026-12-30T09:00:00+09:00'})).status,'reference');
+  assert.equal(service.stats.calls,0);
+});
+
+test('03-B road legs rebase safely after edits, fuel is per vehicle and Google stays a provider schedule',async()=>{
+  const service=createCourseRoutes({now,route:async()=>road});
+  const leg=await service.provider({...q,mode:'car'});
+  assert.equal(leg.moveMinutes,3);
+  assert.equal(leg.arriveAt,null);
+  assert.equal(leg.leaveAt,null);
+  assert.equal(leg.vehicleCosts.fuel,9);
+  assert.equal(leg.timing,undefined);
+  const busService=createCourseRoutes({now,route:async()=>({ok:true,provider:'google',fare:1500,currency:'KRW',
+    legs:[{mode:'bus',departAt:at(3),arriveAt:at(10),durationS:420}]})});
+  const busLeg=await busService.provider({...q,region:'nonsan',origin:{lat:36.207272,lng:127.0925},
+    destination:{...destination,lat:36.18832,lng:127.11315}});
+  assert.equal(busLeg.status,'provider');
+  assert.equal(busLeg.source.kind,'provider');
+  assert.equal(busLeg.fare.basis,'provider');
+  assert.equal(busLeg.running,null);
+});

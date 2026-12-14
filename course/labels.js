@@ -333,5 +333,128 @@ const more = {
     confirmDelete: 'Delete this course?', copySuffix: ' (copy)', missingOnLoad: n => `${n} places were deleted or hidden since saving. Tidy them up under Things to check.`
   }
 };
+
+// PHASE 03-C: course home (hub) and the five features.
+const hub = {
+  ko: {
+    courseHome: '여행 코스', backHome: '여행 코스 홈', hubHello: '어떤 여행을 만들까요?', hubSub: (r, n) => `${r} 등록 관광지 ${n}곳으로 만들어요`,
+    feat: {
+      recommend: {title: '추천 코스', desc: '날짜·기간·목적만 고르면 순서와 이동시간을 계산해요', cta: '코스 추천받기'},
+      walk: {title: '산책 코스', desc: '가까운 관광지를 걸어서 이어요', cta: '산책 코스 만들기'},
+      roulette: {title: '랜덤 돌림판', desc: '어디 갈지 고민될 때 돌려 보세요', cta: '돌림판 열기'},
+      custom: {title: '나만의 여행 코스', desc: '가고 싶은 곳을 직접 골라 일정을 짜요', cta: '직접 만들기'},
+      community: {title: '사용자 추천 코스', desc: '여행자가 만든 코스를 가져와 고쳐 써요', cta: '둘러보기'}
+    },
+    designLabel: '디자인 시안', designA: '시안 A · 사진형', designB: '시안 B · 목록형',
+    recentCourses: '최근 저장한 코스', continueDraft: '작성 중인 코스 이어서 보기', placesStrip: '이 지역 관광지', seeAll: '모두',
+    period: '기간', moreSettings: '세부 설정', openCourse: '열기', newBadge: '새로 등록',
+    walkFrom: '어디서 출발할까요?', walkFromPlace: '관광지·역에서', walkFromMap: '지도에서 선택', walkFromHere: '현재 위치',
+    locating: '위치 확인 중…', locateFailed: '현재 위치를 확인하지 못했습니다. 관광지나 역을 골라 주세요.',
+    locateNote: '버튼을 누를 때만 위치를 한 번 확인하며 저장하지 않습니다.', hereLabel: '현재 위치',
+    walkTime: '산책 시간', walkDistance: '걷고 싶은 거리', walkTheme: '테마(선택)', walkLoop: '출발지로 돌아오기',
+    userPlaces: '주민 추천 장소 포함', walkMake: '산책 코스 만들기', minutesN: n => `${n}분`, kmN: n => `${n}km`,
+    walkNone: '이 거리 안에는 등록 관광지가 없습니다. 거리를 늘리거나 다른 출발지를 골라 보세요.', walkNeedFrom: '출발지를 먼저 정해 주세요.',
+    walkPicked: n => `가까운 등록 관광지 ${n}곳을 이었어요`, walkSummary: '산책 코스',
+    walkRouteOk: (d, t) => `실제 도보 경로 ${d} · ${t}`,
+    walkRouteUnknown: '도보 경로가 확인되지 않아 실제 거리와 시간은 표시하지 않습니다. 직선거리는 후보를 고르는 데만 썼습니다.',
+    walkRoutePartial: (a, b) => `도보 경로 ${b}구간 중 ${a}구간만 확인되었습니다.`, walkSelectNote: '후보는 직선거리로만 골랐습니다(실제 경로 아님).',
+    rouletteType: '어떤 곳?', all: '전체', rouletteExclude: '빼고 싶은 곳', skipVisited: '다녀온 곳 빼기', spin: '돌리기', spinning: '돌리는 중…',
+    spinAgain: '다시 돌리기', rouletteFew: '돌림판에 넣을 장소가 2곳 이상 필요합니다. 조건을 넓혀 보세요.',
+    rouletteResult: n => `${n}(으)로 정해졌어요!`, markVisited: '다녀왔어요', unmarkVisited: '다녀온 곳 표시 지우기', visitedTag: '다녀온 곳',
+    addToMine: '나만의 코스에 담기', addedToMine: '나만의 코스에 담았어요', inWheel: n => `돌림판 ${n}곳`, wheelLabel: '관광지 돌림판',
+    spinHint: 'Enter·Space 키로도 돌릴 수 있어요', indoor: '실내', outdoor: '야외', indoorUnknown: '실내·야외 미확인', themesL: '분류',
+    customStart: '빈 코스로 시작', customHint: '가고 싶은 곳을 담고, 순서와 머무는 시간을 직접 정해요.', searchPlaces: '관광지 찾기',
+    searchPlaceholder: '이름으로 찾기 (한국어·日本語·English)', addToDay: d => `${d}일차에 담기`, inCourse: '담음', noResults: '찾는 관광지가 없습니다.',
+    optimize: '순서 최적화 제안', editAsMine: '내 코스로 편집', makeEmpty: '빈 일정 만들기', addFromList: '목록에서 담기',
+    communityEmpty: '아직 공개된 사용자 추천 코스가 없습니다. 공개 등록·평가는 서버(DB·권한) 준비 후 열립니다.',
+    communityTest: 'TEST · 시험용 예시 (실제 사용자 코스 아님)', byAuthor: n => `${n} 님`, stopsN: n => `${n}곳`,
+    previewCourse: '미리보기', importEdit: '가져와서 편집', missingStops: n => `${n}곳은 지금 등록 목록에 없어 빠집니다.`,
+    shareTitle: '내 코스 공유 준비', shareNote: '지금은 이 기기에서 공유용 미리보기만 만듭니다. 공개 등록은 서버 연결 후 제공됩니다.',
+    sharePick: '저장한 코스 선택', shareCourseTitle: '코스 제목', shareDesc: '코스 설명(선택)', shareExport: '공유용 파일 저장',
+    shareDisabled: '공개 등록 (준비 중)', noSavedForShare: '먼저 코스를 저장해 주세요.', sharePreviewL: '공유 미리보기'
+  },
+  ja: {
+    courseHome: '旅行コース', backHome: 'コースホーム', hubHello: 'どんな旅にしますか？', hubSub: (r, n) => `${r}の登録スポット${n}か所から作ります`,
+    feat: {
+      recommend: {title: 'おすすめコース', desc: '日付・期間・目的を選ぶと、順番と移動時間を計算します', cta: 'コースを提案してもらう'},
+      walk: {title: '散歩コース', desc: '近くのスポットを歩いてつなぎます', cta: '散歩コースを作る'},
+      roulette: {title: 'ランダムルーレット', desc: '行き先に迷ったら回してみましょう', cta: 'ルーレットを開く'},
+      custom: {title: 'マイ旅行コース', desc: '行きたい場所を自分で選んで計画します', cta: '自分で作る'},
+      community: {title: 'みんなのおすすめコース', desc: '旅行者が作ったコースを取り込んで編集', cta: '見てみる'}
+    },
+    designLabel: 'デザイン案', designA: '案A・写真', designB: '案B・リスト',
+    recentCourses: '最近保存したコース', continueDraft: '作成中のコースを続ける', placesStrip: 'この地域のスポット', seeAll: 'すべて',
+    period: '期間', moreSettings: '詳細設定', openCourse: '開く', newBadge: '新規登録',
+    walkFrom: 'どこから出発しますか？', walkFromPlace: 'スポット・駅から', walkFromMap: '地図で選ぶ', walkFromHere: '現在地',
+    locating: '位置を確認中…', locateFailed: '現在地を確認できませんでした。スポットか駅を選んでください。',
+    locateNote: 'ボタンを押したときだけ位置を一度確認し、保存しません。', hereLabel: '現在地',
+    walkTime: '散歩の時間', walkDistance: '歩きたい距離', walkTheme: 'テーマ（任意）', walkLoop: '出発地に戻る',
+    userPlaces: '住民おすすめスポットを含む', walkMake: '散歩コースを作る', minutesN: n => `${n}分`, kmN: n => `${n}km`,
+    walkNone: 'この距離内に登録スポットがありません。距離を延ばすか、別の出発地を選んでください。', walkNeedFrom: '先に出発地を決めてください。',
+    walkPicked: n => `近くの登録スポット${n}か所をつなぎました`, walkSummary: '散歩コース',
+    walkRouteOk: (d, t) => `実際の徒歩ルート ${d}・${t}`,
+    walkRouteUnknown: '徒歩ルートが確認できないため、実際の距離と時間は表示しません。直線距離は候補選びにだけ使いました。',
+    walkRoutePartial: (a, b) => `徒歩ルート${b}区間のうち${a}区間のみ確認済みです。`, walkSelectNote: '候補は直線距離だけで選びました（実際のルートではありません）。',
+    rouletteType: 'どんな場所？', all: 'すべて', rouletteExclude: '外したい場所', skipVisited: '行った場所を外す', spin: '回す', spinning: '回転中…',
+    spinAgain: 'もう一度回す', rouletteFew: 'ルーレットには2か所以上が必要です。条件を広げてください。',
+    rouletteResult: n => `${n}に決まりました！`, markVisited: '行きました', unmarkVisited: '訪問済みを取り消す', visitedTag: '訪問済み',
+    addToMine: 'マイコースに追加', addedToMine: 'マイコースに追加しました', inWheel: n => `ルーレット${n}か所`, wheelLabel: 'スポットルーレット',
+    spinHint: 'EnterキーやSpaceキーでも回せます', indoor: '屋内', outdoor: '屋外', indoorUnknown: '屋内・屋外未確認', themesL: '分類',
+    customStart: '空のコースから始める', customHint: '行きたい場所を追加し、順番と滞在時間を自分で決めます。', searchPlaces: 'スポットを探す',
+    searchPlaceholder: '名前で検索（韓国語・日本語・英語）', addToDay: d => `${d}日目に追加`, inCourse: '追加済み', noResults: '該当するスポットがありません。',
+    optimize: '順番の最適化を提案', editAsMine: 'マイコースとして編集', makeEmpty: '空の日程を作る', addFromList: '一覧から追加',
+    communityEmpty: '公開されたおすすめコースはまだありません。公開登録・評価はサーバー（DB・権限）の準備後に開始します。',
+    communityTest: 'TEST・試験用の例（実際のユーザーのコースではありません）', byAuthor: n => `${n}さん`, stopsN: n => `${n}か所`,
+    previewCourse: 'プレビュー', importEdit: '取り込んで編集', missingStops: n => `${n}か所は現在の登録一覧にないため除外されます。`,
+    shareTitle: 'マイコースの共有準備', shareNote: '現在はこの端末で共有用プレビューを作るだけです。公開登録はサーバー接続後に提供します。',
+    sharePick: '保存したコースを選択', shareCourseTitle: 'コース名', shareDesc: 'コースの説明（任意）', shareExport: '共有用ファイルを保存',
+    shareDisabled: '公開登録（準備中）', noSavedForShare: '先にコースを保存してください。', sharePreviewL: '共有プレビュー'
+  },
+  en: {
+    courseHome: 'Trip courses', backHome: 'Course home', hubHello: 'What kind of trip?', hubSub: (r, n) => `Built from ${n} registered places in ${r}`,
+    feat: {
+      recommend: {title: 'Recommended course', desc: 'Pick a date, length and purpose; we order the stops and time the travel', cta: 'Get a course'},
+      walk: {title: 'Walking course', desc: 'Link nearby places on foot', cta: 'Make a walking course'},
+      roulette: {title: 'Random wheel', desc: 'Not sure where to go? Spin it', cta: 'Open the wheel'},
+      custom: {title: 'My own course', desc: 'Choose the places yourself and plan the day', cta: 'Build it myself'},
+      community: {title: 'Courses by travellers', desc: 'Import a course another traveller made and edit it', cta: 'Browse'}
+    },
+    designLabel: 'Design option', designA: 'Option A · Photos', designB: 'Option B · List',
+    recentCourses: 'Recently saved', continueDraft: 'Continue the course in progress', placesStrip: 'Places in this area', seeAll: 'All',
+    period: 'Length', moreSettings: 'More settings', openCourse: 'Open', newBadge: 'New',
+    walkFrom: 'Where do you start?', walkFromPlace: 'From a place or station', walkFromMap: 'Pick on the map', walkFromHere: 'My location',
+    locating: 'Finding your location…', locateFailed: 'Could not get your location. Choose a place or station instead.',
+    locateNote: 'Your location is checked once, only when you press the button, and is not saved.', hereLabel: 'My location',
+    walkTime: 'Walking time', walkDistance: 'Distance', walkTheme: 'Theme (optional)', walkLoop: 'Return to the start',
+    userPlaces: 'Include resident picks', walkMake: 'Make a walking course', minutesN: n => `${n} min`, kmN: n => `${n} km`,
+    walkNone: 'No registered places within this distance. Try a longer distance or another start.', walkNeedFrom: 'Choose a starting point first.',
+    walkPicked: n => `Linked ${n} nearby registered places`, walkSummary: 'Walking course',
+    walkRouteOk: (d, t) => `Walking route ${d} · ${t}`,
+    walkRouteUnknown: 'No walking route confirmed yet, so no real distance or time is shown. Straight-line distance was used only to pick places.',
+    walkRoutePartial: (a, b) => `Only ${a} of ${b} walking segments are confirmed.`, walkSelectNote: 'Places were picked by straight-line distance only (not a route).',
+    rouletteType: 'What kind of place?', all: 'All', rouletteExclude: 'Leave out', skipVisited: 'Skip places I visited', spin: 'Spin', spinning: 'Spinning…',
+    spinAgain: 'Spin again', rouletteFew: 'The wheel needs at least 2 places. Widen the filters.',
+    rouletteResult: n => `It's ${n}!`, markVisited: 'I went here', unmarkVisited: 'Clear visited', visitedTag: 'Visited',
+    addToMine: 'Add to my course', addedToMine: 'Added to my course', inWheel: n => `${n} on the wheel`, wheelLabel: 'Place wheel',
+    spinHint: 'You can also spin with Enter or Space', indoor: 'Indoor', outdoor: 'Outdoor', indoorUnknown: 'Indoor/outdoor unknown', themesL: 'Type',
+    customStart: 'Start an empty course', customHint: 'Add the places you want, then set the order and how long to stay.', searchPlaces: 'Find places',
+    searchPlaceholder: 'Search by name (Korean, Japanese or English)', addToDay: d => `Add to day ${d}`, inCourse: 'Added', noResults: 'No matching places.',
+    optimize: 'Suggest a better order', editAsMine: 'Edit as my course', makeEmpty: 'Create an empty schedule', addFromList: 'Add from the list',
+    communityEmpty: 'No traveller courses are published yet. Publishing and ratings open once the server (database and permissions) is ready.',
+    communityTest: 'TEST · sample for testing (not a real traveller course)', byAuthor: n => `by ${n}`, stopsN: n => `${n} places`,
+    previewCourse: 'Preview', importEdit: 'Import and edit', missingStops: n => `${n} places are no longer registered and will be left out.`,
+    shareTitle: 'Prepare to share my course', shareNote: 'For now this only makes a share preview on this device. Publishing comes once the server is connected.',
+    sharePick: 'Choose a saved course', shareCourseTitle: 'Course title', shareDesc: 'Description (optional)', shareExport: 'Save a share file',
+    shareDisabled: 'Publish (coming soon)', noSavedForShare: 'Save a course first.', sharePreviewL: 'Share preview'
+  }
+};
+const hubFix = {
+  ko: {fix: {reorder: '순서 최적화'}, fixReason: {reorder: '등록 좌표 기준으로 이동이 짧아지는 순서를 제안합니다. 꼭 갈 곳은 그대로 둡니다.'},
+    stayBasis: {walk: '산책 기준(바꿀 수 있음)'}, stayBasisShort: {walk: '산책 기준'}},
+  ja: {fix: {reorder: '順番の最適化'}, fixReason: {reorder: '登録座標をもとに移動が短くなる順番を提案します。必ず行く場所はそのままです。'},
+    stayBasis: {walk: '散歩の目安（変更可）'}, stayBasisShort: {walk: '散歩の目安'}},
+  en: {fix: {reorder: 'Better order'}, fixReason: {reorder: 'Suggests an order with less travel, based on registered coordinates. Must-visits stay.'},
+    stayBasis: {walk: 'Walk default (changeable)'}, stayBasisShort: {walk: 'Walk default'}}
+};
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge({...a[k]}, v) : v; return a; };
-for (const l of LANGS) merge(labels[l], more[l]);
+for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); }

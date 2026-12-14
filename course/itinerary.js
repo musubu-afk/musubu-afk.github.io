@@ -76,12 +76,12 @@ export function setStay(plan, itemUid, minutes) {
   if (!it || !['visit', 'meal', 'break'].includes(it.type)) throw new CourseEditError('notFound');
   const v = Math.round(Number(minutes));
   if (!Number.isFinite(v) || v < 5 || v > 720) throw new CourseEditError('range');
-  if (it.type === 'visit') it.stay = v; else it.minutes = v;
+  if (it.type === 'visit') { it.stay = v; delete it.stayBasis; } else it.minutes = v;
   return next;
 }
 export function resetStay(plan, itemUid) {
   const next = clone(plan), it = next.items.find(x => x.uid === itemUid);
-  if (it) delete it.stay;
+  if (it) { delete it.stay; delete it.stayBasis; }
   return next;
 }
 const addPause = type => (plan, {index = null, day = null, minutes = type === 'meal' ? 60 : 20, amount = null, notBefore = null} = {}) => {
@@ -201,7 +201,7 @@ export async function computeItinerary(plan, ctx, adapter, {signal = null, onPro
         let leg = null;
         if (!info.point) { warnings.push({type: 'noLocation', day: d, item: it.uid, place: info.id}); if (prev) { cursor = null; day.known = false; } }
         else leg = await legTo(target, it);
-        const stay = Number.isFinite(it.stay) ? {minutes: it.stay, basis: 'user'} : info.stay;
+        const stay = Number.isFinite(it.stay) ? {minutes: it.stay, basis: it.stayBasis === 'walk' ? 'walk' : 'user'} : info.stay;
         const entry = {uid: it.uid, type: 'visit', placeId: info.id, info, stay, leg, arrive: cursor, start: null, end: null, wait: 0, issue: null};
         const solarOn = dt => info.point && ctx.solar ? ctx.solar(dt, info.point, plan.region) : null;
         let solar = solarOn(dateD);

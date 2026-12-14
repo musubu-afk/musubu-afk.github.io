@@ -7,7 +7,9 @@ import {labels, duration, LANGS} from './labels.js';
 import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js';
 import {computeItinerary, moveBy, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
   setDayTimes, itemsByDay, CourseEditError} from './itinerary.js';
-import {createRouteAdapter} from './route-adapter.js';
+import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
+import {createFeatures} from './features-ui.js';
+import {createVisitedStore} from './roulette.js';
 import {computeBudget, formatMoney} from './budget.js';
 import {createStore, exportJson, importJson, missingPlaces} from './storage.js';
 import {merchantsNear} from './merchants.js';
@@ -19,6 +21,10 @@ import {ZONES, clock, toLocal, DAY} from './constraints.js';
 const LOCALE = {ko: 'ko-KR', ja: 'ja-JP', en: 'en-US'};
 const MODE_ICON = {transit: '🚌', car: '🚗', walk: '🚶', bike: '🚲'};
 const STATUS_ICON = {verified: '✓', conditional: '◐', draft: '✎', review: '!'};
+const SCREENS = ['hub', 'recommend', 'walk', 'roulette', 'custom', 'community'];
+// Which screen shows a plan: kind is set by walk.js / the custom start / community import; older
+// saved plans have no kind and are recommended courses.
+export const planScreen = p => p?.kind === 'walk' ? 'walk' : p?.kind === 'custom' ? 'custom' : 'recommend';
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -36,17 +42,31 @@ const todayIn = tz => new Intl.DateTimeFormat('en-CA', {timeZone: tz, year: 'num
 // options: {places (array or () => array), shops, lang, provider, production, maxCalls, maxCallsByMode, store,
 //   includeUserPlaces, weather(date) → summary|null, pickPoint() → Promise<{lat,lng,name}|null>,
 //   mountMap(container) → {update({pins, selected, onSelect}), destroy()}, onOpenPlace(id), onDirections(id),
-//   onOpenShop(id, kind), onLanguage(lang), testMode, snapshot, banner, assetBase, restoreDraft}
+//   onOpenShop(id, kind), onLanguage(lang), testMode, snapshot, banner, assetBase, restoreDraft,
+//   PHASE 03-C: routes (PR #70 createCourseRoutes() service: its provider and Edge budget are used as-is),
+//   hub ('a'|'b'), designSwitch, screen (first screen), communityCourses (array or () => array of published
+//   rows), locate() → Promise<{lat,lng}|null> (called only when the visitor presses 현재 위치), visitedStore}
 export function mountCoursePlanner(root, options = {}) {
   const ctx = createContext(options.places || [], {includeUserPlaces: !!options.includeUserPlaces, weather: options.weather || null});
-  const adapter = createRouteAdapter({provider: options.provider || null, production: options.production !== false,
-    maxCalls: options.maxCalls || 24, maxCallsByMode: options.maxCallsByMode || {}});
+  // With the PR #70 course service, its provider and its single Edge budget are used (no second cache
+  // or budget layer on top: see route-adapter.js courseServiceAdapter).
+  const adapter = options.routes
+    ? courseServiceAdapter(options.routes, {production: options.production !== false, maxCallsByMode: options.maxCallsByMode || {}})
+    : createRouteAdapter({provider: options.provider || null, production: options.production !== false,
+      maxCalls: options.maxCalls || 24, maxCallsByMode: options.maxCallsByMode || {}});
+  const visited = options.visitedStore || createVisitedStore();
   const store = options.store || createStore();
   const state = {lang: LANGS.includes(options.lang) ? options.lang : 'ko',
     form: {...DEFAULT_OPTIONS, date: todayIn(ZONES.nonsan), adults: 1, children: 0, points: {}},
     plan: null, rec: null, it: null, busy: false, progress: 0, error: null, notice: null, impact: null, controller: null, run: 0,
     view: 'setup', tab: 'plan', day: 0, selected: null, open: new Set(), editing: false, preview: null, consent: false,
-    savedAt: null, dialog: false, confirmDelete: null};
+    savedAt: null, dialog: false, confirmDelete: null,
+    // 03-C screens
+    screen: SCREENS.includes(options.screen) ? options.screen : 'hub', hub: options.hub === 'b' ? 'b' : 'a',
+    walk: {from: null, points: {}, minutes: 60, km: 2, themes: [], loop: true, date: todayIn(ZONES.nonsan), start: '10:00', userPlaces: true},
+    roulette: {type: 'all', exclude: [], skipVisited: false, rotation: 0, result: null, spinning: false, userPlaces: true},
+    custom: {date: todayIn(ZONES.nonsan), days: 1, mode: 'car'}, share: {id: null, title: '', desc: ''},
+    query: '', openCourse: null, locating: false};
   const L = () => labels[state.lang];
   root.classList.add('course-planner');
   const mapHost = h('div', {class: 'cp-map', 'data-course-map': ''});
@@ -59,15 +79,40 @@ export function mountCoursePlanner(root, options = {}) {
       state.form.date = todayIn(ZONES[patch.region]);
       Object.assign(state.form, {must: [], exclude: [], origin: null, destination: null, lodging: null, points: {}});
       if (!modesFor(patch.region).includes(state.form.mode)) state.form.mode = 'car';
+      const today = todayIn(ZONES[patch.region]);
+      Object.assign(state.walk, {date: today, from: null, points: {}});
+      Object.assign(state.roulette, {exclude: [], result: null, rotation: 0});
+      state.custom.date = today; state.openCourse = null; state.query = '';
+      if (!modesFor(patch.region).includes(state.custom.mode)) state.custom.mode = 'car';
     }
     render();
   };
+  const go = screen => {
+    if (!SCREENS.includes(screen)) return;
+    state.controller && state.busy && planScreen(state.plan) !== screen && state.controller.abort();
+    Object.assign(state, {screen, error: null, preview: null});
+    if (state.plan && planScreen(state.plan) === screen && state.view === 'setup' && screen !== 'recommend' && screen !== 'walk') state.view = 'result';
+    render();
+    root.scrollIntoView?.({block: 'start'});
+  };
+  // Opens a plan made by one of the features (walk, custom start, wheel, community import).
+  function startPlan(plan, {screen = planScreen(plan), editing = false, notice = null} = {}) {
+    Object.assign(state, {screen, rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(),
+      editing, preview: null, impact: null, error: null, notice});
+    update(plan, {reveal: true});
+  }
+  // A recommended or walking course becomes the visitor's own (same plan, same stops; editable freely).
+  function asMine() {
+    const p = {...state.plan, kind: 'custom', items: state.plan.items.map(i => ({...i}))};
+    startPlan(p, {screen: 'custom', editing: true});
+  }
   function create() {
     ctx.refresh(); // pick up places approved since the page opened
     const f = state.form;
     const {plan, recommendation, errors} = createPlan({...f, lang: state.lang, party: {adults: f.adults, children: f.children},
       entranceMax: Number.isFinite(f.entranceMax) ? f.entranceMax : null}, ctx);
     if (errors.length) { state.error = errors.map(e => L().errors[e] || e).join(' '); render(); return; }
+    plan.kind = 'recommend';
     Object.assign(state, {error: null, notice: null, impact: null, rec: recommendation, view: 'result', tab: 'plan', day: 0,
       selected: null, open: new Set(), editing: false, preview: null});
     update(plan, {reveal: true});
@@ -130,8 +175,7 @@ export function mountCoursePlanner(root, options = {}) {
     }));
   const field = (label, control, hint) => h('label', {class: 'cp-field'}, h('span', {class: 'cp-label', text: label}), control,
     hint ? h('small', {class: 'cp-hint', text: hint}) : null);
-  const refSelect = (region, noneText, value, onPick, {allowReturn = false} = {}) => {
-    const points = state.form.points || {};
+  const refSelect = (region, noneText, value, onPick, {allowReturn = false, points = state.form.points || {}} = {}) => {
     const sel = h('select', {onchange: e => onPick(e.target.value || null)}, h('option', {value: '', text: noneText}),
       allowReturn ? h('option', {value: 'origin', text: L().returnToOrigin, selected: value === 'origin'}) : null,
       Object.keys(points).length ? h('optgroup', {label: L().customPoints}, Object.entries(points).map(([k, p]) =>
@@ -140,8 +184,22 @@ export function mountCoursePlanner(root, options = {}) {
       h('optgroup', {label: L().registeredPlaces}, ctx.candidates(region).map(i => h('option', {value: 'place:' + i.id, text: nameOf(i.names), selected: value === 'place:' + i.id}))));
     return sel;
   };
+  // A point from the host map picker (03-C: the region is passed so the host can centre its map).
+  async function askPoint(region = state.form.region) {
+    const p = await options.pickPoint?.({region});
+    return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? {lat: p.lat, lng: p.lng, name: String(p.name || '').slice(0, 40)} : null;
+  }
+  // The visitor's position, asked only when they press the button (never on load).
+  function locate() {
+    if (options.locate) return Promise.resolve(options.locate({region: state.form.region})).catch(() => null);
+    if (options.testMode) return Promise.resolve(state.form.region === 'fukuoka' ? {lat: 33.5862, lng: 130.3762} : {lat: 36.2045, lng: 127.0890});
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+    return new Promise(res => navigator.geolocation.getCurrentPosition(p => res({lat: p.coords.latitude, lng: p.coords.longitude}), () => res(null),
+      {enableHighAccuracy: false, timeout: 10000, maximumAge: 60000}));
+  }
+  const imgOf = i => i?.image ? (/^https:\/\//.test(i.image) ? i.image : (options.assetBase || '') + i.image) : null;
   async function pickPoint(target) {
-    const p = await options.pickPoint?.();
+    const p = await options.pickPoint?.({region: state.form.region});
     if (!p || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return;
     const key = 'p' + (Object.keys(state.form.points).length + 1);
     state.form.points = {...state.form.points, [key]: {lat: p.lat, lng: p.lng, name: String(p.name || '').slice(0, 40)}};
@@ -149,13 +207,39 @@ export function mountCoursePlanner(root, options = {}) {
     render();
   }
 
+  const features = createFeatures({h, L, state, ctx, root, options, nameOf, render: () => render(), go, startPlan, planScreen,
+    openPlan: p => openPlan(p), edit: (fn, o) => edit(fn, o), store, chips, field, refSelect, imgOf, visited,
+    pickPoint: askPoint, locate, canPick: () => !!options.pickPoint, canLocate: () => !!(options.locate || options.testMode ||
+      (typeof navigator !== 'undefined' && navigator.geolocation)),
+    resolvePoint: (ref, points) => ctx.resolve(ref, {points})?.point || null,
+    resolveNames: (ref, points) => ctx.resolve(ref, {points})?.names || null,
+    setRegion: v => setForm({region: v}), money: (v, c) => money(v, c), duration: m => duration(state.lang, m),
+    download: (text, name) => download(text, name)});
+
   // ---------- render ----------
   function render() {
     const scrollY = typeof window !== 'undefined' ? window.scrollY : 0;
-    const Lx = L(), hasPlan = !!state.plan;
+    const Lx = L(), screen = state.screen;
+    // A plan is shown on the screen of its kind; another feature screen keeps it as the draft.
+    const hasPlan = !!state.plan && planScreen(state.plan) === screen;
+    root.classList.toggle('cp-theme-ja', state.lang === 'ja');
+    root.dataset.screen = screen;
+    const sideTop = screen === 'walk' ? (!hasPlan || state.view === 'setup' ? features.walkForm() : [conditionsBar(), features.walkCard()])
+      : screen === 'custom' ? (!hasPlan ? features.customForm() : conditionsBar())
+        : !hasPlan || state.view === 'setup' ? setupCard() : conditionsBar();
+    const body = screen === 'hub' ? features.hub() : screen === 'roulette' ? features.rouletteScreen()
+      : screen === 'community' ? features.communityScreen()
+        : h('div', {class: 'cp-layout' + (hasPlan ? ' has-plan' : '')},
+          h('div', {class: 'cp-side'}, sideTop, hasPlan ? summaryCard() : null, hasPlan ? fixesCard() : null),
+          hasPlan ? h('div', {class: 'cp-main'}, tabBar(),
+            h('div', {class: 'cp-panels'},
+              h('section', {class: 'cp-panel cp-panel-plan' + (state.tab === 'plan' ? ' on' : ''), id: 'cp-p-plan', role: 'tabpanel', 'aria-labelledby': 'cp-t-plan'}, timeline()),
+              h('section', {class: 'cp-panel cp-panel-map' + (state.tab === 'map' ? ' on' : ''), id: 'cp-p-map', role: 'tabpanel', 'aria-labelledby': 'cp-t-map'}, mapPanel()),
+              h('section', {class: 'cp-panel cp-panel-cost' + (state.tab === 'cost' ? ' on' : ''), id: 'cp-p-cost', role: 'tabpanel', 'aria-labelledby': 'cp-t-cost'}, costPanel()))) : null);
     root.replaceChildren(...[
       h('header', {class: 'cp-head'},
-        h('div', {class: 'cp-head-l'}, h('span', {class: 'cp-brand', text: 'MUSUBU'}), h('h1', {text: Lx.title})),
+        h('div', {class: 'cp-head-l'}, h('span', {class: 'cp-brand', text: 'MUSUBU'}),
+          h('h1', {text: Lx.title})),
         h('div', {class: 'cp-head-r'},
           h('button', {type: 'button', class: 'cp-ghost', 'aria-haspopup': 'dialog', onclick: () => { state.dialog = true; render(); },
             text: Lx.myCourses + (store.list().length ? ' ' + store.list().length : '')}),
@@ -164,15 +248,9 @@ export function mountCoursePlanner(root, options = {}) {
             onclick: () => { state.lang = l; options.onLanguage?.(l); render(); }}))))),
       options.banner !== false ? h('p', {class: 'cp-dev', text: Lx.devBanner + (options.snapshot ? ' · ' + Lx.snapshotNote : '')}) : null,
       options.testMode ? h('p', {class: 'cp-test', text: Lx.testMode}) : null,
+      screen !== 'hub' ? features.bar(screen) : null,
       state.error ? h('p', {class: 'cp-error', role: 'alert', text: state.error}) : null,
-      h('div', {class: 'cp-layout' + (hasPlan ? ' has-plan' : '')},
-        h('div', {class: 'cp-side'}, !hasPlan || state.view === 'setup' ? setupCard() : conditionsBar(),
-          hasPlan ? summaryCard() : null, hasPlan ? fixesCard() : null),
-        hasPlan ? h('div', {class: 'cp-main'}, tabBar(),
-          h('div', {class: 'cp-panels'},
-            h('section', {class: 'cp-panel cp-panel-plan' + (state.tab === 'plan' ? ' on' : ''), id: 'cp-p-plan', role: 'tabpanel', 'aria-labelledby': 'cp-t-plan'}, timeline()),
-            h('section', {class: 'cp-panel cp-panel-map' + (state.tab === 'map' ? ' on' : ''), id: 'cp-p-map', role: 'tabpanel', 'aria-labelledby': 'cp-t-map'}, mapPanel()),
-            h('section', {class: 'cp-panel cp-panel-cost' + (state.tab === 'cost' ? ' on' : ''), id: 'cp-p-cost', role: 'tabpanel', 'aria-labelledby': 'cp-t-cost'}, costPanel()))) : null),
+      body,
       state.impact ? h('div', {class: 'cp-toast', role: 'status'}, h('span', {text: state.impact}),
         h('button', {type: 'button', class: 'cp-x', 'aria-label': Lx.close, text: '×', onclick: () => { state.impact = null; render(); }})) : null,
       state.dialog ? coursesDialog() : null
@@ -189,17 +267,17 @@ export function mountCoursePlanner(root, options = {}) {
     const type = TRIP_TYPES[f.tripType];
     const pickBtn = target => options.pickPoint ? h('button', {type: 'button', class: 'cp-link', text: Lx.pickOnMap, onclick: () => pickPoint(target)}) : null;
     return h('section', {class: 'cp-card cp-setup', 'aria-labelledby': 'cp-setup-h'},
-      h('h2', {id: 'cp-setup-h', text: Lx.conditions}),
+      h('h2', {id: 'cp-setup-h', class: 'cp-sr', text: Lx.conditions}),
       field(Lx.region, chips(Lx.region, ['nonsan', 'fukuoka'], f.region, v => setForm({region: v})),
         Lx.placesInRegion(cands.length)),
-      h('div', {class: 'cp-row2'},
-        field(Lx.date, h('input', {type: 'date', value: f.date, onchange: e => { f.date = e.target.value; }})),
-        field(Lx.tripType, h('select', {onchange: e => setForm({tripType: e.target.value, start: null, end: null, days: e.target.value === 'custom' ? (f.days || 1) : null})},
-          Object.keys(TRIP_TYPES).map(k => h('option', {value: k, text: Lx[k], selected: k === f.tripType}))))),
+      // Core choices first (03-C): date, length, transport and purpose; everything else is folded.
+      field(Lx.date, h('input', {type: 'date', value: f.date, onchange: e => { f.date = e.target.value; }})),
+      field(Lx.period, chips(Lx.period, Object.keys(TRIP_TYPES), f.tripType, v => setForm({tripType: v, start: null, end: null, days: v === 'custom' ? (f.days || 1) : null}))),
       f.tripType === 'custom' ? field(Lx.daysCount, h('input', {type: 'number', min: 1, max: 5, value: f.days || 1, onchange: e => { f.days = Number(e.target.value); }})) : null,
       field(Lx.mode, chips(Lx.mode, modesFor(f.region), f.mode, v => setForm({mode: v}), {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
-      field(Lx.courseStyle, chips(Lx.courseStyle, Object.keys(STYLES), f.style || 'balanced', v => setForm({style: v}), {text: v => Lx.style[v]})),
+      field(Lx.purposes, chips(Lx.purposes, PURPOSES, f.purposes, v => setForm({purposes: f.purposes.includes(v) ? f.purposes.filter(x => x !== v) : [...f.purposes, v]}), {multi: true})),
       h('details', {class: 'cp-more', open: f.must.length || f.origin || multiDay ? true : null}, h('summary', {text: Lx.more}),
+        field(Lx.courseStyle, chips(Lx.courseStyle, Object.keys(STYLES), f.style || 'balanced', v => setForm({style: v}), {text: v => Lx.style[v]})),
         h('div', {class: 'cp-row2'},
           field(Lx.start, h('input', {type: 'time', value: f.start || type.start, onchange: e => { f.start = e.target.value; }})),
           field(Lx.end, h('input', {type: 'time', value: f.end || type.end, onchange: e => { f.end = e.target.value; }}))),
@@ -208,7 +286,6 @@ export function mountCoursePlanner(root, options = {}) {
         field(Lx.destination, h('div', {class: 'cp-inline'}, refSelect(f.region, Lx.noneEnd, f.destination, v => { f.destination = v; render(); }, {allowReturn: true}), pickBtn('destination'))),
         multiDay ? field(Lx.lodging, h('div', {class: 'cp-inline'}, refSelect(f.region, Lx.noneLodging, f.lodging, v => { f.lodging = v; render(); }), pickBtn('lodging')),
           f.lodging ? null : Lx.lodgingHint) : null,
-        field(Lx.purposes, chips(Lx.purposes, PURPOSES, f.purposes, v => setForm({purposes: f.purposes.includes(v) ? f.purposes.filter(x => x !== v) : [...f.purposes, v]}), {multi: true})),
         field(Lx.intensity, chips(Lx.intensity, ['relaxed', 'normal', 'packed'], f.intensity, v => setForm({intensity: v}))),
         cands.length ? h('fieldset', {class: 'cp-must'}, h('legend', {text: Lx.must}), cands.map(i => h('label', {class: 'cp-check'},
           h('input', {type: 'checkbox', checked: f.must.includes(i.id), onchange: e => {
@@ -221,13 +298,19 @@ export function mountCoursePlanner(root, options = {}) {
         f.region === 'nonsan' ? h('p', {class: 'cp-hint', text: Lx.bikeOnly}) : null),
       h('div', {class: 'cp-actions'},
         h('button', {type: 'button', class: 'cp-primary', onclick: create, text: state.plan ? Lx.recreate : Lx.create}),
-        state.plan ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
+        state.plan && planScreen(state.plan) === 'recommend' ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
   }
   function conditionsBar() {
     const Lx = L(), p = state.plan, o = p.options || {};
     const bits = [Lx[p.region], fmtDay(p.date) + (p.days.length > 1 ? ' · ' + Lx.daysN(p.days.length) : ''), MODE_ICON[p.mode] + ' ' + Lx[p.mode],
       o.style && o.style !== 'balanced' ? Lx.style[o.style] : null].filter(Boolean);
-    return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
+    if (p.kind === 'walk' && o.walk) bits.push(Lx.minutesN(o.walk.minutes), Lx.kmN(o.walk.km));
+    const mine = p.kind === 'custom' ? null : h('button', {type: 'button', class: 'cp-link', text: '✏️ ' + Lx.editAsMine, onclick: asMine});
+    if (p.kind === 'custom') return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
+      p.from?.type === 'community' ? h('span', {class: 'cp-tag', text: L().feat.community.title}) : null);
+    if (p.kind === 'walk') return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
+      h('button', {type: 'button', class: 'cp-link', text: Lx.changeConditions, onclick: () => { state.view = 'setup'; render(); }}), mine);
+    return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}), mine,
       h('button', {type: 'button', class: 'cp-link', text: Lx.changeConditions, onclick: () => {
         // The form starts from this plan's conditions.
         Object.assign(state.form, {region: p.region, date: p.date, mode: p.mode, origin: p.origin, destination: p.destination,
@@ -286,7 +369,8 @@ export function mountCoursePlanner(root, options = {}) {
     const ignore = ['stayEstimate', 'duplicate'];
     const issues = [...it.conflicts.map(c => ({...c, hard: true})), ...it.warnings.filter(w => !ignore.includes(w.type))];
     const est = it.warnings.filter(w => w.type === 'stayEstimate').length;
-    if (!issues.length && !est) return h('section', {class: 'cp-card cp-fixes cp-ok-card'}, h('p', {text: '✓ ' + Lx.noConflicts}));
+    if (!issues.length && !est) return h('section', {class: 'cp-card cp-fixes cp-ok-card'}, h('p', {text: '✓ ' + Lx.noConflicts}),
+      state.preview ? previewBox() : null);
     const fixes = suggestFixes(it, ctx);
     const forIssue = c => fixes.filter(f => f.target === c || (f.target.type === c.type && f.target.day === c.day && (f.target.item === c.item || c.type === 'overrun')));
     const describe = c => [it.days.length > 1 ? Lx.dayN(c.day + 1) : null, c.place ? placeName(c.place) : null,
@@ -307,7 +391,10 @@ export function mountCoursePlanner(root, options = {}) {
     const result = await previewFix(fix, state.it, ctx, adapter);
     if (state.preview?.fix !== fix) return;
     state.preview = {fix, result}; render();
+    root.querySelector('.cp-preview')?.scrollIntoView?.({block: 'nearest'});
   }
+  // 순서 최적화 제안 (my own course): shown as a before/after preview; applied only when the visitor accepts.
+  const reorderFix = () => ({id: 'reorder', type: 'reorder', target: {type: 'reorder', day: 0}, apply: p => reorderPlan(p, ctx)});
   function previewBox() {
     const Lx = L(), {fix, result, loading} = state.preview;
     if (loading) return h('div', {class: 'cp-preview', role: 'status', text: Lx.computing});
@@ -361,8 +448,11 @@ export function mountCoursePlanner(root, options = {}) {
       dayHeader(day),
       h('ol', {class: 'cp-timeline'}, dayRows(day)),
       state.editing ? addRow(day) : null,
+      state.editing ? features.searchPanel(day) : null,
       h('div', {class: 'cp-tl-foot'},
-        state.editing ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.reorder, onclick: () => edit(p => reorderPlan(p, ctx))}) : null,
+        state.editing ? (plan.kind === 'custom'
+          ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.optimize, onclick: () => runPreview(reorderFix())})
+          : h('button', {type: 'button', class: 'cp-ghost', text: Lx.reorder, onclick: () => edit(p => reorderPlan(p, ctx))})) : null,
         h('button', {type: 'button', class: 'cp-ghost', text: Lx.recalc, onclick: () => { adapter.invalidate(); update(plan); }}))];
   }
   function dayHeader(day) {
@@ -416,7 +506,7 @@ export function mountCoursePlanner(root, options = {}) {
     const toggle = () => { state.open.has(e.uid) ? state.open.delete(e.uid) : state.open.add(e.uid); state.selected = e.uid; render(); };
     const fee = i.fee.status === 'free' ? Lx.free : i.fee.status === 'paid' ? money(i.fee.amount, i.fee.currency)
       : i.fee.status === 'conflict' ? Lx.conflictFee : Lx.feeUnknownShort;
-    const img = i.image ? (/^https:\/\//.test(i.image) ? i.image : (options.assetBase || '') + i.image) : null;
+    const img = imgOf(i);
     return h('li', {class: 'cp-visit' + (bad ? ' bad' : '') + (sel ? ' sel' : ''), 'data-uid': e.uid},
       h('button', {type: 'button', class: 'cp-visit-head', 'aria-expanded': String(open), onclick: toggle},
         h('span', {class: 'cp-num', text: String(n)}),
@@ -426,6 +516,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {class: 'cp-visit-name', text: nameOf(i.names)}),
           h('span', {class: 'cp-tags'},
             h('span', {class: 'cp-tag', text: duration(state.lang, e.stay.minutes) + (e.stay.basis === 'user' ? '' : ' · ' + Lx.stayBasisShort[e.stay.basis])}),
+            typeof i.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: i.outdoor ? Lx.outdoor : Lx.indoor}) : null,
             e.issue ? h('span', {class: 'cp-tag ' + (bad ? 'bad' : 'warn'), text: Lx.issue[e.issue]}) : null,
             advice.length ? h('span', {class: 'cp-tag warn', text: Lx.advice[advice[0].type]}) : null,
             e.wait > 0 ? h('span', {class: 'cp-tag', text: Lx.waitOpen(duration(state.lang, e.wait))}) : null)),
@@ -499,7 +590,7 @@ export function mountCoursePlanner(root, options = {}) {
     const options_ = ctx.candidates(plan.region).filter(i => !inPlan.has(i.id));
     const sel = h('select', {'aria-label': Lx.addPlace, onchange: () => { if (sel.value) edit(p => addVisit(p, sel.value, {index: indexAtDayEnd(p, day.index)})); }},
       h('option', {value: '', text: options_.length ? '+ ' + Lx.addPlace : Lx.noMorePlaces}), options_.map(i => h('option', {value: i.id, text: nameOf(i.names)})));
-    return h('div', {class: 'cp-add'}, sel,
+    return h('div', {class: 'cp-add'}, state.plan.kind === 'custom' ? null : sel,
       h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addMeal, onclick: () => edit(p => addMeal(p, {day: day.index}))}),
       h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addBreak, onclick: () => edit(p => addBreak(p, {day: day.index}))}));
   }
@@ -620,7 +711,7 @@ export function mountCoursePlanner(root, options = {}) {
   function openPlan(p) {
     ctx.refresh();
     const missing = missingPlaces(p, ctx);
-    Object.assign(state, {rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(), editing: false, impact: null,
+    Object.assign(state, {screen: planScreen(p), rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(), editing: p.kind === 'custom', impact: null,
       notice: missing.length ? L().missingOnLoad(missing.length) : null});
     update(p);
   }
@@ -630,10 +721,12 @@ export function mountCoursePlanner(root, options = {}) {
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // The course home comes first; the last draft is offered there (「이어서 만들기」). A host that opens a
+  // feature directly (options.screen) still gets its draft restored.
   const draft = options.restoreDraft === false ? null : store.loadDraft();
-  if (draft) { state.view = 'result'; openPlan(draft); } else render();
+  if (draft && state.screen !== 'hub') { state.view = 'result'; openPlan(draft); } else render();
   return {
-    get state() { return state; }, adapter, ctx,
+    get state() { return state; }, adapter, ctx, go,
     setLanguage(l) { if (LANGS.includes(l)) { state.lang = l; render(); } },
     refreshPlaces() { ctx.refresh(); render(); },
     create, update, destroy() { state.controller?.abort(); mapApi?.destroy?.(); root.replaceChildren(); root.classList.remove('course-planner'); }

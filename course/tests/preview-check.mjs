@@ -14,7 +14,7 @@ const VIEWPORTS = [['360', 360, 780, true], ['390', 390, 844, true], ['412', 412
 const shotsFor = new Set(['390', '1280']);
 
 async function open(p, query) {
-  await p.goto(base + '?fresh=1&' + query);
+  await p.goto(base + '?fresh=1&screen=recommend&' + query);
   await p.waitForSelector('.cp-setup');
 }
 async function create(p) {
@@ -104,7 +104,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   // 4. Multi-day with lodging.
   await open(p, 'test=1&lang=ko');
   await p.fill('.cp-setup input[type=date]', MON);
-  await p.selectOption('.cp-setup select >> nth=0', '1n2d');
+  await p.click('.cp-setup .cp-chips button:has-text("1박 2일")');
   await openMore(p);
   await p.selectOption('.cp-more select >> nth=0', 'st:Q623739');
   await p.selectOption('.cp-more select >> nth=2', 'st:Q623739');

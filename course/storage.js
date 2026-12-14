@@ -33,7 +33,7 @@ export function sanitizePlan(input) {
   const items = (Array.isArray(input.items) ? input.items : []).slice(0, MAX_ITEMS).map(it => {
     const id = typeof it?.uid === 'string' && it.uid.length <= 40 ? it.uid : uid();
     if (it?.type === 'visit' && typeof it.placeId === 'string' && /^[\w-]{8,64}$/.test(it.placeId)) {
-      const o = {uid: id, type: 'visit', placeId: it.placeId}; const s = int(it.stay, 5, 720); if (s != null && it.stay != null) o.stay = s; return o;
+      const o = {uid: id, type: 'visit', placeId: it.placeId}; const s = int(it.stay, 5, 720); if (s != null && it.stay != null) { o.stay = s; if (it.stayBasis === 'walk') o.stayBasis = 'walk'; } return o;
     }
     if (it?.type === 'meal' || it?.type === 'break') {
       const o = {uid: id, type: it.type, minutes: int(it.minutes, 5, 720) ?? 30};
@@ -60,7 +60,12 @@ export function sanitizePlan(input) {
       tripType: String(input.options.tripType || '').slice(0, 16), intensity: String(input.options.intensity || '').slice(0, 16),
       style: String(input.options.style || 'balanced').slice(0, 16),
       purposes: strs(input.options.purposes, 8), must: strs(input.options.must, 20), exclude: strs(input.options.exclude, 40),
-      entranceMax: input.options.entranceMax == null ? null : int(input.options.entranceMax, 0, 1e7)} : undefined,
+      entranceMax: input.options.entranceMax == null ? null : int(input.options.entranceMax, 0, 1e7),
+      ...(input.options.walk && typeof input.options.walk === 'object' ? {walk: {minutes: int(input.options.walk.minutes, 10, 600) ?? 60,
+        km: Number.isFinite(input.options.walk.km) ? Math.min(20, Math.max(0.5, input.options.walk.km)) : 2, loop: input.options.walk.loop === true,
+        themes: strs(input.options.walk.themes, 4)}} : {})} : undefined,
+    kind: ['recommend', 'custom', 'walk'].includes(input.kind) ? input.kind : undefined,
+    from: input.from?.type === 'community' && typeof input.from.id === 'string' ? {type: 'community', id: input.from.id.slice(0, 64)} : undefined,
     createdAt: iso(input.createdAt), updatedAt: iso(input.updatedAt), savedAt: iso(input.savedAt)};
 }
 

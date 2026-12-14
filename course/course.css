@@ -363,7 +363,9 @@
   .cp-hub>.cp-design,.cp-hub>.cp-hub-top,.cp-hub-a>.cp-strip,.cp-hub-b>.cp-strip,.cp-hub-b>.cp-hello{grid-column:1/-1}
   .cp-hub-a .cp-hero{grid-row:span 2;min-height:100%}
   .cp-hub-a .cp-hero-text{min-height:320px}
-  .cp-hub-b .cp-feature-list{grid-column:1}
+  .cp-hub-b .cp-feature-list{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cp-hub-b .cp-feature-list li:first-child{grid-column:1/-1}
+  .cp-hub-b>.cp-resume{grid-column:1/-1}
   .cp-form{max-width:640px;margin:12px auto}
   .cp-roulette{max-width:720px}
   .cp-ccard{grid-template-columns:220px minmax(0,1fr)}

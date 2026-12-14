@@ -158,7 +158,12 @@ async function categoryEditor(p){
   box.id='categoryEditor';select.id='editPlaceCategory';select.removeAttribute('name');
   select.setAttribute('aria-label',t('mapCategory'));select.value=expected;
   save.type='button';save.textContent=localized('유형 저장','分類を保存','Save category');
-  msg.setAttribute('role','status');box.append(select,save,msg);$('placeDetailMeta').after(box);
+  msg.setAttribute('role','status');
+  box.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 0';
+  for(const control of [select,save])control.style.cssText='font:inherit;max-width:100%;padding:10px;border-radius:8px';
+  const label=document.createElement('label');label.htmlFor=select.id;label.textContent=t('mapCategory');
+  box.append(label,select,save,msg);
+  ($('placeDialog').querySelector('.p2-meta')||$('placeDetailTitle')).after(box);
   save.onclick=async()=>{
    const value=select.value;
    if(!active()||!value||value===expected||save.disabled)return;

@@ -69,9 +69,9 @@ with sync_playwright() as pw:
    if(placeCategory.value!=='gift'||placeCategory.nextElementSibling.hidden)throw Error('suggestion changed form');
    MUSUBU_OPEN_INTERNAL_DIRECTIONS(MUSUBU_EXPLORE.places[0]);
   }""")
-  p.wait_for_selector('#editPlaceCategory',state='attached')
-  p.locator('#editPlaceCategory').select_option('walk',force=True)
-  p.locator('#categoryEditor button').evaluate('el=>el.click()')
+  p.wait_for_selector('#editPlaceCategory',state='visible')
+  p.locator('#editPlaceCategory').select_option('walk')
+  p.locator('#categoryEditor button').click()
   p.wait_for_function("MUSUBU_EXPLORE.places[0].category==='walk'&&MUSUBU_DISCOVERY.group(MUSUBU_EXPLORE.places[0])==='walk'")
   assert not errors,errors
   print(width,'PASS single entry in 3 languages, 6 translation pairs, revision, fallback, manual override, edit and filter',flush=True)

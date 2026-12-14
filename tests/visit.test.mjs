@@ -68,9 +68,12 @@ test('nearby requests share an in-flight forecast; errors back off',async t=>{
   await assert.rejects(forecast(p),/429/);assert.equal(calls,1);
 });
 
-test('visit access uses published station walking times and leaves unknown bus walks blank',()=>{
+test('visit access distinguishes published station walks and measured stop-to-entrance walks',()=>{
   const tap=sites['96403b1b-e074-412f-8f9a-eb3cc8864b97'],ohori=sites['ceb3134d-f2f8-4203-b3ac-4df8a935edd0'];
-  assert.deepEqual(tap.transitStops.map(stop=>[stop.line.en,stop.walkMinutes]),[['Bus 419',undefined],['Bus 307',undefined]]);
+  assert.deepEqual(tap.transitStops.map(stop=>[stop.line.en,stop.walkMinutes]),[['Bus 419',12],['Bus 307',28]]);
+  assert.deepEqual(tap.transitStops.map(({walk})=>[walk.provider,walk.stopId,walk.distanceM,walk.bridge===true]),
+    [['ors','TSB290000880',961.4,true],['ors','TSB290000586',2335,false]]);
+  assert.ok(tap.sources.some(s=>s.fields.includes('transitStops:walkMinutes')));
   assert.deepEqual(ohori.transitStops.map(stop=>[stop.name.ja,stop.walkMinutes]),[['大濠公園駅',7],['唐人町駅',7]]);
   assert.ok(ohori.sources.some(s=>s.url==='https://www.ohorikouen.jp/access/'&&s.fields.includes('transit')));
 });

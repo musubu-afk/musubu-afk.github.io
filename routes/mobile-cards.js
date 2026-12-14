@@ -2,8 +2,8 @@ import {minutesText,timeLabel} from './summary.js?v=u11';
 import {modeIcon} from './mode-icons.js?v=bike2';
 import {rideName} from './transit-names.js?v=u1';
 import {busQuery} from './stops.js?v=u15';
-import {liveRecord} from './departures.js?v=dep8';
-import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u22';
+import {cachedPrediction,predictionText,journeyReview,reviewText} from './nonsan-boarding.js?v=tf1';
+import {mobileMovement,mobileTransfers,hasLongTransfer} from './mobile-transit.js?v=u23';
 
 const copy={
  ko:['다음 버스 도착시간','실시간 도착정보 확인 불가','이동시간','평균 이동시간'],
@@ -19,15 +19,14 @@ export function element(tag,cls,text){
 export function busStatus(r,q,t,cache,now){
  const leg=r.legs?.find(l=>l.mode!=='walk');
  if(!leg)return '';
+ if(leg.mode==='shuttle'&&leg.interval)return t('shuttleInterval');
  if(leg.mode!=='bus')return boardingTime(leg,q,t,now);
  const [next,unknown]=mobileWords(q.lang);
- const date=Date.parse(leg.departAt);
- const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'});
- const live=q.region==='nonsan'&&q.timeMode!=='depart'&&(!Number.isFinite(date)||today.format(date)===today.format(now))
-   &&liveRecord(leg,cache?.get(JSON.stringify(busQuery(leg)))?.data,now);
+ const live=cachedPrediction(r,leg,q,cache,now);
  if(live){
+   if(live.catchable===false)return predictionText(live,q.lang);
    const left=live.seconds-(now-live.updatedAt)/1000;
-   return next+' '+(left<60?t('arrivingSoon'):minutesText(Math.floor(left/60),t));
+   return (live.skipped||q.departureTime?predictionText(live,q.lang):next)+' '+(left<60?t('arrivingSoon'):minutesText(Math.floor(left/60),t));
  }
  return boardingTime(leg,q,t,now)||unknown;
 }
@@ -80,10 +79,28 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
  metrics.append(element('strong','',movement?(movement.minutes===null?'—':minutesText(movement.minutes,t)):info.time));
  if(info.distance)metrics.append(element('span','mobile-distance',info.distance));
  box.append(metrics);
+ const review=transit&&journeyReview(r,q,cache,now);
  const arrival=x?.arriveAt||r.arrivalAt;
+ if(review?.invalid){
+   box.dataset.recheck='true';
+   box.append(element('small','journey-dep-warn',reviewText(q.lang,true)));
+ }else if(review?.separate)box.append(element('small','',reviewText(q.lang,false)));
  if(x?.missed)box.append(element('small','',t('needsUpdate')));
- else if(transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
- const bus=!x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
+ else if(!review?.invalid&&transit&&r.timing!=='average'&&Number.isFinite(Date.parse(arrival)))box.append(element('small','journey-estimated-arrival',t('arriveAt').replace('{a}',timeLabel(arrival,q,t,now))));
+ if(transit&&!review?.invalid&&x&&!x.missed&&Number.isFinite(x.totalMin)){
+   const words=({ko:['예정','출발','총'],ja:['予定','出発','合計'],en:['Scheduled','Depart','Total']})[q.lang];
+   const facts=[words[0],words[1]+' '+timeLabel(x.leaveAt,q,t,now),words[2]+' '+minutesText(x.totalMin,t)];
+   if(q.region==='fukuoka'){
+     if(r.reference)facts[0]=t('scheduleReference');
+     else if(r.legs.some(l=>l.estimated||l.interval||l.stationS))facts[0]=t('scheduleEstimate');
+     const wait=x.preWaitMin+x.waitMin;
+     if(wait>0)facts.push(t('scheduleWait')+' '+minutesText(wait,t));
+   }
+   box.append(element('small','mobile-plan',facts.join(' · ')));
+ }
+ const affected=review?.invalid&&cachedPrediction(r,review.leg,q,cache,now);
+ const bus=review?.invalid ? (affected&&[busQuery(review.leg).line,'TAGO',predictionText(affected,q.lang),
+   timeLabel(affected.updatedAt+affected.seconds*1000,q,t,now)].join(' ')) : !x?.missed&&busStatus(r,q,t,cache,now);if(bus)box.append(element('small','mobile-bus',bus));
  const parts=movement?.parts||(Number.isFinite(r.durationS)?[{leg:{mode:q.mode},seconds:r.durationS,min:Math.ceil(r.durationS/60)}]:[]);
  const finalWalk=transit?finalWalkLegs(r.legs):[];
  const gauge=element('span','mobile-gauge'),track=element('span','mobile-gauge-track'),summary=element('span','mobile-chain');
@@ -106,14 +123,15 @@ export function mobileSummary(r,q,t,info,cache,now,hasDisclosure=false){
    if(!transit||seconds===0)continue;
    const after=finalWalk.includes(leg);
    if(after&&addedFinalWalk)continue;
+   const group=element('span','mobile-chain-group');
    if(summary.childNodes.length){
      const arrow=element('span','mobile-chain-arrow','→');
-     arrow.setAttribute('aria-hidden','true');summary.append(arrow);
+     arrow.setAttribute('aria-hidden','true');group.append(arrow);
    }
    const name=element('span',after?'mobile-chain-leg mobile-alighting-walk':'mobile-chain-leg',after?alightingWalkLabel(q.lang):routeName);
    if(after)addedFinalWalk=true;
    else{name.setAttribute('role','img');name.setAttribute('aria-label',label);name.title=label;}
-   name.prepend(icon());summary.append(name);
+   name.prepend(icon());group.append(name);summary.append(group);
  }
  if(track.childNodes.length){gauge.append(track);box.append(gauge);}
  if(summary.childNodes.length)box.append(summary);

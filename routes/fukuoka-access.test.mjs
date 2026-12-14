@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {accessTarget,destinationPick,isHomePlace} from './access-points.js';
 import {rankResults,resultKind} from './search-rank.js';
 import {turnKind,turnShape} from './directions.js';
-import {parkingProfile} from '../visit/parking.js';
+import {parkingProfile,parkingFacts} from '../visit/parking.js';
 
 const OHORI='ceb3134d-f2f8-4203-b3ac-4df8a935edd0',TAP='96403b1b-e074-412f-8f9a-eb3cc8864b97',YUFUIN='15450b80-c5a8-404f-9a23-3fd57acedae0';
 
@@ -15,7 +15,14 @@ test('Ohori Park car trips end at the official north lot; walking keeps the park
   assert.deepEqual([car.lot.lat,car.lot.lng],[33.5894868,130.3764215]);
   assert.equal(accessTarget(OHORI,'walk',lots),null);
   assert.equal(accessTarget(OHORI,'transit',lots),null);
-  assert.match(car.lot.hours.ja,/5月〜9月 5:00〜23:00/);
+  assert.deepEqual(car.lot.hours.ja,['5月〜9月 5:00〜23:00','10月〜4月 7:00〜23:00','営業時間外の入出庫不可']);
+  assert.deepEqual(parkingFacts(car.lot,key=>key,'ko'),[
+    {label:'parkingFeeFact',lines:['승용차 첫 2시간 220엔','이후 30분당 170엔']},
+    {label:'parkingHoursFact',lines:['5~9월 05:00~23:00','10~4월 07:00~23:00','영업시간 외 입출고 불가']},
+    {label:'parkingCapacityFact',lines:['승용차 104대']},
+    {label:'parkingFacilitiesFact',lines:['parkingAccessible']}
+  ]);
+  assert.deepEqual(parkingFacts({},key=>key,'ko'),[]);
 });
 
 test('Tapjeongho keeps North Gate lot 2 for cars and the bridge access for other modes', () => {

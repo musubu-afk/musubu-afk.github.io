@@ -94,6 +94,8 @@ DB SQL은 이미 적용되어 있으므로 기존 프로젝트에 중복 실행�
 
 ## 길찾기 개발 인수인계
 
+**2026-12-14 PHASE 02-FINAL** · [최종 비교와 배포 보류 항목](tools/transit/FINAL.md) · [여행 코스 연동 예시](tools/transit/COURSE.md) · [일본 교통 출처](tools/rail/CONNECTIONS.md) · [운행일](tools/subway/CALENDAR.md). 아래 날짜별 기록의 수치와 기능은 당시 기준이다.
+
 ### 프로젝트 구조와 운영
 
 | 위치 | 역할 |

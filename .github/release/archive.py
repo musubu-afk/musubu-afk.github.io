@@ -29,17 +29,25 @@ if sorted(files) != manifest or 'index.html' not in manifest:
     sys.exit('Missing, duplicate or unexpected runtime files')
 
 tar = root / 'artifact.tar'
-with tarfile.open(tar, 'x:') as archive:
-    for name in manifest:
-        archive.add(site / name, arcname=name, recursive=False)
+# Match upload-pages-artifact's Linux layout, including ./ and directories.
+# Inputs above are already restricted to independent regular files.
+if tar.exists() or tar.is_symlink():
+    sys.exit('Archive path already exists')
+subprocess.run(['tar', '--format=gnu', '--directory', str(site),
+                '--create', '--file', str(tar), '.'], check=True)
+directories = {'.'} | {'./' + path.relative_to(site).as_posix()
+                       for path in site.rglob('*') if path.is_dir()}
+expected = directories | {'./' + name for name in manifest}
 with tarfile.open(tar, 'r:') as archive:
-    if archive.getnames() != manifest or tar.stat().st_size >= 10_000_000_000:
+    if sorted(archive.getnames()) != sorted(expected) or tar.stat().st_size >= 10_000_000_000:
         sys.exit('Unexpected archive contents or size')
     for item in archive:
-        if not item.isfile():
+        if item.name in directories and item.isdir():
+            continue
+        if not item.isfile() or item.name in directories:
             sys.exit('Invalid archive member')
         data = archive.extractfile(item).read()
         oid = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
-        if blobs.get(item.name) != oid:
+        if blobs.get(item.name[2:]) != oid:
             sys.exit(f'Content differs from checkout: {item.name}')
 print('Verified artifact.tar', len(files), 'files', hashlib.sha256(tar.read_bytes()).hexdigest())

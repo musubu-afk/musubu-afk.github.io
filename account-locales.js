@@ -2,6 +2,11 @@
 'use strict';
 const translations={
   "ko": {
+    "accountContinue": "Google로 계속하기",
+    "accountChoose": "이미 MUSUBU에서 Google을 사용한 적이 있나요?",
+    "accountExisting": "기존 계정 사용",
+    "accountLinkConsent": "현재 계정에 Google 로그인 수단을 추가합니다. 본인 계정일 때만 연결하세요.",
+    "accountSwitchWarning": "기존 계정으로 전환하면 게스트 후기·즐겨찾기·쿠폰·등록 장소가 이전되지 않고 다시 접근하기 어려울 수 있어요.",
     "accountTitle": "나의 계정",
     "accountDetails": "계정 관리",
     "accountPrompt": "나의 쿠폰을 안전하게 보관하세요. 계정을 연결하면 다른 기기에서도 이용할 수 있어요.",
@@ -17,7 +22,6 @@ const translations={
     "accountStart": "게스트로 계속하기",
     "accountGoogleUnavailable": "Google 로그인은 준비 중이에요. 게스트 쿠폰함은 이용할 수 있어요.",
     "accountConflict": "이 Google 계정은 이미 다른 MUSUBU 계정에 연결되어 있어요. 기존 계정 로그인 또는 게스트 이용을 선택할 수 있어요.",
-    "accountSwitchWarning": "현재 게스트 쿠폰은 다른 계정으로 이전되지 않아요. 게스트 계정 연결로 보관하거나 기존 Google 계정으로 전환할 수 있어요.",
     "accountOAuthFailed": "Google 연결 또는 로그인을 확인하지 못했어요. 쿠폰함에서 다시 시도해 주세요.",
     "accountRestored": "기존 Google 계정의 쿠폰함을 복원했어요.",
     "accountAuthError": "인증을 완료하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.",
@@ -25,6 +29,11 @@ const translations={
     "accountSubmitReview": "후기 등록"
   },
   "ja": {
+    "accountContinue": "Google で続ける",
+    "accountChoose": "MUSUBU で Google を使ったことがありますか？",
+    "accountExisting": "既存のアカウントを使う",
+    "accountLinkConsent": "現在のアカウントに Google ログインを追加します。ご本人のアカウントのみ連携してください。",
+    "accountSwitchWarning": "切り替えるとゲストのレビュー、お気に入り、クーポン、登録場所は移行されず、再アクセスできなくなる場合があります。",
     "accountTitle": "マイアカウント",
     "accountDetails": "アカウント管理",
     "accountPrompt": "アカウントを連携すると、別の端末でもクーポンを利用できます。",
@@ -40,7 +49,6 @@ const translations={
     "accountStart": "ゲストとして続ける",
     "accountGoogleUnavailable": "Google ログインは準備中です。ゲストクーポンは利用できます。",
     "accountConflict": "この Google アカウントは別の MUSUBU アカウントに連携済みです。既存アカウントでログインするか、ゲストとして続けてください。",
-    "accountSwitchWarning": "ゲストクーポンは別のアカウントに移行されません。連携して保存するか、既存のアカウントに切り替えてください。",
     "accountOAuthFailed": "Google 連携またはログインを確認できませんでした。クーポン画面でお試しください。",
     "accountRestored": "既存の Google アカウントのクーポンを復元しました。",
     "accountAuthError": "認証を完了できませんでした。接続を確認してお試しください。",
@@ -48,6 +56,11 @@ const translations={
     "accountSubmitReview": "クチコミを投稿"
   },
   "en": {
+    "accountContinue": "Continue with Google",
+    "accountChoose": "Used Google with MUSUBU before?",
+    "accountExisting": "Use my existing account",
+    "accountLinkConsent": "Add Google sign-in to this account. Only link a Google account you own.",
+    "accountSwitchWarning": "Guest reviews, favorites, coupons and places stay with the guest account. You may lose access after switching.",
     "accountTitle": "My account",
     "accountDetails": "Manage account",
     "accountPrompt": "Link an account to keep your coupons available on other devices.",
@@ -63,7 +76,6 @@ const translations={
     "accountStart": "Continue as a guest",
     "accountGoogleUnavailable": "Google sign-in is being prepared. Guest coupons are available.",
     "accountConflict": "This Google account is already linked to another MUSUBU account. Sign in to that account or continue as a guest.",
-    "accountSwitchWarning": "Guest coupons stay with this guest account. Link it first to keep them, or switch to the existing Google account.",
     "accountOAuthFailed": "Could not verify the Google link or sign-in. Try again from the wallet.",
     "accountRestored": "Your existing Google account wallet was restored.",
     "accountAuthError": "Authentication could not be completed. Check your connection and try again.",
@@ -71,6 +83,10 @@ const translations={
     "accountSubmitReview": "Post review"
   },
   "zh-CN": {
+    "accountContinue": "使用 Google 继续",
+    "accountChoose": "曾经用 Google 登录 MUSUBU？",
+    "accountExisting": "使用已有账号",
+    "accountLinkConsent": "请仅关联自己的 Google 账号。",
     "accountTitle": "我的账号",
     "accountDetails": "管理账号",
     "accountPrompt": "关联账号后，也可在其他设备使用优惠券。",
@@ -94,6 +110,10 @@ const translations={
     "accountSubmitReview": "发布点评"
   },
   "zh-TW": {
+    "accountContinue": "使用 Google 繼續",
+    "accountChoose": "曾經用 Google 登入 MUSUBU？",
+    "accountExisting": "使用既有帳號",
+    "accountLinkConsent": "請僅連結自己的 Google 帳號。",
     "accountTitle": "我的帳號",
     "accountDetails": "管理帳號",
     "accountPrompt": "連結帳號後，也可在其他裝置使用優惠券。",

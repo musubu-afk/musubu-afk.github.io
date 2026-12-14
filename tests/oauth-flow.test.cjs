@@ -51,3 +51,13 @@ test('changed and expired sessions cannot fall through to guest creation or a di
  const h=await harness(guest);await assert.rejects(h.A.google('link',null,'wrong'));
  h.expire();await assert.rejects(h.A.google('link',null,'g'));assert.deepEqual(h.calls,[]);
 });
+test('link conflict waits for a fresh explicit login and drops prior rewards',async()=>{
+ const h=await harness(guest);
+ await h.A.google('link','reward','g');
+ assert.equal((await h.finish(guest,'error_code=identity_already_exists')).outcome,'accountConflict');
+ assert.deepEqual(h.calls,['link']);
+ await h.A.google('login',null,'g');
+ assert.deepEqual(h.calls,['link','login']);
+ const result=await h.finish(google('member'));
+ assert.equal(result.outcome,'accountRestored');assert.equal(result.rewardId,null);
+});

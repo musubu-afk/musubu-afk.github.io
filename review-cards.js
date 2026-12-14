@@ -5,7 +5,7 @@ const label=(ko,ja,en)=>I.lang==='ja'?ja:I.lang==='en'?en:ko;
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
 function button(text,action){const b=make('button','',text);b.type='button';b.onclick=action;return b;}
 // On-device only. Cache the public body revision, never account or location data.
-const translations=new Map();
+const translations=new Map(),capabilities=new Map();
 function sourceLanguage(text,hint){
  if(/[가-힣]/u.test(text))return 'ko';
  if(/[ぁ-ヿ]/u.test(text))return 'ja';
@@ -15,7 +15,7 @@ function sourceLanguage(text,hint){
 async function translateBody(text,sourceLanguage,targetLanguage){
  const options={sourceLanguage,targetLanguage};
  const engine=window.Translator;
- if(!engine||await engine.availability(options)==='unavailable')throw Error('unavailable');
+ if(!engine)throw Error('unavailable');
  const model=await engine.create(options);
  try{
   const result=await model.translate(text);
@@ -52,7 +52,18 @@ function translationControls(row,kind,body,foot){
    note.textContent=label('이 기기에서 번역할 수 없어 원문을 표시합니다.','翻訳できないため原文を表示しています。','Translation unavailable on this device. Showing original.');
   }finally{toggle.disabled=false;}
  });
- const controls=make('div','review-translation');controls.append(toggle,note);foot.append(controls);
+ const controls=make('div','review-translation');controls.append(note);foot.append(controls);
+ const unsupported=()=>{note.textContent=label('이 기기에서는 원문만 표시됩니다.','この端末では原文のみ表示します。','Only the original is available on this device.');};
+ const engine=window.Translator;
+ if(!engine?.availability||!engine.create)return unsupported();
+ const pair=source+'-'+target;
+ if(!capabilities.has(pair))capabilities.set(pair,Promise.resolve().then(()=>engine.availability({sourceLanguage:source,targetLanguage:target})));
+ capabilities.get(pair).then(status=>{
+  if(!['available','downloadable','downloading'].includes(status))return unsupported();
+  if(status!=='available')note.textContent=label('번역 모델 다운로드가 필요합니다.','翻訳モデルのダウンロードが必要です。','Translation model download required.');
+  controls.prepend(toggle);
+  if(status!=='available')capabilities.delete(pair);
+ }).catch(()=>{capabilities.delete(pair);unsupported();});
 }
 const key='musubu.review.credential.v1';
 let owners=null;

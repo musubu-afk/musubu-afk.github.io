@@ -1,5 +1,7 @@
 """Run from checkout root. All requests use local fixtures."""
 from pathlib import Path
+import os
+shots=os.getenv('SHOTS')
 from urllib.parse import urlsplit
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
@@ -17,7 +19,7 @@ def mock(r):
 
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=which('chromium'))
- for width in [390,1280]:
+ for width in [390,1280,360,412,430,768]:
   p=b.new_page(viewport={'width':width,'height':850},reduced_motion='reduce',has_touch=width<600)
   errors=[]
   p.on('pageerror',lambda e:errors.append(str(e)))
@@ -31,7 +33,7 @@ with sync_playwright() as pw:
    A.policy=async()=>A.currentPolicy;
    window.result=[];A.google=(...args)=>result.push(args);
    window.panel=MUSUBU_ACCOUNT_PANEL.makePanel({balance:()=>100,hasHistory:()=>true});
-   A.db.rpc=async(n,args)=>({data:n==='edit_place_category'?true:[]});
+   A.db.rpc=async(n,args)=>({data:['edit_place_category','edit_shop_category'].includes(n)?true:[]});
    window.host=document.createElement('div');document.body.append(host);
    window.texts={ko:'멋진 공원',en:'Beautiful park',ja:'きれいな公園'};
    window.calls=[];
@@ -46,6 +48,7 @@ with sync_playwright() as pw:
    dialog=p.locator('.coupon-account-dialog[open]')
    expect(dialog.locator('.account-google')).to_have_count(1)
    expect(dialog.locator('.account-google')).to_have_text(title)
+   if shots and width in [390,1280] and lang=='ko':dialog.screenshot(path=f'{shots}/after-account-{width}.png')
    dialog.locator('.account-google').click()
    assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
    dialog.locator('.coupon-account-body button').first.click()
@@ -54,14 +57,18 @@ with sync_playwright() as pw:
    for source in ['ko','ja','en']:
     if lang==source:continue
     p.evaluate('l=>renderReview(l)',source)
+    p.wait_for_function("host.querySelector('.review-translation button')")
     p.evaluate("""async()=>{const el=host.querySelector('.review-translation button');await el.onclick();await el.onclick();await el.onclick();}""")
     assert p.evaluate("host.querySelector('.visitor-review-body').lang")==lang
     assert p.evaluate("calls.at(-1)[0]===texts["+repr(source)+"]")
     assert p.evaluate("host.querySelector('strong').textContent.includes('4.0')")
   assert p.evaluate('calls.length')==6
-  p.evaluate("""async()=>{renderReview('ja','!');await host.querySelector('.review-translation button').onclick();}""")
+  p.evaluate("renderReview('ja','!')")
+  p.wait_for_function("host.querySelector('.review-translation button')")
+  p.evaluate("""async()=>{await host.querySelector('.review-translation button').onclick();}""")
   assert p.evaluate('calls.length')==7
-  p.evaluate("""async()=>{delete window.Translator;renderReview('ko','!');await host.querySelector('.review-translation button').onclick();}""")
+  p.evaluate("delete window.Translator;renderReview('ko','!')")
+  assert p.evaluate("!host.querySelector('.review-translation button')&&!!host.querySelector('.review-translation small').textContent")
   assert p.evaluate("host.querySelector('.visitor-review-body').textContent===texts.ko+'!'")
   p.evaluate("""()=>{
    placeCategory.value='gift';placeCategory.dispatchEvent(new Event('change'));
@@ -70,10 +77,37 @@ with sync_playwright() as pw:
    MUSUBU_OPEN_INTERNAL_DIRECTIONS(MUSUBU_EXPLORE.places[0]);
   }""")
   p.wait_for_selector('#editPlaceCategory',state='visible')
+  if shots and width in [390,1280]:p.locator('#categoryEditor').screenshot(path=f'{shots}/after-editor-{width}.png')
   p.locator('#editPlaceCategory').select_option('walk')
   p.locator('#categoryEditor button').click()
   p.wait_for_function("MUSUBU_EXPLORE.places[0].category==='walk'&&MUSUBU_DISCOVERY.group(MUSUBU_EXPLORE.places[0])==='walk'")
+  p.evaluate("placeDialog.close()")
+  p.wait_for_timeout(150)
+  p.evaluate('''()=>{
+   const shop={...MUSUBU_SHOPS[0],category:'meal',shop_id:'test-01',is_demo:false,status:'approved'};
+   MUSUBU_SHOP_APP.openShop(shop);
+  }''')
+  p.wait_for_selector('#shopDialog #editPlaceCategory',state='visible')
+  assert p.locator('#editPlaceCategory option').count()==4
+  p.locator('#editPlaceCategory').select_option('gift')
+  p.locator('#categoryEditor button').click()
+  p.wait_for_function("MUSUBU_SHOP_APP.activeShop.category==='gift'")
+  p.evaluate('''()=>{
+   shopDialog.close();MUSUBU_I18N.setLanguage('ko');
+   Object.assign(MUSUBU_EXPLORE.places[0],{kind:'official',name:'탑정호'});
+   Object.defineProperty(MUSUBU_EXPLORE.registration,'point',{get:()=>({lat:36.18,lng:127.15})});
+   recommendDialog.showModal();placeName.value='탑정호';placeName.dispatchEvent(new Event('input'));
+   visitEntry.open=true;
+  }''')
+  p.locator('#visitEntry button').filter(has_text='무료').first.click()
+  p.locator('#visit-hours').fill('manual')
+  p.evaluate("placeName.value='other';placeName.dispatchEvent(new Event('input'))")
+  assert p.locator('#visit-hours').input_value()=='manual'
+  p.evaluate("placeName.value='탑정호';placeName.dispatchEvent(new Event('input'))")
+  if shots and width in [390,1280]:p.locator('#visitEntry').screenshot(path=f'{shots}/after-visit-{width}.png')
+  p.locator('#visitEntry button').filter(has_text='팁에 추가').click()
+  assert 'manual' in p.locator('#placeTip').input_value() and '무료' in p.locator('#placeTip').input_value()
   assert not errors,errors
-  print(width,'PASS single entry in 3 languages, 6 translation pairs, revision, fallback, manual override, edit and filter',flush=True)
+  print(width,'PASS single entry in 3 languages, 6 translation pairs, revision, fallback, manual override, edit and filter, shop edit, visitor facts',flush=True)
   p.close()
  b.close()

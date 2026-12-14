@@ -1,3 +1,4 @@
+import {geoOptions,fix,locating,retry} from './location.js';
 import {loadNonsan,matchBus,referenceForFailure,referencePanel,reviewIndependentLayers} from './nonsan-integration.js?v=tf1';
 import {busQuery,stopDisclosure} from './stops.js?v=ni1';
 import {missingApproach,routePins} from './route-map-style.js?v=u23';
@@ -304,16 +305,24 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
   };
 
   gps.onclick=()=>{
-    const id=++geoVersion;
-    if(!navigator.geolocation){status.textContent=t('denied');return;}
+    const target=field;
+    const note=text=>{status.textContent=text;if(!panel.hidden)listNote.textContent=text;};
+    if(!navigator.geolocation){note(retry(lang));return;}
     if(!window.confirm(t('gpsLookup')))return;
-    navigator.geolocation.getCurrentPosition(async pos=>{
-      if(id!==geoVersion)return;
-      const p={lat:pos.coords.latitude,lng:pos.coords.longitude,kind:'gps'};
-      p.name=t('gps')+' ('+p.lat.toFixed(5)+', '+p.lng.toFixed(5)+')';
-      p.name=await resolvePoint(p);
-      if(id===geoVersion)choose(p);
-    },()=>{if(id===geoVersion)status.textContent=t('denied');},{timeout:9000,maximumAge:0});
+    const id=++geoVersion,active=()=>id===geoVersion&&field===target&&target.isConnected;
+    const fail=e=>{if(active())note((e?.code===1?t('denied')+' · ':'')+retry(lang));};
+    note(locating(lang));
+    try{navigator.geolocation.getCurrentPosition(async pos=>{
+      if(!active())return;
+      const sample=fix(pos);
+      if(!sample)return fail();
+      const {lat,lng,accuracy}=sample;
+      const p={lat,lng,kind:'gps',name:t('gps')};
+      const label=await resolvePoint(p);
+      if(!active())return;
+      p.name=label+' (±'+Math.ceil(accuracy)+' m)';
+      choose(p);
+    },fail,geoOptions);}catch{fail();}
   };
   pick.setAttribute('aria-expanded','false');
   // 1.1: "지도에서 선택" always opens the wide picking screen: on the open full-screen view's own map, or a view made

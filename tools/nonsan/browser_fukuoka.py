@@ -122,6 +122,17 @@ def check_map(page, width, card):
     expect(panel).to_contain_text('0~6분')
     expect(panel).to_contain_text('09:15')
     if mobile:
+        # A fling can still be scrolling when the first nonzero scrollTop is
+        # observed. Wait for the real panel to settle before tapping Back.
+        page.wait_for_function('''() => {
+            const el = document.querySelector('.travel-viewer aside');
+            const now = performance.now();
+            if (el.scrollTop !== window.lastPanelTop) {
+                window.lastPanelTop = el.scrollTop;
+                window.stableSince = now;
+            }
+            return now - window.stableSince > 350;
+        }''')
         viewer.locator('.mobile-back').tap()
         expect(viewer).to_have_attribute('data-mobile-page', 'list')
         expect(viewer).to_have_attribute('data-mobile-sheet', 'half')

@@ -1,3 +1,4 @@
+import {followMap} from './location.js';
 import {reviewIndependentLayers} from './nonsan-integration.js?v=tf1';
 import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=tf1';
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u23';
@@ -135,7 +136,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
     if(hint){hint.textContent=t('mapBeforeSearch');hint.hidden=!!(ends?.origin&&ends?.destination);}
     if(was){resizeMap();requestAnimationFrame(()=>{if(!dlg.open)return;if(dlg.classList.contains('journey-editing')&&ends)fitEnds();else reset();});}
   }
-  function startPick(field){
+  function startPick(field){stopLocation();
     selection++;clearTimeout(nameTimer);edit=field;pin=null;g?.clearSelection?.();lf.pick?.remove();closePreview();
     // A search that failed or is still loading no longer dims the map: picking is its own state.
     dlg.classList.remove('journey-updating');notice.hidden=true;
@@ -314,7 +315,18 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   }
   function reset(){if(!dlg.open)return;if(g){g.reset();return;}if(!map)return;map.invalidateSize();if(point)map.setView([point.lat,point.lng],15);else map.fitBounds([...(r.geometry||[]).map(([x,y])=>[y,x]),[q.origin.lat,q.origin.lng],[q.destination.lat,q.destination.lng],...(r.legs||[]).flatMap(l=>[l.boardPoint,l.alightPoint].filter(Boolean).map(([x,y])=>[y,x]))],{padding:[Math.min(90,Math.round(map.getSize().x*.14)),Math.min(65,Math.round(map.getSize().y*.14))],maxZoom:17,animate:false});}
   locate.className='journey-locate';locate.setAttribute('aria-label',t('location'));locate.title=t('location');
-  locate.onclick=()=>navigator.geolocation?.getCurrentPosition(async pos=>{await ready;if(!dlg.open||failed)return;const p={lat:pos.coords.latitude,lng:pos.coords.longitude};if(g)g.center(p,pos.coords.accuracy);else if(map){userDot?.remove();userAccuracy?.remove();if(Number.isFinite(pos.coords.accuracy))userAccuracy=window.L.circle(p,{radius:pos.coords.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);map.panTo(p);}},()=>{locate.title=t('denied');locate.setAttribute('aria-label',t('denied'));});
+  const stopLocation=followMap({dlg,canvas,locate,lang,route:r,mode:q?.mode,
+    enabled:()=>dlg.open&&!failed,
+    draw(sample,follow){
+      const p=sample&&{lat:sample.lat,lng:sample.lng};
+      if(g){g.center(p,sample?.accuracy,follow);return;}
+      userDot?.remove();userAccuracy?.remove();
+      if(!map||!p)return;
+      userAccuracy=window.L.circle(p,{radius:sample.accuracy,color:'#2878e9',weight:1,fillColor:'#2878e9',fillOpacity:.12,interactive:false}).addTo(map);
+      userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);
+      if(follow)map.panTo(p);
+    }
+  });
   const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(()=>{if(map)reset();});
   if(!point&&matchMedia('(max-width:850px)').matches)ready.then(()=>requestAnimationFrame(()=>{if(dlg.open&&!failed&&!dlg.classList.contains('journey-editing'))reset();}));
   back.onclick=close.onclick=()=>dlg.close();
@@ -392,5 +404,5 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   fit.onclick=()=>{if(dlg.classList.contains('journey-editing')&&ends)fitEnds();else resetSections();};
   // A view opened only to pick (place detail planner): the picking screen straight away.
   if(pickField){dlg.classList.add('journey-pick-only');startPick(pickField);}
-  return {showEndpoints,previewPlace,setSections,fitRoute:resetSections,pickOnMap:field=>startPick(field),closePreview,pending(text){if(edit)return;stopIndependentWalk();dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},state:()=>viewerState(dlg.classList,!!edit),replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.remove('journey-updating');notice.hidden=true;stopIndependentWalk();dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
+  return {showEndpoints,previewPlace,setSections,fitRoute:resetSections,pickOnMap:field=>startPick(field),closePreview,pending(text){if(edit)return;stopLocation();stopIndependentWalk();dlg.classList.remove('journey-editing');dlg.classList.add('journey-updating');notice.textContent=text;notice.hidden=false;},state:()=>viewerState(dlg.classList,!!edit),replace(fn){replacement=fn;dlg.close();},close:()=>dlg.close(),highlight,async focusStop(spec){await ready;if(!dlg.open||failed)return;if(g)g.focusStop?.(spec);else map?.focusRouteStop?.(spec);},mobileState:()=>mobileLayout?.state(),...(bindForm?{invalidate:()=>{dlg.classList.remove('journey-updating');notice.hidden=true;stopLocation();stopIndependentWalk();dlg.classList.add('journey-editing');mobileLayout?.invalidate();},submit:()=>{submitted=true;dlg.close();}}:{})};
 }

@@ -198,6 +198,7 @@ routes/labels.js
 routes/landmarks.js
 routes/link-bar.js
 routes/live-arrivals.js
+routes/location.js
 routes/map-check.js
 routes/map-controls.js
 routes/map-provider.js

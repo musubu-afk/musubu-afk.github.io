@@ -264,6 +264,10 @@ function ride(data, day, trips, r, lang) {
     headsign: lang === 'en' && headsign ? headsign.en : t.headsign,
     board: `${name(from)} (${code(data, from, first)})`, alight: `${name(to)} (${code(data, to, last)})`,
     boardStation: from, alightStation: to,
+    checkpoints: t.s.slice(r.boardHop, r.alightHop + 1).map((index, j) => ({
+      lat: data.stations[index].lat, lng: data.stations[index].lng,
+      scheduled: midnight + (j ? t.arr[r.boardHop+j] : t.dep[r.boardHop]) * 1000
+    })),
     boardPoint: stationOnLine(data, from, first).point, alightPoint: stationOnLine(data, to, last).point,
     departAt: new Date(midnight + t.dep[r.boardHop] * 1000).toISOString(),
     arriveAt: new Date(midnight + t.arr[r.alightHop] * 1000).toISOString(),

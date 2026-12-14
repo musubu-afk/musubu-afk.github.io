@@ -37,7 +37,22 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
   const disclosure=mobileTransferDisclosure(route,q,t,routeInfo(route,q,t));
   const card=element('button','mobile-route-card');card.type='button';
   card.append(element('span','mobile-card-label',t(n?'alternative':'primaryRoute')));
-  card.onclick=()=>{detail=true;lastButton=n;state='full';if(n!==index){onOption(n);return;}paint();panel.scrollTop=0;back.focus({preventScroll:true});};
+  // A touch on a freshly moved sheet can lose its synthesized click.
+  // Only consume a stationary single tap, leaving scroll and pinch to the UA.
+  let tap;
+  card.addEventListener('touchstart',e=>{
+    tap=e.touches.length===1?e.touches[0]:null;
+  },{passive:true});
+  const moved=t=>!tap||!t||t.identifier!==tap.identifier||Math.hypot(t.clientX-tap.clientX,t.clientY-tap.clientY)>8;
+  card.addEventListener('touchmove',e=>{if(moved(e.touches[0]))tap=null;},{passive:true});
+  card.addEventListener('touchcancel',()=>{tap=null;});
+  card.addEventListener('touchend',e=>{
+    const select=!e.touches.length&&!moved(e.changedTouches[0]);
+    tap=null;
+    if(!select||!e.cancelable||disposed||!dlg.open)return;
+    e.preventDefault();card.click();
+  },{passive:false});
+  card.onclick=()=>{if(detail||disposed)return;detail=true;lastButton=n;state='full';if(n!==index){onOption(n);return;}paint();panel.scrollTop=0;back.focus({preventScroll:true});};
   row.append(card);
   if(disclosure)row.append(disclosure);
   list.append(row);
@@ -52,7 +67,8 @@ export function mobileJourneyLayout({dlg,searchPanel,panel,routeList,t,q,options
    routeOptions.forEach((route,n)=>{
     const info=routeInfo(route,q,t,now),{card,hasDisclosure}=cards[n];
     const summary=mobileSummary(route,q,t,info,arrivalCache,now,hasDisclosure);
-    card.querySelector('.mobile-card-label').textContent=t(summary.dataset.recheck==='true'?'needsUpdate':n?'alternative':'primaryRoute');
+    const label=card.querySelector('.mobile-card-label'),text=t(summary.dataset.recheck==='true'?'needsUpdate':n?'alternative':'primaryRoute');
+    if(label.textContent!==text)label.textContent=text;
     if(n===index)updateMobileSummary(detailHead,summary.cloneNode(true));
     updateMobileSummary(card,summary);
    });

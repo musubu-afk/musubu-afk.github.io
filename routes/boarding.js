@@ -52,7 +52,7 @@ export function boardingPanel(route,leg,lang,ticker){
   const cancel=el('button','ride-cancel',t('탑승 취소','乗車取消','Cancel boarding'));
   const exit=el('button','ride-exit',t('하차 확인','降車確認','Confirm exit'));
   actions.append(cancel,exit);root.append(note,actions);
-  let generation=0;
+  let generation=0,layer=null,lastCursor;
   function reset(){generation++;model.cancel();paint();}
   cancel.onclick=reset;
   exit.onclick=()=>{if(window.confirm(names[end]+t('에서 하차하셨나요?','で降りましたか？',' · Did you exit here?'))){model.alight();paint();}};
@@ -80,6 +80,11 @@ export function boardingPanel(route,leg,lang,ticker){
   }
   function paint(){
     const started=s.at!==null;
+    const cursor=s.current+'/'+s.arrived;
+    if(lastCursor!==cursor){
+      layer=stationLayer(leg,s.current,s.arrived);lastCursor=cursor;
+      root.closest('.travel-viewer')?.dispatchEvent(new Event('musubu:ride-map'));
+    }
     root.dataset.started=String(started);root.dataset.arrived=String(s.arrived);
     rows.forEach(({row,tag,label},i)=>{
       const done=i<s.current||s.arrived,here=!done&&i===s.current;
@@ -97,9 +102,34 @@ export function boardingPanel(route,leg,lang,ticker){
     const selected=group.find(x=>x.active())||group.findLast(x=>x.started());
     container?.dispatchEvent(new CustomEvent('musubu:ride-state',{detail:selected?.summary()}));
   }
-  group.push({active:()=>s.at!==null&&!s.arrived,started:()=>s.at!==null,summary,cancel:reset,
+  group.push({layer:()=>layer,active:()=>s.at!==null&&!s.arrived,started:()=>s.at!==null,summary,cancel:reset,
     lock(){if(s.at===null)rows[0].tag.disabled=rows[0].label.disabled=group.some(x=>x.active());},
     update(p){if(s.at!==null&&!s.arrived){model.update(p);paint();}}});
   ticker.add(now=>{if(s.at!==null&&!s.arrived)note.textContent=summary(now);});
   paint();return root;
+}
+
+// Use the confirmed cursor for both maps and the timeline. Never draw straight
+// shortcuts between stops when the provider's track cannot be matched.
+export function stationLayer(leg,current,arrived){
+  const stops=leg.checkpoints,shape=leg.geometry||[],segments=[];
+  const blue='#1263cb',green='#118455',grey='#95a4a4';
+  let previous=-1;
+  const dots=stops.map(({lat,lng},i)=>{
+    const done=arrived||i<current,here=!done&&i===current;
+    const color=done?green:here?blue:i===stops.length-1?green:grey;
+    let index=-1,min=150;
+    for(let k=Math.max(previous,0);k<shape.length;k++){
+      const d=metres({lat,lng},{lat:shape[k][1],lng:shape[k][0]});
+      if(d<min){index=k;min=d;}
+    }
+    if(previous>=0&&index>previous&&(arrived||i<=current+1))
+      segments.push({path:shape.slice(previous,index+1),color:arrived||i<=current?green:blue});
+    previous=index;
+    return {lat,lng,color,fill:done||here?color:'#ffffff'};
+  });
+  return {dots,segments};
+}
+export function mapProgress(route){
+  return (panels.get(route)||[]).map(panel=>panel.layer());
 }

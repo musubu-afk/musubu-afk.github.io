@@ -27,3 +27,14 @@ test('a new tap matches the timetable for its own direction and time only',()=>{
  assert.equal(boardedService(data,{...leg,stopStations:[]},latest.departure),null);
  assert.equal(boardedService(data,leg,start-6*3600000),null);
 });
+import {stationLayer} from './boarding.js';
+test('station overlays follow the same cursor and use only existing track geometry',()=>{
+ const leg={checkpoints:points,geometry:points.map(p=>[p.lng,p.lat])};
+ const before=stationLayer(leg,-1,false),middle=stationLayer(leg,1,false),after=stationLayer(leg,2,true);
+ assert.deepEqual(before.segments,[]);
+ assert.ok(before.dots.every(s=>s.fill==='#ffffff'));
+ assert.deepEqual(middle.dots.map(p=>p.fill),['#118455','#1263cb','#ffffff']);
+ assert.deepEqual(middle.segments.map(p=>p.color),['#118455','#1263cb']);
+ assert.ok(after.dots.every(s=>s.fill==='#118455'));
+ assert.equal(stationLayer({...leg,geometry:null},2,true).segments.length,0);
+});

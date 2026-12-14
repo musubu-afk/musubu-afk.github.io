@@ -1,3 +1,4 @@
+import {mapProgress} from './boarding.js';
 import {followMap} from './location.js';
 import {reviewIndependentLayers} from './nonsan-integration.js?v=tf1';
 import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=tf1';
@@ -42,12 +43,28 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   const routePlaceIds=new Set([q?.origin,q?.destination].map(p=>p?.placeId||(p?.edited?null:p?.id)));
   const places=q&&!standalone?nearbyPlaces(regionId,lang,t,parkingInfo?.lots).filter(p=>!routePlaceIds.has(p.key)):[];
   const controller=new AbortController();let g=null,map=null,layers=null,userDot=null,userAccuracy=null,failed=false;
+  let stationMarkers;
+  function updateStations(){
+    if(!dlg.open||!r||failed)return;
+    const progress=dlg.classList.contains('journey-editing')?[]:mapProgress(r);
+    if(g){g.setStations?.(progress);return;}
+    if(!map)return;
+    stationMarkers?.clearLayers();
+    if(!progress.length)return;
+    stationMarkers??=window.L.layerGroup().addTo(map);
+    for(const {segments,dots} of progress){
+      for(const {path,color} of segments)window.L.polyline(path.map(([x,y])=>[y,x]),{color,weight:5,opacity:1,interactive:false}).addTo(stationMarkers);
+      for(const p of dots)window.L.circleMarker([p.lat,p.lng],{className:'ride-stop',radius:6,color:p.color,weight:2,fillColor:p.fill,fillOpacity:1,interactive:false}).addTo(stationMarkers);
+    }
+    userDot?.bringToFront();
+  }
+  dlg.addEventListener('musubu:ride-map',updateStations);
   function initLeaflet(){
     if(!dlg.open)return;
     canvas.replaceChildren();
     map=point?makeMap(canvas,point,lang):routeMap(canvas,q,mr,t,places);
     if(point&&!point.mute)window.L.marker([point.lat,point.lng],{icon:lfPickIcon(),interactive:false,keyboard:false}).addTo(map);
-    map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
+    updateStations();map.scrollWheelZoom.enable();layers=window.L.layerGroup().addTo(map);
     const c=window.L.control({position:'topright'});c.onAdd=()=>{window.L.DomEvent.disableClickPropagation(locate);return locate;};c.addTo(map);
     const b=window.L.control({position:'bottomright'});b.onAdd=()=>{window.L.DomEvent.disableClickPropagation(fit);return fit;};b.addTo(map);
     map.on('click',e=>{if(edit)selectPin(e.latlng,edit);});
@@ -87,7 +104,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   else{
     function connect(allowRetry=true){failed=false;canvas.textContent=t('loadingMap');report(provider,'loading');mapControls(false);
       const attempt=provider==='google'?googleMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,'viewer',places):naverMap(canvas,mq,mr,t,routeOptions,index,onOption,onPick,locate,fit,point,config.naverClientId,places);g=attempt;
-      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt){report(provider,'ready');mapControls(true);if(hadFailure)afterMapSwap();drawIndependentWalk(attempt);}}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=hadFailure=true;canvas.replaceChildren();
+      ready=attempt.ready.then(()=>{if(dlg.open&&g===attempt){report(provider,'ready');updateStations();mapControls(true);if(hadFailure)afterMapSwap();drawIndependentWalk(attempt);}}).catch(error=>{if(!dlg.open||g!==attempt)return;attempt.close();g=null;failed=hadFailure=true;canvas.replaceChildren();
         if(allowRetry && /timeout|network error|tiles not loaded/i.test(error.message)){
           return new Promise(resolve=>setTimeout(resolve,800)).then(()=>{if(dlg.open&&!g){connect(false);return ready;}});
         }
@@ -355,7 +372,7 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
   // opened from, unless changed), then origin, then the region default from map-config.
   async function showEndpoints(next){
     ends=next;stopIndependentWalk();await ready;if(!dlg.open||failed)return;
-    if(g)g.clearRoute?.();else map?.clearRoute?.();setSections([]);
+    stationMarkers?.clearLayers();if(g)g.clearRoute?.();else map?.clearRoute?.();setSections([]);
     const specs=[next?.origin&&{point:next.origin,kind:'start',role:t('depart'),label:t('depart'),name:next.origin.name,lines:[next.origin.address].filter(Boolean)},
       next?.destination&&{point:next.destination,kind:'end',role:t('arrive'),label:t('arrive'),name:next.destination.name,lines:[next.destination.address].filter(Boolean)}]
       .filter(s=>s&&Number.isFinite(s.point.lat)&&Number.isFinite(s.point.lng));

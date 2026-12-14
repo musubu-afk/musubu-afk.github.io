@@ -31,7 +31,7 @@ const latLng=([lng,lat])=>({lat,lng});
 const greenPin=()=>({url:pickPinUrl(),scaledSize:new window.google.maps.Size(PICK_PIN.w,PICK_PIN.h),anchor:new window.google.maps.Point(PICK_PIN.ax,PICK_PIN.ay)});
 export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitButton,point,slot='viewer',places=[]){
   let host,map,cancelWait;let active=true,gm,highlighted,pin,userDot,userAccuracy,info,focusedStop;
-  const overlays=[],handlers=[],lots=[];
+  const overlays=[],handlers=[],lots=[],stationMarkers=[];
   let nearbyProjection,placePins=[];
   const nearby=placeLayer(places,addPlace);
   const controls=mapControls(locate,t,delta=>{if(active&&map)map.setZoom(map.getZoom()+delta);});
@@ -162,7 +162,18 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
     focusStop(spec){if(gm&&active)select(spec,true);},
     clearSelection(){pin?.setMap(null);pin=null;},
     // 사용자 검수 1차: change what the same map shows instead of making a new map.
-    clearRoute(){if(!gm)return;for(const o of overlays.splice(0))o.setMap(null);placePins=[];highlighted?.setMap(null);highlighted=null;focusedStop?.setMap(null);focusedStop=null;closePlacePopup(canvas);this.setSections([]);this.setIndependentWalks([]);refreshPlaces();},
+    clearRoute(){if(!gm)return;this.setStations([]);for(const o of overlays.splice(0))o.setMap(null);placePins=[];highlighted?.setMap(null);highlighted=null;focusedStop?.setMap(null);focusedStop=null;closePlacePopup(canvas);this.setSections([]);this.setIndependentWalks([]);refreshPlaces();},
+    setStations(progress){
+      for(const item of stationMarkers.splice(0))item.setMap(null);
+      if(!gm||!map||!active)return;
+      for(const {segments,dots} of progress){
+        for(const {path,color} of segments)line(path,color,false,5,false,stationMarkers,32);
+        for(const {lat,lng,color,fill} of dots)stationMarkers.push(new gm.Marker({
+          map,position:{lat,lng},clickable:false,zIndex:33,
+          icon:{path:gm.SymbolPath.CIRCLE,scale:6,strokeColor:color,strokeWeight:2,fillColor:fill,fillOpacity:1}
+        }));
+      }
+    },
     setIndependentWalks(paths){
       for(const current of independentWalks.splice(0))current.setMap(null);
       for(const geometry of paths)line(geometry,'#7FBF90',true,5,false,independentWalks,30);
@@ -186,6 +197,6 @@ export function googleMap(canvas,q,r,t,options,index,onOption,onPick,locate,fitB
       handlers.push(m.addListener('click',show));return {show};
     },
     fitParking(ps){if(ps.length===1){map.setCenter(ps[0]);map.setZoom(16);}else fit(ps);},
-    close(){active=false;nearby.clear();nearbyProjection?.setMap(null);cancelWait?.();controls.remove();info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of [...overlays,...marks,...previews,...sections,...independentWalks])o.setMap(null);pin?.setMap(null);focusedStop?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&map&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
+    close(){active=false;nearby.clear();nearbyProjection?.setMap(null);cancelWait?.();controls.remove();info?.close();lots.forEach(m=>m.setMap(null));for(const h of handlers)h.remove();for(const o of [...stationMarkers,...overlays,...marks,...previews,...sections,...independentWalks])o.setMap(null);pin?.setMap(null);focusedStop?.setMap(null);userDot?.setMap(null);userAccuracy?.setMap(null);if(gm&&map&&host?.parentElement===canvas){map.controls[gm.ControlPosition.RIGHT_TOP].clear();map.controls[gm.ControlPosition.RIGHT_BOTTOM].clear();host.remove();}}
   };
 }

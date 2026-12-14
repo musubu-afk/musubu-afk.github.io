@@ -1,34 +1,76 @@
-name: Deploy static site to Pages
-
+name: Deploy approved Pages commit
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
+    inputs:
+      approved_sha:
+        description: Full approved main commit SHA
+        required: true
+        type: string
+permissions: {}
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
-
 jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require exact main SHA
+        env:
+          APPROVED: ${{ inputs.approved_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$APPROVED" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$APPROVED"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bash .github/release/package.sh
+      # Upload the already verified tar, without repacking the working tree.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
   deploy:
+    needs: build
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "."
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - name: Recheck target, approval rules, artifact and deployment history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/pages" --jq .build_type)" = workflow
+          gh api "$repo/environments/github-pages" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))' >/dev/null
+          gh api "$repo/actions/runs/$GITHUB_RUN_ID/artifacts" | jq -e '.total_count == 1 and .artifacts[0].name == "github-pages" and .artifacts[0].expired == false and .artifacts[0].size_in_bytes > 0' >/dev/null
+          gh api --paginate "$repo/deployments?sha=$GITHUB_SHA&environment=github-pages&per_page=100" --jq '.[].id' > "$RUNNER_TEMP/ids"
+          while read -r id; do
+            gh api --paginate "$repo/deployments/$id/statuses?per_page=100" --jq '.[].state' > "$RUNNER_TEMP/states"
+            if grep -qx success "$RUNNER_TEMP/states"; then
+              echo "Already deployed this SHA"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/ids"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - id: deployment
         uses: actions/deploy-pages@v4

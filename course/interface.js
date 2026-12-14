@@ -10,6 +10,7 @@ import {computeItinerary, moveBy, addVisit, removeItem, setStay, resetStay, addM
 import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
 import {createFeatures} from './features-ui.js';
 import {createVisitedStore} from './roulette.js';
+import {routeLines} from './integration/leaflet-map.js';
 import {computeBudget, formatMoney} from './budget.js';
 import {createStore, exportJson, importJson, missingPlaces} from './storage.js';
 import {merchantsNear} from './merchants.js';
@@ -491,7 +492,13 @@ export function mountCoursePlanner(root, options = {}) {
     const known = rec.arrive != null && rec.depart != null;
     const parts = known ? [duration(state.lang, rec.arrive - rec.depart)] : [Lx.legShort[st] || Lx.legShort.unknown];
     if (rec.wait > 0) parts.push(Lx.waitDepart(duration(state.lang, rec.wait)));
+    // First boarding time and fare from the route engine (PR #70 CourseLeg), local time of the region.
+    const board = Date.parse(leg.boardAt || '');
+    if (Number.isFinite(board)) parts.push(Lx.boardAtL(new Intl.DateTimeFormat('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false,
+      timeZone: ZONES[state.plan.region] || ZONES.nonsan}).format(board)));
     if (leg.transfers) parts.push(Lx.transfers(leg.transfers));
+    if (leg.fare && Number.isFinite(leg.fare.amount)) parts.push(Lx.fareL(money(leg.fare.amount, leg.fare.currency) +
+      (Number.isFinite(leg.fare.child) ? ' · ' + Lx.childFare(money(leg.fare.child, leg.fare.currency)) : '')));
     if (rec.issue) parts.push(Lx.issue[rec.issue]);
     if (known && leg.status !== 'verified') parts.push(Lx.legBasis[st] || '');
     return h('li', {class: 'cp-leg cp-leg-' + st + (known ? '' : ' unknown')},
@@ -621,7 +628,8 @@ export function mountCoursePlanner(root, options = {}) {
   // basemap and no lines between stops (never a fake route).
   function syncMap() {
     const pins = mapPins(), onSelect = uid => { state.selected = uid; state.tab = 'plan'; state.open.add(uid); render(); };
-    if (mapApi) { mapApi.update?.({pins, selected: state.selected, onSelect, region: state.plan?.region}); return; }
+    // Lines only for legs with real route geometry (none today: see integration/leaflet-map.js).
+    if (mapApi) { mapApi.update?.({pins, selected: state.selected, onSelect, region: state.plan?.region, lines: routeLines(state.it)}); return; }
     mapHost.replaceChildren();
     mapHost.setAttribute('role', 'group'); mapHost.setAttribute('aria-label', L().mapSchematic);
     if (!pins.length) { mapHost.append(h('p', {class: 'cp-empty', text: L().noPins})); return; }

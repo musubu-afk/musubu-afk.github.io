@@ -18,6 +18,7 @@
 import {mountCoursePlanner} from './interface.js?v=c4';
 import {mockProvider} from './route-adapter.js';
 import {fromVisitForecast, weatherLookup} from './weather.js';
+import {createLeafletCourseMap, LEAFLET_COURSE_CSS} from './integration/leaflet-map.js';
 const params = new URLSearchParams(location.search);
 const pick = v => ['ko', 'ja', 'en'].includes(v) ? v : null;
 let lang = pick(params.get('lang'));
@@ -45,8 +46,25 @@ try {
     weather = weatherLookup(fromVisitForecast({hours, days: [], provider: 'TEST', fetchedAt: Date.now()}));
   }
   document.documentElement.lang = lang;
-  mountCoursePlanner(root, {places: snap.places, shops: window.MUSUBU_SHOPS || [], lang, snapshot: true, assetBase: '../',
-    testMode, provider: testMode ? mockProvider({}, {defaultMinutes: 20}) : null, production: !testMode, weather,
+  // ?map=leaflet: the course map on the site's vendored Leaflet, with NO tile server (a local path that
+  // does not exist), so the preview makes no map requests. The live page passes its own map/tiles.
+  let mountMap = null;
+  if (params.get('map') === 'leaflet') {
+    await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = '../vendor/leaflet/leaflet.js'; s.onload = ok; s.onerror = fail; document.head.append(s); });
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../vendor/leaflet/leaflet.css'; document.head.append(css);
+    const st = document.createElement('style'); st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}'; document.head.append(st);
+    mountMap = createLeafletCourseMap({L: window.L, tiles: {url: 'data/no-tiles/{z}/{x}/{y}.png', attribution: 'preview · no tiles'}});
+  }
+  // ?engine=pr70: ONLY in a local checkout that also has PR #70 (routes/course-service.js). Its local
+  // timetable engine is used with an Edge budget of 0, so no external route request is sent.
+  let routes = null;
+  if (params.get('engine') === 'pr70') {
+    const svc = await import('../routes/course-service.js');
+    await Promise.all([(await import('../routes/fukuoka-subway.js')).loadSubway(), (await import('../routes/bus-gtfs.js')).loadBusGtfs()]);
+    routes = svc.createCourseRoutes({maxCalls: 0});
+  }
+  mountCoursePlanner(root, {routes,places: snap.places, shops: window.MUSUBU_SHOPS || [], lang, snapshot: true, assetBase: '../',
+    testMode, provider: testMode && !routes ? mockProvider({}, {defaultMinutes: 20}) : null, production: !testMode, weather,
     // Test mode only: a fixed TEST point stands in for the host page's map picker and for 현재 위치.
     pickPoint: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830, name: 'TEST 地点'} : {lat: 36.2045, lng: 127.0890, name: 'TEST 위치'} : null,
     locate: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830} : {lat: 36.2045, lng: 127.0890} : null,
@@ -56,7 +74,7 @@ try {
     screen: params.get('screen') || undefined,
     // No traveller course exists yet (no server table). Test mode shows TEST-labelled samples only.
     communityCourses: testMode ? TEST_COURSES : [],
-    restoreDraft: params.get('fresh') !== '1',
+    restoreDraft: params.get('fresh') !== '1', mountMap,
     onLanguage: l => { document.documentElement.lang = l; const u = new URL(location.href); u.searchParams.set('lang', l); history.replaceState(null, '', u); }});
 } catch (e) {
   root.textContent = 'Preview failed to load.';

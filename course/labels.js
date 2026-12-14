@@ -364,7 +364,7 @@ const hub = {
     addToMine: '나만의 코스에 담기', addedToMine: '나만의 코스에 담았어요', inWheel: n => `돌림판 ${n}곳`, wheelLabel: '관광지 돌림판',
     spinHint: 'Enter·Space 키로도 돌릴 수 있어요', indoor: '실내', outdoor: '야외', indoorUnknown: '실내·야외 미확인', themesL: '분류',
     customStart: '빈 코스로 시작', customHint: '가고 싶은 곳을 담고, 순서와 머무는 시간을 직접 정해요.', searchPlaces: '관광지 찾기',
-    searchPlaceholder: '이름으로 찾기 (한국어·日本語·English)', addToDay: d => `${d}일차에 담기`, inCourse: '담음', noResults: '찾는 관광지가 없습니다.',
+    searchPlaceholder: '관광지 이름으로 찾기', addToDay: d => `${d}일차에 담기`, inCourse: '담음', noResults: '찾는 관광지가 없습니다.',
     optimize: '순서 최적화 제안', editAsMine: '내 코스로 편집', makeEmpty: '빈 일정 만들기', addFromList: '목록에서 담기',
     communityEmpty: '아직 공개된 사용자 추천 코스가 없습니다. 공개 등록·평가는 서버(DB·권한) 준비 후 열립니다.',
     communityTest: 'TEST · 시험용 예시 (실제 사용자 코스 아님)', byAuthor: n => `${n} 님`, stopsN: n => `${n}곳`,
@@ -401,7 +401,7 @@ const hub = {
     addToMine: 'マイコースに追加', addedToMine: 'マイコースに追加しました', inWheel: n => `ルーレット${n}か所`, wheelLabel: 'スポットルーレット',
     spinHint: 'EnterキーやSpaceキーでも回せます', indoor: '屋内', outdoor: '屋外', indoorUnknown: '屋内・屋外未確認', themesL: '分類',
     customStart: '空のコースから始める', customHint: '行きたい場所を追加し、順番と滞在時間を自分で決めます。', searchPlaces: 'スポットを探す',
-    searchPlaceholder: '名前で検索（韓国語・日本語・英語）', addToDay: d => `${d}日目に追加`, inCourse: '追加済み', noResults: '該当するスポットがありません。',
+    searchPlaceholder: 'スポット名で検索', addToDay: d => `${d}日目に追加`, inCourse: '追加済み', noResults: '該当するスポットがありません。',
     optimize: '順番の最適化を提案', editAsMine: 'マイコースとして編集', makeEmpty: '空の日程を作る', addFromList: '一覧から追加',
     communityEmpty: '公開されたおすすめコースはまだありません。公開登録・評価はサーバー（DB・権限）の準備後に開始します。',
     communityTest: 'TEST・試験用の例（実際のユーザーのコースではありません）', byAuthor: n => `${n}さん`, stopsN: n => `${n}か所`,
@@ -438,7 +438,7 @@ const hub = {
     addToMine: 'Add to my course', addedToMine: 'Added to my course', inWheel: n => `${n} on the wheel`, wheelLabel: 'Place wheel',
     spinHint: 'You can also spin with Enter or Space', indoor: 'Indoor', outdoor: 'Outdoor', indoorUnknown: 'Indoor/outdoor unknown', themesL: 'Type',
     customStart: 'Start an empty course', customHint: 'Add the places you want, then set the order and how long to stay.', searchPlaces: 'Find places',
-    searchPlaceholder: 'Search by name (Korean, Japanese or English)', addToDay: d => `Add to day ${d}`, inCourse: 'Added', noResults: 'No matching places.',
+    searchPlaceholder: 'Search by place name', addToDay: d => `Add to day ${d}`, inCourse: 'Added', noResults: 'No matching places.',
     optimize: 'Suggest a better order', editAsMine: 'Edit as my course', makeEmpty: 'Create an empty schedule', addFromList: 'Add from the list',
     communityEmpty: 'No traveller courses are published yet. Publishing and ratings open once the server (database and permissions) is ready.',
     communityTest: 'TEST · sample for testing (not a real traveller course)', byAuthor: n => `by ${n}`, stopsN: n => `${n} places`,
@@ -450,11 +450,14 @@ const hub = {
 };
 const hubFix = {
   ko: {fix: {reorder: '순서 최적화'}, fixReason: {reorder: '등록 좌표 기준으로 이동이 짧아지는 순서를 제안합니다. 꼭 갈 곳은 그대로 둡니다.'},
-    stayBasis: {walk: '산책 기준(바꿀 수 있음)'}, stayBasisShort: {walk: '산책 기준'}},
+    stayBasis: {walk: '산책 기준(바꿀 수 있음)'}, stayBasisShort: {walk: '산책 기준'},
+    boardAtL: t => `${t} 승차`, fareL: v => `운임 ${v}`, childFare: v => `어린이 ${v}`},
   ja: {fix: {reorder: '順番の最適化'}, fixReason: {reorder: '登録座標をもとに移動が短くなる順番を提案します。必ず行く場所はそのままです。'},
-    stayBasis: {walk: '散歩の目安（変更可）'}, stayBasisShort: {walk: '散歩の目安'}},
+    stayBasis: {walk: '散歩の目安（変更可）'}, stayBasisShort: {walk: '散歩の目安'},
+    boardAtL: t => `${t} 乗車`, fareL: v => `運賃 ${v}`, childFare: v => `小児 ${v}`},
   en: {fix: {reorder: 'Better order'}, fixReason: {reorder: 'Suggests an order with less travel, based on registered coordinates. Must-visits stay.'},
-    stayBasis: {walk: 'Walk default (changeable)'}, stayBasisShort: {walk: 'Walk default'}}
+    stayBasis: {walk: 'Walk default (changeable)'}, stayBasisShort: {walk: 'Walk default'},
+    boardAtL: t => `Board ${t}`, fareL: v => `Fare ${v}`, childFare: v => `child ${v}`}
 };
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge({...a[k]}, v) : v; return a; };
 for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); }

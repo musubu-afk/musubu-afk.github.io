@@ -96,11 +96,12 @@ async function google(mode,rewardId,expectedId){
  if(mode==='login'&&identity&&!identity.is_anonymous)throw authError();
  const state={mode,started:Date.now(),userId:identity?.id,rewardId:mode==='link'?rewardId:null,lang:window.MUSUBU_I18N.lang,region:window.MUSUBU_REGION.current};
  sessionStorage.setItem(intentKey,JSON.stringify(state));
- const options={redirectTo:location.origin+'/index.html',scopes:'openid email',skipBrowserRedirect:true};
+ const options={redirectTo:location.origin+'/index.html',scopes:'openid email',skipBrowserRedirect:true,queryParams:{prompt:'select_account'}};
  try{
   const result=mode==='link'?await db.auth.linkIdentity({provider:'google',options}):
-   await db.auth.signInWithOAuth({provider:'google',options:{...options,queryParams:{prompt:'select_account'}}});
+   await db.auth.signInWithOAuth({provider:'google',options});
   if(result.error||!result.data.url)throw result.error||authError();
+  if(account?.id!==expectedId)throw authError();
   location.assign(result.data.url);
  }catch(error){
   sessionStorage.removeItem(intentKey);

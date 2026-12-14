@@ -102,7 +102,7 @@ function makePanel({balance,hasHistory}){
   busy=true;notice='';render();
   try{await task();}
   catch(error){
-   if(['identity_already_exists','email_exists','user_already_exists'].includes(error?.code)){notice='accountConflict';if(A.account?.is_anonymous)view='login';}
+   if(['identity_already_exists','email_exists','user_already_exists'].includes(error?.code)){notice='accountConflict';rewardId=null;view=A.account?.is_anonymous?'login':'profile';}
    else if(error?.code==='otp_expired')notice='accountCodeInvalid';
    else if(error?.status===429)notice='accountTryLater';
    else notice=errorKey;
@@ -117,10 +117,11 @@ function makePanel({balance,hasHistory}){
  return {render,open(options={}){
   view='profile';notice=options.notice||'';
   if(notice==='accountConflict'&&A.account?.is_anonymous){expected=A.account.id;view='login';}
-  rewardId=options.rewardId||null;
+  rewardId=notice==='accountConflict'?null:options.rewardId||null;
   if(!dialog.open){body.replaceChildren();render();dialog.showModal();close.focus();}
   else render();
-  A.policy().then(()=>{if(dialog.open&&!busy&&view==='profile')render();});
+  // The provider policy can finish after a conflict redirect has opened the login view.
+  A.policy().then(()=>{if(dialog.open&&!busy&&(view==='profile'||view==='login'))render();});
  }};
 }
 window.MUSUBU_ACCOUNT_PANEL={makePanel,icon};

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
    const A=MUSUBU_ACCOUNT;
    window.session={id:'guest',is_anonymous:true};
    Object.defineProperty(A,'account',{get:()=>window.session});
-   Object.defineProperty(A,'currentPolicy',{get:()=>({kind:'guest',google:true})});
+   Object.defineProperty(A,'currentPolicy',{configurable:true,get:()=>({kind:'guest',google:true})});
    A.policy=async()=>A.currentPolicy;
    window.result=[];A.google=(...args)=>result.push(args);
    window.panel=MUSUBU_ACCOUNT_PANEL.makePanel({balance:()=>100,hasHistory:()=>true});
@@ -53,6 +53,17 @@ with sync_playwright() as pw:
    assert dialog.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
    dialog.locator('.coupon-account-body button').first.click()
    assert p.evaluate('result.at(-1)[0]')=='login'
+   dialog.evaluate('el=>el.close()')
+   p.evaluate('''()=>{
+    const A=MUSUBU_ACCOUNT;
+    window.allowed=false;
+    Object.defineProperty(A,'currentPolicy',{configurable:true,get:()=>({kind:'guest',google:allowed})});
+    A.policy=async()=>{await new Promise(r=>setTimeout(r,80));allowed=true;return A.currentPolicy};
+    panel.open({notice:'accountConflict',rewardId:'must-not-transfer'});
+   }''')
+   expect(dialog.locator('.account-google')).to_be_enabled()
+   dialog.locator('.account-google').click()
+   assert p.evaluate("result.at(-1)[0]==='login'&&result.at(-1)[1]===null")
    dialog.evaluate('el=>el.close()')
    for source in ['ko','ja','en']:
     if lang==source:continue

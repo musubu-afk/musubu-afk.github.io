@@ -38,3 +38,16 @@ test('station overlays follow the same cursor and use only existing track geomet
  assert.ok(after.dots.every(s=>s.fill==='#118455'));
  assert.equal(stationLayer({...leg,geometry:null},2,true).segments.length,0);
 });
+test('recover only after a gap with sustained precise evidence, never infer exit',()=>{
+ const m=ride(points);m.board(start);m.update(null);
+ m.update(sample(2,130));m.update(sample(2,133));assert.equal(m.state.current,0);
+ m.update(sample(2,137));assert.equal(m.state.arrived,true);assert.equal(m.state.exited,false);
+ m.alight();assert.equal(m.state.exited,true);m.cancel();assert.equal(m.state.exited,false);
+});
+test('poor accuracy, brief stops, wrong direction and jumps cannot recover automatically',()=>{
+ const m=ride(points);m.board(start);m.update(null);
+ for(const sec of [120,124,128])m.update(sample(2,sec,40));
+ assert.equal(m.state.current,0);m.confirmStation(1,start+130000);m.confirmStation(0);
+ assert.equal(m.state.current,1);m.update(sample(2,129));assert.equal(m.state.arrived,false);
+ m.cancel();m.confirmStation(2);assert.equal(m.state.current,-1);
+});

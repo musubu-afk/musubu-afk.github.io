@@ -74,6 +74,8 @@ export function requestKey(req) {
 // arrival from T0, nothing better exists from T. A departed or stale journey is never reused.
 export function reusable(entry, request, now, policy = DEFAULT_POLICY) {
   const leg = entry.leg;
+  // Data validity carried by the leg itself (e.g. PR #70 validUntil = leave time) always wins.
+  if (leg.validUntil && Number.isFinite(Date.parse(leg.validUntil)) && now >= Date.parse(leg.validUntil) && request.mode !== 'transit') return false;
   if (request.mode !== 'transit') return now - entry.at < policy.timeless.ttlMs;
   if (now - entry.at >= policy.transit.ttlMs) return false;
   if (leg.status === 'not_running') return Date.parse(entry.request.departAt) === Date.parse(request.departAt);
@@ -83,14 +85,34 @@ export function reusable(entry, request, now, policy = DEFAULT_POLICY) {
   return t >= t0 && t <= leave && leave > now;
 }
 
-// createRouteAdapter({provider, maxCalls, maxCallsByMode, production, policy, now})
+// In-flight sharing key. Transit uses the exact millisecond so that 09:00:00 and 09:00:40 never share
+// one search (a bus leaving at 09:00:20 suits only the first). Stored results are matched by reusable().
+const flightKey = req => req.mode !== 'transit' ? requestKey(req) : pairKey(req) + '|' + Date.parse(req.departAt || '');
+
+// A transit result whose vehicle left while the search was running (or while a caller waited on a
+// shared search) must not be used as catchable. A leave time already past when the search started is
+// the provider's own judgement (PR #70 answers such searches with recheck) and is left to it.
+function departed(leg, request, now, since) {
+  if (request.mode !== 'transit' || !TIMED.includes(leg.status)) return false;
+  const leave = Date.parse(leg.leaveAt || '');
+  return Number.isFinite(leave) && leave < now && leave >= since;
+}
+const staleLeg = (leg, request) => ({...unknownLeg(request, 'departed'), status: 'needs_refresh', refresh: true,
+  source: leg.source, queriedAt: leg.queriedAt});
+
+// createRouteAdapter({provider, service, maxCalls, maxCallsByMode, production, policy, now})
 //  provider(request, {signal}) → CourseLeg | Promise<CourseLeg>
+//  service: a PR #70 createCourseRoutes() object. Its provider is used as is (no second wrapper) and
+//    its Edge budget is the one that counts: the outer call budget is then unlimited unless given.
 //  maxCalls: hard budget per adapter (planner page). Over budget → unknown('budget'), no call.
 //  production: true refuses mock providers (mock results never reach visitors).
-export function createRouteAdapter({provider = null, maxCalls = 24, maxCallsByMode = {}, production = true,
+export function createRouteAdapter({provider = null, service = null, maxCalls, maxCallsByMode = {}, production = true,
   policy = DEFAULT_POLICY, now = () => Date.now()} = {}) {
+  if (service && typeof service.provider === 'function') provider = service.provider;
+  if (maxCalls === undefined) maxCalls = service ? Infinity : 24;
   const store = new Map(), inflight = new Map();
-  const stats = {calls: 0, hits: 0, shared: 0, blocked: 0, overBudget: 0, skipped: 0, budget: maxCalls, byMode: {}};
+  const stats = {calls: 0, hits: 0, shared: 0, blocked: 0, overBudget: 0, skipped: 0, departed: 0, budget: maxCalls, byMode: {},
+    get edge() { return service?.stats || null; }};
   const stamp = request => {
     const t = Date.parse(request.departAt || '');
     return {...request, when: request.mode !== 'transit' || !Number.isFinite(t) ? null : t <= now() + policy.transit.nowWindowMs ? 'now' : 'future'};
@@ -105,12 +127,24 @@ export function createRouteAdapter({provider = null, maxCalls = 24, maxCallsByMo
     list.push({request, leg, at: now()});
     store.set(key, list.slice(-8));
   };
-  const abortable = (promise, signal, request) => !signal ? promise : new Promise(resolve => {
-    const onAbort = () => resolve(unknownLeg(request, 'aborted'));
-    if (signal.aborted) return onAbort();
-    signal.addEventListener('abort', onAbort, {once: true});
-    promise.then(v => { signal.removeEventListener('abort', onAbort); resolve(v); });
-  });
+  // Each caller waits on the shared job through its own signal. The job itself is aborted only when
+  // every caller has gone, so one cancelled screen never cancels another caller's search.
+  function subscribe(flight, signal, request) {
+    flight.users++;
+    return new Promise(resolve => {
+      let done = false;
+      const leave = v => { if (done) return; done = true; flight.users--; resolve(v); };
+      const onAbort = () => {
+        leave(unknownLeg(request, 'aborted'));
+        if (flight.users === 0 && !flight.settled) { flight.controller.abort(); if (inflight.get(flight.key) === flight) inflight.delete(flight.key); }
+      };
+      if (signal?.aborted) return onAbort();
+      signal?.addEventListener('abort', onAbort, {once: true});
+      flight.job.then(v => { signal?.removeEventListener('abort', onAbort);
+        if (v && departed(v, request, now(), flight.startedAt)) { stats.departed++; v = staleLeg(v, request); }
+        leave(v); });
+    });
+  }
   async function get(raw, {signal} = {}) {
     if (!raw?.origin || !raw?.destination) return unknownLeg(raw, 'endpoint');
     const request = stamp(raw);
@@ -121,35 +155,40 @@ export function createRouteAdapter({provider = null, maxCalls = 24, maxCallsByMo
     if (production && provider.mock) { stats.blocked++; return unknownLeg(request, 'mock_blocked'); }
     const hit = lookup(request);
     if (hit) { stats.hits++; return rebase(hit.leg, request); }
-    const key = requestKey(request);
-    if (inflight.has(key)) { stats.shared++; return abortable(inflight.get(key), signal, request); }
+    const key = flightKey(request);
+    if (inflight.has(key)) { stats.shared++; return subscribe(inflight.get(key), signal, request); }
     const modeUsed = stats.byMode[request.mode] || 0;
     if (stats.calls >= maxCalls || (Number.isFinite(maxCallsByMode[request.mode]) && modeUsed >= maxCallsByMode[request.mode])) {
       stats.overBudget++; return unknownLeg(request, 'budget');
     }
     if (signal?.aborted) return unknownLeg(request, 'aborted');
     stats.calls++; stats.byMode[request.mode] = modeUsed + 1;
-    const job = (async () => {
+    const flight = {key, users: 0, settled: false, startedAt: now(), controller: new AbortController()};
+    flight.job = (async () => {
       try {
-        const leg = await provider(request, {signal});
+        const leg = await provider(request, {signal: flight.controller.signal});
+        if (flight.controller.signal.aborted) return unknownLeg(request, 'aborted');
         const out = leg && typeof leg === 'object' ? {...unknownLeg(request, null), ...leg, when: request.when} : unknownLeg(request, 'empty');
         if (out.status === 'unknown' && !out.reason) out.reason = 'empty';
         out.available = usable(out);
-        keep(request, out);
+        if (!departed(out, request, now(), flight.startedAt)) keep(request, out);
         return out;
       } catch (e) {
-        return unknownLeg(request, signal?.aborted || e?.name === 'AbortError' ? 'aborted' : 'error');
-      } finally { inflight.delete(key); }
+        return unknownLeg(request, flight.controller.signal.aborted || e?.name === 'AbortError' ? 'aborted' : 'error');
+      } finally { flight.settled = true; if (inflight.get(key) === flight) inflight.delete(key); }
     })();
-    inflight.set(key, job);
-    return abortable(job, signal, request);
+    inflight.set(key, flight);
+    return subscribe(flight, signal, request);
   }
-  return {get, stats, policy,
+  return {get, stats, policy, service,
     invalidate(pred) {
       for (const [k, list] of [...store]) { const rest = pred ? list.filter(e => !pred(e)) : []; if (rest.length) store.set(k, rest); else store.delete(k); }
     },
-    get remaining() { return Math.max(0, maxCalls - stats.calls); }};
+    get remaining() { return service ? service.remaining : Math.max(0, maxCalls - stats.calls); }};
 }
+
+// PR #70 hookup in one line: createRouteAdapter for a createCourseRoutes() object.
+export const courseServiceAdapter = (service, options = {}) => createRouteAdapter({...options, service});
 
 // A reused transit journey keeps its vehicle times; its searchAt and pre-departure wait follow the
 // new request. Road results keep their durations and carry no absolute times.

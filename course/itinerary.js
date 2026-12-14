@@ -172,6 +172,7 @@ export async function computeItinerary(plan, ctx, adapter, {signal = null, onPro
         departAt: cursor == null ? null : toIso(date, cursor, tz)};
       if (signal?.aborted) aborted = true;
       const leg = aborted ? {status: 'unknown', available: false, reason: 'aborted'} : await adapter.get(request, {signal});
+      if (signal?.aborted) aborted = true; // cancelled while this leg was being looked up
       const rec = {day: d, from: prev.id, to: target.id, item: entry?.uid || null, request, leg, ready: cursor, depart: null, arrive: null, wait: 0, issue: null};
       if (cursor != null && usable(leg)) {
         const timed = leg.leaveAt && leg.arriveAt;

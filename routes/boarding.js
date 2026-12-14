@@ -1,0 +1,105 @@
+import {loadSubway,boardedService,metres} from './fukuoka-subway.js?v=tf1';
+const panels=new WeakMap();
+const clock=ms=>new Date(ms+9*3600000).toISOString().slice(11,16);
+export function ride(stops){
+  const state={};
+  function cancel(){Object.assign(state,{at:null,current:-1,arrived:false,suspect:false,estimate:null});lost();}
+  function lost(){Object.assign(state,{candidate:-1,signal:false,last:null});}
+  function board(at){cancel();state.at=at;state.current=0;}
+  function alight(){if(state.at!==null){state.arrived=true;state.current=stops.length-1;}}
+  function update(p){
+    if(state.at===null||state.arrived)return;
+    if(!p||p.accuracy>45||p.at<state.at)return lost();
+    const last=state.last;
+    if(last&&p.at<=last.at)return;
+    if(last&&p.at-last.at>15000)lost();
+    if(last&&metres(last,p)>55*(p.at-last.at)/1000+p.accuracy+last.accuracy){lost();state.suspect=true;return;}
+    state.last=p;
+    const distances=stops.map(s=>metres(s,p)),d=Math.min(...distances);
+    const n=distances.indexOf(d);
+    if(d>85){state.candidate=-1;state.signal=false;return;}
+    if(state.candidate!==n){state.candidate=n;state.since=p.at;state.signal=false;return;}
+    if(p.at-state.since<3000)return;
+    if(n<state.current||n>state.current+1){state.suspect=true;state.signal=false;return;}
+    state.signal=true;state.suspect=false;state.current=n;
+    if(n===stops.length-1)alight();
+  }
+  cancel();
+  return {state,board,cancel,alight,update,lost};
+}
+export function notifyRide(route,p){
+  const list=panels.get(route)||[];
+  for(const panel of list)panel.update(p);
+  return (list.find(panel=>panel.active())||list.findLast(panel=>panel.started()))?.summary();
+}
+export function clearRides(route){for(const panel of panels.get(route)||[])panel.cancel();}
+export function boardingPanel(route,leg,lang,ticker){
+  const t=(ko,ja,en)=>lang==='ja'?ja:lang==='en'?en:ko;
+  const el=(tag,cls,text='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';return x;};
+  const names=[leg.board,...leg.stopNames,leg.alight],end=names.length-1;
+  const more=route.legs.slice(route.legs.indexOf(leg)+1).some(l=>l.mode!=='walk');
+  const root=el('li','ride-progress'),head=el('div','ride-heading',leg.label+' · '+leg.headsign);
+  const note=el('div','ride-notice'),actions=el('div','ride-actions');
+  note.setAttribute('role','status');root.append(head);
+  const model=ride(leg.checkpoints),s=model.state;
+  const group=panels.get(route)||[];panels.set(route,group);
+  const rows=names.map((name,i)=>{
+    const row=el('div','ride-row'),dot=el('span','ride-dot'),label=el(i?'span':'button','ride-name',name);
+    const tag=el(i?'span':'button','ride-tag');
+    if(!i)label.onclick=tag.onclick=()=>{if(s.at===null)board();};
+    row.append(dot,label,tag);root.append(row);return {row,tag,label};
+  });
+  const cancel=el('button','ride-cancel',t('탑승 취소','乗車取消','Cancel boarding'));
+  const exit=el('button','ride-exit',t('하차 확인','降車確認','Confirm exit'));
+  actions.append(cancel,exit);root.append(note,actions);
+  let generation=0;
+  function reset(){generation++;model.cancel();paint();}
+  cancel.onclick=reset;
+  exit.onclick=()=>{if(window.confirm(names[end]+t('에서 하차하셨나요?','で降りましたか？',' · Did you exit here?'))){model.alight();paint();}};
+  async function board(){
+    if(group.some(x=>x.active()))return;
+    const id=++generation;model.board(Date.now());paint();
+    try{
+      const data=await loadSubway();
+      if(id!==generation||s.arrived)return;
+      s.estimate=boardedService(data,leg,s.at);paint();
+    }catch{/* A missing timetable never erases a rider's confirmation. */}
+  }
+  function summary(now=Date.now()){
+    if(s.at===null)return t('출발역 이름 또는 탑승을 누르세요','出発駅名か乗車を押してください','Tap the departure station or Board');
+    if(s.arrived)return names[end]+' · '+(more?t('환승 경로를 확인하세요','乗換案内を確認','Check your transfer'):t('이후 도보 안내를 확인하세요','徒歩案内を確認','Continue with walking directions'));
+    const at=clock(s.at),next=s.current+1;
+    const parts=[t('탑승 확인 ','乗車確認 ','Boarded ')+at+' JST',t('다음 ','次 ','Next ')+names[next]];
+    if(s.suspect)parts.push(t('진행 방향·위치 재확인','方向と位置を再確認','Check direction and location'));
+    else if(!s.signal)parts.push(t('GPS 미확인','GPS 未確認','GPS unconfirmed'));
+    const e=s.estimate;
+    if(!s.suspect&&e&&e.times[next]>now)
+      parts.push(t('시간표 추정 ','時刻表推定 ','Timetable estimate ')+clock(e.times[next])+(next===end?'':' → '+clock(e.times[end])));
+    else parts.push(t('운행편·도착시각 미확인','列車・到着時刻未確認','Train and ETA unknown'));
+    return parts.join(' · ');
+  }
+  function paint(){
+    const started=s.at!==null;
+    root.dataset.started=String(started);root.dataset.arrived=String(s.arrived);
+    rows.forEach(({row,tag,label},i)=>{
+      const done=i<s.current||s.arrived,here=!done&&i===s.current;
+      row.dataset.status=done?'done':here?'current':i===end?'end':'pending';
+      if(!i){label.disabled=tag.disabled=started;}
+      tag.textContent=done?(i===end?t('도착 완료','到着済み','Arrived'):t('통과 완료','通過済み','Passed')):
+        here?(i===0?t('탑승 완료','乗車済み','Boarded'):s.signal?t('현재 역','現在駅','Current'):t('최근 확인','最終確認','Last seen')):
+        !i?t('탑승','乗車','Board'):i===end?t('하차 예정','降車予定','Exit'):t('경유 예정','途中駅','Upcoming');
+    });
+    actions.hidden=!started;exit.hidden=s.arrived;
+    note.textContent=summary();
+    for(const other of group)other.lock();
+    const container=root.closest('.travel-viewer')||root.closest('.travel-card');
+    container?.classList.toggle('ride-active',group.some(x=>x.started()));
+    const selected=group.find(x=>x.active())||group.findLast(x=>x.started());
+    container?.dispatchEvent(new CustomEvent('musubu:ride-state',{detail:selected?.summary()}));
+  }
+  group.push({active:()=>s.at!==null&&!s.arrived,started:()=>s.at!==null,summary,cancel:reset,
+    lock(){if(s.at===null)rows[0].tag.disabled=rows[0].label.disabled=group.some(x=>x.active());},
+    update(p){if(s.at!==null&&!s.arrived){model.update(p);paint();}}});
+  ticker.add(now=>{if(s.at!==null&&!s.arrived)note.textContent=summary(now);});
+  paint();return root;
+}

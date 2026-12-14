@@ -1,3 +1,4 @@
+import {notifyRide} from './boarding.js';
 export const geoOptions={enableHighAccuracy:true,timeout:12000,maximumAge:0};
 export const words=(lang,ko,ja,en)=>lang==='ja'?ja:lang==='en'?en:ko;
 export const locating=l=>words(l,'위치 확인 중…','現在地を確認中…','Locating…');
@@ -102,32 +103,19 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
   function stop(){
     epoch++;clearTimeout(timer);
     if(watch!==null)geo.clearWatch(watch);
-    watch=null;last=null;state=null;label(original);box.hidden=true;
+    if(state)notifyRide(route,null);watch=null;last=null;state=null;label(original);box.hidden=true;
     rail.replaceChildren();status.textContent='';draw(null,false);
   }
-  function stations(info){
+  dlg.addEventListener('musubu:ride-state',e=>{
+    if(watch!==null)rail.textContent=e.detail||t('상세에서 탑승 확인','詳細で乗車確認','Confirm boarding in details');
+  });
+  function stations(sample){
     if(!state.stops.length)return;
-    rail.replaceChildren();
-    const next=info.confirmed+1;
-    const expected=state.stops.find(s=>s.scheduled>=Date.now());
-    const note=document.createElement('small');
-    note.textContent=t('열차 위치 정보 없음','列車位置情報なし','No live train data')+
-      (expected?' · '+t('시간표상 다음 역 ','時刻表の次駅 ','Scheduled next ')+expected.name:'');
-    rail.append(note);
-    state.stops.forEach((s,i)=>{
-      const row=document.createElement('div'),here=i===info.here,done=i<info.confirmed;
-      const role=i===0?t('출발','出発','Start'):i===state.stops.length-1?t('하차','下車','Exit'):s.transfer?t('환승','乗換','Transfer'):'';
-      const mark=here?'GPS':done?'✓':i===next?t('다음','次','Next'):i===info.confirmed?t('최근 확인','最終確認','Last GPS'):'';
-      row.style.cssText='padding-left:5px;border-left:3px solid '+(i<=info.confirmed?'#008568':'#ced8db')+';color:'+(here?'#0057aa':done?'#007056':'#5b6972');
-      if(here){row.style.fontWeight='bold';row.style.background='#dbefff';row.setAttribute('aria-current','step');}
-      row.textContent=[i<=info.confirmed?'●':'○',mark,s.name,role].filter(Boolean).join(' ');
-      rail.append(row);
-    });
-    if(info.confirmed>0)rail.scrollTop=Math.max(0,rail.children[info.confirmed+1].offsetTop-rail.offsetTop-36);
+    rail.textContent=notifyRide(route,sample)||t('열차 위치 정보 없음 · 상세에서 탑승 확인','列車位置情報なし · 詳細で乗車確認','No live train data · confirm boarding in details');
   }
   function unknown(){
     last=null;draw(null,false);status.textContent=t('위치 미확인','位置未確認','Location unknown');
-    stations(state.uncertain());
+    state.uncertain();stations(null);
   }
   function pause(e){
     if(watch===null||locate.contains(e.target))return;
@@ -165,10 +153,9 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
         last=p;draw(p,following);
         const parts=['GPS ±'+Math.ceil(p.accuracy)+' m'];
         if(p.heading!=null)parts.push('↑ '+p.heading+'°');
-        if(info.unknown)parts.push(t('역 미확인','駅未確認','Station unconfirmed'));
         if(info.off)parts.push(t('경로 이탈 가능 · 다시 검색하세요','経路外の可能性 · 再検索してください','Possibly off route · search again'));
         if(info.meters!=null)parts.push(t('남은 거리 약 ','残り約 ','Est. remaining ')+info.meters+' m'+(info.minutes==null?'':' · '+info.minutes+t('분','分',' min')));
-        status.textContent=parts.join(' · ');stations(info);
+        status.textContent=parts.join(' · ');stations(p);
       },error,geoOptions);
     }catch{stop();window.alert(retry(lang));}
   };

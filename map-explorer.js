@@ -38,11 +38,11 @@ L.DomEvent.disableClickPropagation(card);L.DomEvent.disableScrollPropagation(car
 const name=p=>(p.shop_id?I.shopView(p):X.view(p));
 const thumbnails={"assets/nonsan-photos/final-donam-226595.jpg":"assets/map-thumbs/final-donam-226595.webp",'assets/donam-seowon.jpg':'assets/map-thumbs/donam-seowon.webp','assets/tapjeongho.jpg':'assets/map-thumbs/tapjeongho.webp','assets/ohori.png':'assets/map-thumbs/ohori.webp','assets/yufuin.png':'assets/map-thumbs/yufuin.webp'};
 const image=p=>{const src=M.image(p,document.querySelector('#story-'+p.story_key+' .story-photo')?.getAttribute('src'));return thumbnails[src]||src;};
-const kind=p=>p.kind==='official'?'m4Official':p.kind==='resident'?'m4Resident':'m4Other';
+const kind=p=>p.shop_id?window.MUSUBU_PHASE_THREE_MODEL.origin(p):p.kind==='official'?'m4Official':p.kind==='resident'?'m4Resident':'m4Other';
 const colour=p=>({blue:'#2974bb',green:'#18835d',orange:'#d18423',pink:'#cc477b',purple:'#7952b3',red:'#c54848'}[p.wiki?.pin_color||p.pin_color]||(p.kind==='official'?'#2974bb':p.kind==='resident'?'#18835d':'#d18423'));
 const glyph=p=>({history:'▥',nature:'♧',walk:'♧',local:'✦',meal:'♨',dessert:'☕',gift:'◇',stay:'⌂'}[D.group(p)]||'•');
 function items(){return D.allPlaces().filter(p=>p.region===window.MUSUBU_REGION.current&&M.valid(p)&&D.matches(p));}
-function icon(p,small,on){
+function markerContent(p,small=false,on=false){
  const outer=make('div','m4-marker'+(small?' m4-small':'')+(on?' m4-selected':''));outer.style.setProperty('--pin',colour(p));
  const fallback=make('span','m4-fallback',glyph(p));outer.append(fallback);
  const src=image(p);
@@ -50,6 +50,10 @@ function icon(p,small,on){
   const photo=make('img');photo.src=src;photo.alt='';photo.width=48;photo.height=48;photo.loading='lazy';photo.decoding='async';photo.onerror=()=>{failedImages.add(src);photo.remove();};outer.append(photo);
  }
  if(!small)outer.append(make('span','m4-badge',glyph(p)));
+ return outer;
+}
+function icon(p,small,on){
+ const outer=markerContent(p,small,on);
  return L.divIcon({className:'m4-pin',html:outer,iconSize:[small?28:52,small?28:52],iconAnchor:[small?14:26,small?14:26]});
 }
 function clearSelection(focus){const old=selected;selected=null;card.hidden=true;$('mapPreview').hidden=true;paint();if(focus&&old)entries.get(M.key(old))?.marker.getElement()?.focus();}
@@ -62,11 +66,14 @@ function select(p,pan=false){
 }
 function showCard(){
  if(!selected)return;
- const p=selected,v=name(p),src=image(p);save.disabled=false;save.setAttribute('aria-pressed',String(D.favorite(p)));save.setAttribute('aria-label',v.name+' · '+t(D.favorite(p)?'favoriteSaved':'favoriteAdd'));card.hidden=false;cover.hidden=!src||failedImages.has(src);
+ fillCard(selected,{save,card,cover,title,category,stats,reason,detail,route});
+}
+function fillCard(p,{save,card,cover,title,category,stats,reason,detail,route}){
+ const v=name(p),src=image(p);save.disabled=false;save.setAttribute('aria-pressed',String(D.favorite(p)));save.setAttribute('aria-label',v.name+' · '+t(D.favorite(p)?'favoriteSaved':'favoriteAdd'));card.hidden=false;cover.hidden=!src||failedImages.has(src);
  if(!cover.hidden&&cover.getAttribute('src')!==src)cover.src=src;
  cover.onerror=()=>{failedImages.add(src);cover.hidden=true;card.classList.add('m4-no-photo');};
  card.classList.toggle('m4-no-photo',cover.hidden);title.textContent=v.name;
- category.textContent=t(D.listCategories().find(([id])=>id===D.group(p))?.[1]||'phaseExperience')+' · '+t(kind(p))+(p.is_example?' · '+t('mapExample'):p.is_demo?' · '+t('phaseDemoShop'):'');
+ category.textContent=t(({meal:'category_meal',dessert:'category_dessert',stay:'category_stay',gift:'category_gift'})[p.category]||(p.category&&window.MUSUBU_LOCALES[I.lang]?.['mapCategory_'+p.category]?'mapCategory_'+p.category:D.listCategories().find(([id])=>id===D.group(p))?.[1]||'mapCategory_other'))+' · '+t(kind(p))+(p.is_example?' · '+t('mapExample'):p.is_demo?' · '+t('phaseDemoShop'):'');
  const metric=D.metrics(p);stats.textContent=metric.count?'★ '+metric.rating.toFixed(1)+' ('+metric.count+')':t('noStats');
  if(position)stats.textContent+=' · '+t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)});
  reason.textContent=[v.description||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||(p.shop_id&&p.reference_photo?t('referencePhoto'):'')].filter(Boolean).join(' ');reason.hidden=!reason.textContent;
@@ -74,7 +81,24 @@ function showCard(){
  if(p.shop_id||p.is_example||p.is_demo){route.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.latitude+','+p.longitude);route.target='_blank';}else{route.href='#musubu-directions';route.removeAttribute('target');}
  route.title=p.is_demo?t('p2DemoRoute'):t('p2Directions');
 }
-route.onclick=e=>{if(!selected||selected.shop_id||selected.is_example||selected.is_demo)return;e.preventDefault();const p=selected;setFull(false);card.hidden=true;window.MUSUBU_OPEN_INTERNAL_DIRECTIONS?.(p);};
+function routeCard(p,href,dismiss){
+ const box=card.cloneNode(true);
+ box.removeAttribute('aria-labelledby');box.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+ const get=sel=>box.querySelector(sel);
+ const fields={card:box,save:get('.m4-save'),cover:get('.m4-cover'),title:get('h3'),
+   category:get('.m4-category'),stats:get('.m4-stats'),reason:get('.m4-reason'),
+   detail:get('.m4-card-actions button'),route:get('.m4-card-actions a')};
+ const render=()=>fillCard(p,fields);
+ render();
+ fields.save.onclick=async()=>{await D.toggle(p,fields.save);render();};
+ fields.detail.onclick=()=>window.open(href,'_blank','noopener,noreferrer');
+ fields.route.onclick=e=>{e.preventDefault();dismiss();window.MUSUBU_OPEN_INTERNAL_DIRECTIONS?.(p);};
+ const x=get('.m4-close');x.onclick=dismiss;x.setAttribute('aria-label',t('mapClose'));
+ for(const event of ['click','pointerdown','mousedown','touchstart','wheel','dblclick'])box.addEventListener(event,e=>e.stopPropagation());
+ return box;
+}
+window.MUSUBU_MAP_PREVIEW={markerContent,routeCard};
+route.onclick=e=>{if(!selected||selected.is_example||selected.is_demo)return;e.preventDefault();const p=selected;setFull(false);card.hidden=true;window.MUSUBU_OPEN_INTERNAL_DIRECTIONS?.(p);};
 detail.onclick=()=>{if(!selected)return;const p=selected;setFull(false);D.open(p);card.hidden=true;};
 function paint(){
  if(X.picking){layer.clearLayers();entries.clear();card.hidden=true;return;}

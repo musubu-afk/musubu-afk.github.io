@@ -437,3 +437,26 @@ export const SUBWAY_SOURCES = [
   { label: 'BODIK 福岡市地下鉄駅一覧 (CC BY)', url: 'https://data.bodik.jp/' },
   { label: '国土数値情報 鉄道データ N02 (国土交通省, CC BY 4.0) を加工して作成', url: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html' },
 ];
+
+// A tap is reliable evidence of intent, not a train identifier. Search the
+// service day on both sides of midnight and reject ambiguous departures.
+export function boardedService(data,leg,at){
+  const stations=[leg.boardStation,...leg.stopStations,leg.alightStation];
+  const candidates=[];
+  for(const date of [jstDate(at-DAY*1000),jstDate(at)]){
+    const day=dayType(data,date);
+    if(!day.type||day.reference)continue;
+    const base=serviceMidnight(date);
+    for(const trip of model(data).trips[day.type]||[]){
+      const i=trip.s.indexOf(stations[0]),end=i+stations.length-1;
+      if(i<0||!stations.every((s,j)=>s===trip.s[i+j]))continue;
+      const lines=[...new Set(trip.lines.slice(i,end))];
+      if(lines.join()!==leg.lines.join()||lines.some(l=>day.unavailable.has(l)))continue;
+      const departure=base+trip.dep[i]*1000;
+      if(Math.abs(at-departure)>90000)continue;
+      const times=stations.map((_,j)=>base+trip.arr[i+j]*1000);
+      if(times.every(Number.isFinite)&&times.at(-1)>at)candidates.push({departure,times});
+    }
+  }
+  return candidates.length===1?candidates[0]:null;
+}

@@ -102,6 +102,14 @@ export function placePopup(canvas,spec,t){
   const el=(tag,cls,text)=>{const item=document.createElement(tag);item.className=cls;if(text)item.textContent=text;return item;};
   closePlacePopup(canvas);
   if(spec.kind==='stop')return null;
+  if(spec.kind==='poi'&&spec.place&&spec.detail?.href&&window.MUSUBU_MAP_PREVIEW){
+    const pin=[...canvas.querySelectorAll('.journey-poi-marker')].find(n=>n.dataset.key===spec.key);
+    pin?.setAttribute('aria-pressed','true');
+    const dismiss=()=>{panel.remove();pin?.removeAttribute('aria-pressed');activeCards.delete(canvas);};
+    const panel=window.MUSUBU_MAP_PREVIEW.routeCard(spec.place,spec.detail.href,dismiss);
+    panel.classList.add('journey-rich-card');canvas.append(panel);
+    const handle={close:dismiss};activeCards.set(canvas,handle);return handle;
+  }
   const box=el('section','m4-card journey-pin-popup journey-place-popup'),body=el('div','m4-copy');
   const close=el('button','journey-place-close','×');close.type='button';close.setAttribute('aria-label',t('close'));
   close.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';

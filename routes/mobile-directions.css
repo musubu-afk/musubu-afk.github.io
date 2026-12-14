@@ -118,7 +118,7 @@
  .journey-three .travel-canvas .journey-pin-wrap:is(.start,.end)>i{border-radius:50%;transform:none}
  .journey-three>.journey-search{display:block;grid-row:3;max-height:40dvh;padding:3px 12px;overflow:auto}
  .journey-three:is([data-mobile-page=list],[data-mobile-page=detail]):not(.journey-mobile-edit)>.journey-search{display:none}
- .route-planner :is(.journey-toll-option,.travel-dropdown-head,.travel-endpoints [data-action=locate],.travel-endpoints [data-action=search]){display:none!important}
+ .route-planner :is(.journey-toll-option,.travel-dropdown-head,.travel-endpoints [data-action=search]){display:none!important}
  .journey-three:not(.journey-mobile-edit) .route-viewer-form>.route-search{display:none!important}
  .route-planner .journey-time-when input{box-sizing:border-box;min-width:0;width:100%}
  .route-planner .journey-time-choice>button{min-height:44px}
@@ -244,3 +244,69 @@
 .journey-independent-walk{position:absolute;z-index:3;top:10px;left:10px;max-width:calc(100% - 76px);padding:6px 9px;background:#fffffff5;border-radius:8px;color:#224a36;font-size:11px}
 .journey-independent-walk strong,.journey-independent-walk small{display:block}
 .journey-independent-walk a{margin-inline-end:6px;color:inherit}
+
+/* Keep a single arrow slot outside three equally sized buttons. */
+.route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes{
+ display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;
+ grid-auto-columns:calc((100% - 12px)/4)!important;gap:4px!important;
+ mask-image:none!important;-webkit-mask-image:none!important;padding:0!important;
+ overflow:hidden!important;scroll-padding:0;overscroll-behavior-x:contain;
+}
+.route-planner .travel-mode-bar>.travel-modes>button[data-mode]{
+ box-sizing:border-box;min-width:0!important;max-width:none!important;width:100%;
+ display:flex;align-items:center;justify-content:center;gap:4px;
+ height:48px!important;min-height:48px!important;padding:2px!important;
+ font-size:clamp(11px,1.4vw,14px);font-weight:650;white-space:nowrap;
+}
+.route-planner .travel-mode-bar>.travel-modes>button[data-mode] svg{width:19px;height:19px;flex:none}
+@media(max-width:850px){
+ .route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes{
+  grid-auto-columns:calc((100% - 8px)/3)!important;touch-action:pan-y;user-select:none;
+ }
+ .route-planner .travel-mode-bar>.travel-modes>button[data-mode]{flex-direction:column;gap:2px;font-size:12px;line-height:1.2}
+ .route-planner .travel-mode-bar.travel-mode-scroll>button.travel-mode-chevron{width:30px;flex-basis:30px}
+}
+@media(prefers-reduced-motion:reduce){.route-planner .travel-mode-bar>.travel-modes{scroll-behavior:auto!important}}
+.route-planner .travel-endpoints>label>button[data-action=locate]{display:grid!important;flex-shrink:0;cursor:pointer}
+.route-planner .travel-endpoints>label>button[data-fixed=true]{color:#1263cb;background:#eaf4ff}
+.route-planner .travel-endpoints>label>button[aria-busy=true]{color:#1263cb;outline:2px dashed currentColor}
+.journey-bike-fee .bike-inline-info{display:inline-flex;align-items:center;gap:4px;font-weight:650}
+.journey-bike-fee .bike-inline-info>button{flex:none;margin:0}
+.journey-timeline>li.ride-progress{
+ display:block!important;position:relative;list-style:none;min-width:0;grid-column:1/-1;
+ margin:8px 0 12px;padding:12px 10px!important;border:1px solid #d2e2de;
+ border-radius:14px;background:#fff;color:#173831;font-size:13px;line-height:1.4;
+}
+.journey-timeline>li.ride-progress::before,.journey-timeline>li.ride-progress::after{display:none!important}
+.ride-heading{font-weight:750;overflow-wrap:anywhere;margin-bottom:5px}
+.ride-row{display:grid;align-items:center;position:relative;grid-template-columns:18px minmax(0,1fr) auto;gap:7px;min-height:44px}
+.ride-row:has(+.ride-row)::before{content:"";position:absolute;left:8px;top:50%;height:100%;width:3px;background:#cdd5d4}
+.ride-row[data-status=done]:has(+.ride-row)::before{background:#118455}
+.ride-row[data-status=current]:has(+.ride-row)::before{background:#1263cb}
+.ride-row .ride-dot{justify-self:center;position:relative;box-sizing:border-box;display:block;width:16px;height:16px;border:2px solid #95a4a4;border-radius:50%;background:#fff}
+.ride-row[data-status=end] .ride-dot{border-color:#118455}
+.ride-row[data-status=current] .ride-dot{background:#1263cb;border-color:#1263cb}
+.ride-row[data-status=done] .ride-dot{background:#118455;border-color:#118455}
+.ride-progress .ride-name,.ride-progress .ride-tag{font:inherit;overflow-wrap:anywhere;text-align:left;padding:0;border:0;min-width:0;opacity:1;color:#536561;background:none}
+.ride-progress button.ride-name{font-weight:700;color:#133e68;white-space:normal}
+.ride-progress .ride-tag{font-size:12px;font-weight:650}
+.ride-progress button.ride-tag:enabled,.ride-progress .ride-actions .ride-exit{padding:7px 10px;background:#1263cb;border-radius:10px;color:white}
+.ride-progress [data-status=current] :is(.ride-name,.ride-tag){color:#1263cb;font-weight:750}
+.ride-progress [data-status=done] :is(.ride-name,.ride-tag){color:#087647}
+.ride-progress .ride-notice{font-size:12px;color:#334e59;padding:8px;border:1px dashed #90aaba;border-radius:8px;background:#f4f9fc}
+.ride-actions:not([hidden]){display:flex;gap:6px;justify-content:space-between;margin-top:7px}
+.ride-progress .ride-actions button{font-size:12px;padding:6px;border:none;background:#eef3f4;border-radius:8px;color:#264344}
+.ride-active :is(.journey-estimated-arrival,.journey-dep-box,.mobile-stop-time,.mobile-planned-board){display:none!important}
+.journey-bike-share-details>summary{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;list-style:none}
+.share-info-icon{box-sizing:border-box;display:inline-grid;place-items:center;width:17px;height:17px;border:1.5px solid;border-radius:50%;font:700 12px/1 system-ui}
+.travel-canvas button.journey-poi-marker.poi{border:0;background:none;overflow:visible;padding:0;box-shadow:none}
+.journey-poi-marker.poi .m4-marker{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.69);box-sizing:border-box}
+.journey-poi-marker.poi[aria-pressed=true] .m4-marker{transform:translate(-50%,-50%) scale(.82);box-shadow:0 0 0 3px white,0 0 0 7px #176446}
+.journey-poi-marker.poi .m4-marker>img{position:absolute;inset:2px;width:42px!important;max-width:none!important;height:42px!important;object-fit:cover;border-radius:50%}
+.travel-canvas .m4-card.journey-rich-card{position:absolute;z-index:1200;left:12px;bottom:78px;width:min(385px,calc(100% - 78px));max-height:max(95px,calc(100% - 92px));overflow:auto;box-sizing:border-box}
+.shop-directions{width:min(530px,95vw);max-height:90dvh;border:none;border-radius:18px;padding:16px;color:#203e33;background:white;overflow:auto}
+.shop-directions>button:first-child{float:right;padding:8px;border-radius:12px;background:#ecf4f3;border:0}
+.shop-directions::backdrop{background:#112e3966}
+
+.travel-viewer:has(.journey-rich-card) .location-progress{max-height:76px;overflow:auto}
+.ride-progress button:disabled{-webkit-text-fill-color:currentColor;opacity:1!important}

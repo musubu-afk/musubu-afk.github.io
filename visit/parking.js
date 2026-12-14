@@ -46,8 +46,9 @@ const data={
    // matches OSM way 180240810 (amenity=parking, fee=yes); lat/lng is that polygon's centroid, checked 2026-12-06.
    lot(w('오호리공원 유료주차장','大濠公園有料駐車場','Ohori Park paid parking'),'福岡県福岡市中央区大濠公園1','paid',{lat:33.5894868,lng:130.3764215,osmWay:180240810,carAccess:true,
     location:w('공원 북쪽','公園北側','North side of the park'),
-    hours:w('5~9월 05:00~23:00 · 10~4월 07:00~23:00 (영업시간 외 입출고 불가) · 보통차 104대','5月〜9月 5:00〜23:00・10月〜4月 7:00〜23:00（営業時間外の入出庫不可）・普通車104台','May–Sep 5:00–23:00, Oct–Apr 7:00–23:00 (no entry or exit outside these hours) · 104 cars'),
-    detailsUrl:'https://www.ohorikouen.jp/access/index.html',accessible:'yes',feeDetail:w('승용차 첫 2시간 220엔 · 이후 30분당 170엔','普通車 最初2時間220円・以降30分170円','Cars: ¥220 for first 2 hours, then ¥170/30 min')})],
+    hours:w(['5~9월 05:00~23:00','10~4월 07:00~23:00','영업시간 외 입출고 불가'],['5月〜9月 5:00〜23:00','10月〜4月 7:00〜23:00','営業時間外の入出庫不可'],['May–Sep 05:00–23:00','Oct–Apr 07:00–23:00','No entry or exit outside these hours']),
+    capacity:w('승용차 104대','普通車104台','104 cars'),
+    detailsUrl:'https://www.ohorikouen.jp/access/index.html',accessible:'yes',feeDetail:w(['승용차 첫 2시간 220엔','이후 30분당 170엔'],['普通車 最初2時間220円','以降30分毎170円'],['Cars: ¥220 for first 2 hours','Then ¥170 per 30 min'])})],
   sources:[ref('https://www.ohorikouen.jp/access/index.html',['parking:fee','parkingLots','parkingLots:location','parkingLots:hours','parkingLots:capacity']),ref('https://www.openstreetmap.org/way/180240810',['parkingLots:coordinates']),ref('https://search.ipos-land.jp/p/detailp.aspx?id=M29029351',['parking:accessible','parkingLots:address'])]
  },
  '15450b80-c5a8-404f-9a23-3fd57acedae0':{
@@ -69,3 +70,15 @@ export function parkingSummary(info){
  return keys;
 }
 export function lotFeeKey(lot){return lot.fee==='free'?'parkingFree':lot.fee==='paid'?'parkingPaid':null;}
+
+
+// Structured parking facts are shared by the visit panel and both types of map card.
+export function parkingFacts(lot,t,lang){
+  const fee=lotFeeKey(lot);
+  return [
+    [t('parkingFeeFact'),lot.feeDetail?.[lang]||(fee?t(fee):null)],
+    [t('parkingHoursFact'),lot.hours?.[lang]],
+    [t('parkingCapacityFact'),lot.capacity?.[lang]],
+    [t('parkingFacilitiesFact'),lot.accessible==='yes'?t('parkingAccessible'):null]
+  ].filter(([,value])=>value).map(([label,value])=>({label,lines:[value].flat()}));
+}

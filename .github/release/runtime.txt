@@ -172,6 +172,7 @@ routes/bike-rules.js
 routes/bike-segments.js
 routes/bike-status.js
 routes/bike.js
+routes/boarding.js
 routes/bus-gtfs.js
 routes/bus-reference.js
 routes/bus-route.js
@@ -198,6 +199,7 @@ routes/labels.js
 routes/landmarks.js
 routes/link-bar.js
 routes/live-arrivals.js
+routes/location.js
 routes/map-check.js
 routes/map-controls.js
 routes/map-provider.js

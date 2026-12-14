@@ -362,6 +362,16 @@ document.addEventListener('musubu:languagechange',()=>{
 });
 window.MUSUBU_OPEN_INTERNAL_DIRECTIONS=place=>{
   const X=window.MUSUBU_EXPLORE;if(!place||!X||place.is_example||place.is_demo)return false;
+  if(place.shop_id){
+    if(!window.MUSUBU_PHASE_THREE_MODEL.recommendable(place))return false;
+    const sheet=document.createElement('dialog'),close=document.createElement('button'),title=document.createElement('h3');
+    sheet.className='shop-directions';close.type='button';close.textContent=window.MUSUBU_I18N.t('mapClose');
+    close.onclick=()=>sheet.close();title.textContent=window.MUSUBU_I18N.shopView(place).name;
+    sheet.append(close,title);document.body.append(sheet);
+    const dispose=mountRoutes(sheet,place,window.MUSUBU_I18N.lang);
+    if(!dispose){sheet.remove();return false;}
+    sheet.addEventListener('close',()=>{dispose();sheet.remove();},{once:true});sheet.showModal();return true;
+  }
   if(!dialog.open||X.selected?.id!==place.id){X.choose(place);X.openDetail();}
   queueMicrotask(()=>{
     if(!dialog.open||X.selected?.id!==place.id)return;

@@ -1,6 +1,7 @@
-# 여행 코스 플래너 — 통합 안내 (PHASE 03-B)
+# 여행 코스 플래너 — 통합 안내 (PHASE 03-C)
 
-- 기준: 03-A 커밋 2ed1a59(PR #68, 미병합) 위에 03-B 커밋을 더한 브랜치 `claude/travel-course-advanced`.
+- 기준: 03-B 커밋 8d307c6(PR #69, 미병합) 위에 03-C 커밋을 더한 브랜치 `claude/course-final-ux`. 03-A·03-B 작업을 모두 포함한다.
+- 03-C: 여행 코스 홈(시안 A·B)과 5개 기능(추천·산책·랜덤 돌림판·나만의 여행 코스·사용자 추천 코스), PR #70 코스 서비스 연결 검증, 장소 동일성·교통 캐시 오류 수정, Leaflet 지도 어댑터. 자세한 내용은 [8장](#8-phase-03-c)을 본다.
 - 이 브랜치는 `course/` 아래 파일만 바꾼다. 기존 파일(`index.html`, `screens.js`, `routes/`, `visit/`, `i18n.js`, `shops.js`, `tests/`, Supabase DB·Edge Function, Pages/Actions)은 바꾸지 않았다.
 - **현재 상태: 실제 길찾기 엔진이 연결되지 않았다.** 미리보기는 교통 시간을 「알 수 없음」 또는 시험 데이터(TEST 표시)로만 보여 준다. 엔진 연결(4-1) 전에는 운영용 일정 자동 생성이 완성되었다고 볼 수 없다.
 
@@ -27,8 +28,13 @@
 | `storage.js` | `localStorage` 저장, v1→v2 이전, 손상 항목, 내보내기·가져오기 | 확장 |
 | `labels.js` | 한국어·일본어·영어 | `more` 묶음 추가 |
 | `interface.js`, `course.css` | 모바일 우선 UI(요약·확인할 점·일정/지도/비용 탭, PC 2단) | 재작성 |
-| `index.html` | 독립 미리보기(`noindex`, 스냅샷, Supabase 키 없음, `?test=1`일 때만 시험 데이터) | 캐시 태그 `c3` |
-| `tests/` | `node --test course/tests/*.test.mjs`(69개), 브라우저 점검 `tests/preview-check.mjs` | p0·fixes·p2 추가 |
+| `index.html` | 독립 미리보기(`noindex`, 스냅샷, Supabase 키 없음, `?test=1`일 때만 시험 데이터) | 캐시 태그 `c4`, `?hub=b`, `?screen=`, `?map=leaflet`, `?engine=pr70` |
+| `features-ui.js` | **03-C** 홈(시안 A·B)·산책·돌림판·나만의 코스 시작·장소 검색·사용자 추천 코스 화면 | 신규 |
+| `walk.js` | **03-C** 산책 후보(직선거리는 선정에만)·계획·확인된 도보 합계 | 신규 |
+| `roulette.js` | **03-C** 돌림판 후보·균등 선택·착지 각도·다녀온 곳(브라우저 저장) | 신규 |
+| `community.js` | **03-C** 사용자 추천 코스 화이트리스트·가져오기·공유 초안(로컬) | 신규 |
+| `integration/leaflet-map.js` | **03-C** 기존 Leaflet 지도에 번호 마커·선택 강조·실제 형상 선만 | 신규 |
+| `tests/` | `node --test course/tests/*.test.mjs`(99개), 브라우저 점검 `tests/preview-check.mjs`(228개), PR #70 결합 시나리오 `tests/integration70.mjs` | p0c·p1c·map 추가 |
 
 기존 코드 참조는 읽기 전용 import 세 곳뿐이다(`tests/support.test.mjs`가 검사).
 - `../visit/planning.js?v=journey-poi1`, `../visit/catalog.js?v=fukuoka-access1`, `../../routes/landmarks.js?v=air1`
@@ -107,6 +113,20 @@ serviceDate, validUntil, queriedAt, realtime, running, refresh, reason
 ## 4. 통합 절차(제안 — 승인 후 별도 PR)
 
 ### 4-1. 길찾기 엔진 연결
+
+**PR #70 병합 후(권장, 03-C에서 결합 검증 완료)** — 코스 서비스 하나를 그대로 넘긴다. 바깥 예산·캐시를 한 겹 더 두지 않는다.
+```js
+import {mountCoursePlanner} from './course/interface.js?v=c4';
+import {createCourseRoutes} from './routes/course-service.js?v=<태그>';
+const routes = createCourseRoutes({account: window.MUSUBU_ACCOUNT, maxCalls: 6}); // 화면(편집 세션)마다 하나
+const planner = mountCoursePlanner(el, {routes, /* 아래 옵션 동일 */});
+// 내부: courseServiceAdapter(routes) = createRouteAdapter({provider: routes.provider, maxCalls: Infinity}),
+//       adapter.stats.edge === routes.stats, adapter.remaining === routes.remaining
+```
+- COURSE.md 「03-B 연결」(`options.provider = routes.provider`)과 같은 결과이며, 03-C는 Edge 예산을 `routes` 하나로만 센다.
+- 03-C 어댑터 보완: 대중교통 캐시 키는 초 단위 출발 시각(같은 분의 다른 초를 공유하지 않음), 검색 중 출발해 버린 차량은 공유·저장하지 않고 `needs_refresh`, 한 호출자의 취소는 다른 호출자에 영향 없음(모두 취소될 때만 요청 중단), `leg.validUntil`이 있으면 그 시각까지만 재사용.
+
+**PR #70 없이(03-B 방식)**
 ```js
 // course/ 밖 파일(승인 필요)에서
 import {mountCoursePlanner} from './course/interface.js?v=c3';
@@ -127,21 +147,25 @@ const planner = mountCoursePlanner(el, {
   onOpenShop: (id, kind) => {/* 실제 가맹점 상세 */}
 });
 ```
-- 반환 객체: `state`, `adapter`, `ctx`, `setLanguage(lang)`, `refreshPlaces()`, `create`, `update`, `destroy()`.
+- 반환 객체: `state`, `adapter`, `ctx`, `go(screen)`, `setLanguage(lang)`, `refreshPlaces()`, `create`, `update`, `destroy()`.
+- 03-C 옵션: `hub: 'a'|'b'`(최종 시안 선택 후 고정, `designSwitch`는 검토용이므로 운영에서 끈다), `screen`(첫 화면, 기본 `hub`), `communityCourses`(배열 또는 함수, 8-4), `locate({region})`(「현재 위치」 버튼을 눌렀을 때만 호출. 없으면 `navigator.geolocation`을 그때 1회), `pickPoint({region})`, `visitedStore`.
 
 ### 4-2. 신규 장소 자동 반영
 - `createContext(source)`의 `source`가 함수이면 `ctx.refresh()` 때마다 다시 읽는다. 플래너는 코스를 만들 때와 저장한 코스를 열 때 `refresh()`를 부른다.
 - 장소 목록이 바뀌는 시점(Supabase 재조회, Realtime 등)에 `planner.refreshPlaces()`를 부르면 화면도 갱신된다.
 - 등록 조건(`places.js` `eligibility`): status가 있으면 `approved`(스냅샷처럼 승인 행만 받은 경우 status 생략 허용), 활성, 예시 아님, 공식 또는 주민 등록(주민 등록은 `includeUserPlaces`일 때만), 지역 nonsan/fukuoka, 좌표 있음(없으면 `unroutable`로 분리하고 추천하지 않음).
-- 중복(25 m 이내, 또는 300 m 이내 + 이름이 같음)은 공식을 먼저, 그다음 오래된 행을 남긴다. 저장된 코스가 병합된 id를 가리키면 남은 장소로 연결된다.
+- 중복은 (1) 같은 id, (2) 데이터에 기록된 관계(`same_place_id`·`duplicate_of`·`same_as`), (3) 300 m 이내 + 한·일·영·원어 이름 중 하나가 같음(정규화 2자 이상)일 때만 병합한다. 거리만으로는 병합하지 않으며(03-C), 25 m 이내의 서로 다른 이름은 `nearby` 목록으로만 알려 검토하게 한다. 병합 시 공식을 먼저, 그다음 오래된 행을 남긴다. 저장된 코스가 병합된 id를 가리키면 남은 장소로 연결된다.
 - 코드·DB 변경 없이 운영 DB에 승인된 새 장소가 다음 조회부터 후보가 된다. `author_id`·방문자 필드는 읽지 않는다.
 
 ### 4-3. 홈 메뉴
+- 여행 코스 화면은 자체 홈(5개 기능)에서 시작한다. 사이트 메뉴는 이 화면 하나만 연다.
 - `index.html`·`screens.js`는 공통 파일이라 바꾸지 않았다. 메뉴 항목 하나(기존 `data-screen` 규칙)와 화면 컨테이너 하나를 추가하고, 화면이 처음 열릴 때 4-1을 실행한다(지연 로드).
-- CSS는 `course/course.css?v=c3`. 모든 규칙이 `.course-planner` 안이다. 기본 요소 규칙은 `:where()`로 특이도를 낮춰 기존 사이트 스타일과 다투지 않는다.
+- CSS는 `course/course.css?v=c4`. 모든 규칙이 `.course-planner` 안이다. 기본 요소 규칙은 `:where()`로 특이도를 낮춰 기존 사이트 스타일과 다투지 않는다.
 
 ### 4-4. 지도
-- `mountMap`이 없으면 번호 핀 개요(타일·선 없음)만 그린다. 통합 시 기존 지도 객체를 재사용해 마커를 놓는다. 선은 `CourseLeg.geometry`가 있을 때만, 직선 연결 금지.
+- `mountMap`이 없으면 번호 핀 개요(타일·선 없음)만 그린다.
+- 03-C `integration/leaflet-map.js`: `mountMap: createLeafletCourseMap({L: window.L, map: <기존 지도 객체>})` — 기존 지도에는 레이어 묶음 하나만 더하고 닫을 때 지운다(지도·타일 새로 만들지 않음). 코스 패널 안에 따로 그리려면 `tiles: {url, attribution, maxZoom}`에 `map-config.js`의 현재 값을 넘긴다. 마커 CSS는 `LEAFLET_COURSE_CSS`.
+- 선은 `CourseLeg.geometry`(`[[lat,lng],…]`, 엔진 형상)가 있을 때만 그린다(`routeLines`). 현재 PR #70 `provider`는 형상을 주지 않으므로 선이 없다. 형상을 넘기려면 PR #70 쪽에서 `geometry`를 CourseLeg에 담는 변경이 필요하다(공통 파일 → 별도 승인).
 - `pickPoint`가 없으면 「지도에서 선택」 버튼을 숨긴다. 현재 위치 권한은 자동으로 묻지 않는다.
 
 ### 4-5. 다국어
@@ -152,6 +176,7 @@ const planner = mountCoursePlanner(el, {
 - 지금은 `localStorage`만 쓴다: `musubu.course.v1.index`, `.plan.<id>`, `.draft`. 계획 버전 2(`PLAN_VERSION`), 버전 없는 저장본은 1로 보고 이전한다. 더 새로운 버전은 거부한다.
 - 저장 대상은 계획 입력뿐(`sanitizePlan` 화이트리스트: 장소 id, 사용자 지점 ≤10개, 비용 입력 등). 교통 응답·시각·운임·위치 기록은 저장하지 않는다.
 - 계정 저장이 필요하면 `courses(id uuid, owner uuid, plan jsonb, created_at, updated_at)` + 소유자만 읽기/쓰기 RLS를 제안한다. 운영 DB 변경은 별도 승인 후.
+- 03-C 추가 키: `musubu.course.v1.visited`(돌림판 「다녀왔어요」, 장소 id 최대 500개). 계획에 `kind`(recommend/walk/custom), `from`(사용자 추천 코스 id), `options.walk`, 방문 항목 `stayBasis:'walk'`가 저장된다.
 
 ## 5. 데이터 원칙
 - 정류지는 등록·승인된 장소만. 유후인은 근교라 꼭 갈 곳으로 고른 경우만.
@@ -162,7 +187,7 @@ const planner = mountCoursePlanner(el, {
 - 일출·일몰은 천문 계산값(지형·날씨 미반영)이다. 탄소 수치는 근거가 없어 표시하지 않는다.
 
 ## 6. 최종 통합 테스트(통합 PR에서)
-1. `node --test tests/*.test.mjs routes/*.test.mjs`, `node --test tests/*.test.cjs`, `node --test course/tests/*.test.mjs`.
+1. `node --test tests/*.test.mjs routes/*.test.mjs`, `node --test tests/*.test.cjs`, `node --test course/tests/*.test.mjs`, `node course/tests/integration70.mjs`(PR #70 결합 트리), `node tools/transit/check-course.mjs <checkout>`.
 2. 실제 엔진으로 논산 자동차(ORS) 2구간: 시간 계산, 머무는 시간 변경 시 추가 호출 0회.
 3. 논산 대중교통 1구간: `provider`/`needs_refresh`, 운임 확인/미확인 분리, 같은 15분 안 다른 버스가 섞이지 않음.
 4. 후쿠오카 지하철 1구간: `scheduled`, JST 시각.
@@ -178,4 +203,76 @@ const planner = mountCoursePlanner(el, {
 | `routes/landmarks.js` id | 랜드마크 id 변경 | `data/anchors.js` 갱신 |
 | `index.html`, `screens.js`, `i18n.js` | 메뉴·화면·언어 공통 파일 | 통합 PR에서만 수정 |
 | `localStorage` 키 | 공용 키 존재 | 코스는 `musubu.course.v1.*`만 쓴다 |
-| PR #68(03-A) | 같은 `course/` | 이 브랜치가 03-A를 포함하므로 #68 대신 이 PR을 검토 |
+| PR #68(03-A), PR #69(03-B) | 같은 `course/` | 이 브랜치가 둘 다 포함하므로 이 PR을 검토(#68·#69는 닫아도 됨, 사용자 결정) |
+| PR #70, #71(GPT) | `routes/`, `tools/transit/`, `tests/` | 겹치는 파일 없음(03-C에서 확인). #70의 `check-course.mjs`·COURSE.md가 03-B 연결을 설명하며 03-C에서도 그대로 통과 |
+
+## 8. PHASE 03-C
+
+### 8-1. 화면 구조
+`state.screen`: `hub` → `recommend` / `walk` / `roulette` / `custom` / `community`. 다섯 기능은 서로 다른 화면이며, 일정·지도·비용·저장·충돌 해결은 기존 공통 모듈(`interface.js`)을 함께 쓴다. 계획의 `kind`가 어느 화면에 보일지를 정한다(저장본에 `kind`가 없으면 추천 코스).
+
+| 기능 | 입력 | 결과 |
+|---|---|---|
+| 추천 코스 | 날짜·기간(칩)·이동수단·목적. 나머지(코스 성격·시간·출발/종료/숙소·강도·꼭 갈 곳·인원·입장료 상한)는 「세부 설정」 | 기존 추천 엔진 그대로 |
+| 산책 코스 | 출발: 등록 장소·역 / 지도에서 선택 / 현재 위치(버튼) · 시간 30–120분 · 거리 1–5 km · 자연/역사/사진 · 출발지로 돌아오기 | 도보 계획. 후보는 직선거리×1.35로만 고르고, 실제 거리·시간은 엔진 도보 구간이 모두 확인될 때만 보인다 |
+| 랜덤 돌림판 | 지역·유형·뺄 곳·다녀온 곳 빼기 | 등록·승인·좌표 있는 장소만(유후인 같은 근교 제외). 결과 카드에서 나만의 코스에 담기·상세·길찾기 |
+| 나만의 여행 코스 | 지역·날짜·일수(1–3)·이동수단 → 빈 코스 | 다국어 이름 검색, 날짜별 담기, 머무는 시간·식사·휴식, 「순서 최적화 제안」(전후 비교 후 적용) |
+| 사용자 추천 코스 | 공개 코스 목록(호스트 제공) | 미리보기, 「가져와서 편집」. 지금은 서버 테이블이 없어 빈 상태. `?test=1`에서만 TEST 표시 예시 |
+
+- 추천·산책 결과의 「내 코스로 편집」은 같은 계획을 `kind:'custom'`으로 바꿔 나만의 코스 화면에서 연다.
+- 홈 시안: A = 사진 히어로 + 기능 타일 4개 + 최근 코스 + 지역 관광지 띠, B = 목록형(첫 항목 사진). 두 시안 모두 같은 모듈(`features-ui.js` `hub()`)이다. 최종 선택 후 `hub` 옵션을 고정한다.
+- 일본어에서는 루트에 `cp-theme-ja`(사이트 일본어 테마의 남색·코랄)를 붙인다.
+
+### 8-2. 실제 데이터에서 보이는 한계(가짜로 채우지 않음)
+- 논산 공식 장소 8곳은 서로 수 km 떨어져 있어 1–5 km 산책 범위 안에 두 곳 이상이 들어오는 경우가 거의 없다. 이때 「이 거리 안에는 등록 관광지가 없습니다」로 안내한다.
+- 후쿠오카는 승인 공식 장소가 오호리공원·유후인(근교) 2곳이라 돌림판은 「2곳 이상 필요」로 안내한다. 스냅샷의 주민 추천 2곳은 예시 행(`example`)이라 제외된다.
+- 영어 장소명이 데이터에 없어 영어 UI에서는 원래 이름을 보인다(자동 번역하지 않음).
+
+### 8-3. PR #70 결합 검증(로컬 임시 트리, GPT 파일은 이 PR에 넣지 않음)
+결합 트리 = `git archive c60b021` + 이 브랜치의 `course/`. NOW = 2026-12-14T23:00Z.
+
+| 시나리오 | 결과 |
+|---|---|
+| 하카타→오호리 지하철 | conditional · 출발 09:00 · 승차 09:03 · 도착 09:24 JST · 260엔(어린이 130) · 성인2+어린이1 = 650엔 · Edge 0회 |
+| 공항 국제선→오호리(셔틀+지하철) | 간격 셔틀이라 승차 시각 null · 도착 09:50 · 환승 1 · 300엔 |
+| 今宿(TEST 지점)→오호리 | 출발 전 대기 30분 · 도착 10:18 · 환승 1 · 520엔 |
+| 논산 버스 | 예산 0 → draft(`budget`), 다음 구간 `departure_unknown`, 시각을 만들지 않음 |
+| 자동차·도보·자전거(가짜 ORS 1500 s) | 25분 · leaveAt 없음(도로는 이동 분만) · 자동차 연료비 추정 |
+| 여러 곳·출발지 복귀 | 복귀 구간이 도착 뒤 출발 |
+| 정보 없는 구간(규슈산업대) | `subway_none` → draft |
+| 예산 소진 | 공급자 호출 0회 |
+| 취소 | 취소된 일정만 `aborted`, 같은 요청을 공유한 다른 일정은 정상 |
+| 출발 시각 변경 | 09:00 → 10:33, 이전 결과 재사용 없음 |
+| 미리보기 UI(`?engine=pr70`, 390·1280 에뮬레이션) | 「24분 · 09:03 승차 · 운임 ¥260 · 어린이 ¥130 · 추정」, 외부 요청 0건 |
+
+### 8-4. 사용자 추천 코스 서버 구조(제안, 운영 DB 미변경)
+```sql
+-- 제안만. 적용은 별도 승인 후 마이그레이션으로.
+create table public.shared_courses (
+  id uuid primary key default gen_random_uuid(),
+  owner uuid not null references auth.users(id),          -- 공개 조회에는 내보내지 않음
+  title text not null check (char_length(btrim(title)) between 2 and 60),
+  description text check (char_length(description) <= 400),
+  region text not null check (region in ('nonsan','fukuoka')),
+  days smallint not null check (days between 1 and 5),
+  mode text not null check (mode in ('transit','car','walk','bike')),
+  purposes text[] not null default '{}',
+  stops jsonb not null,                                    -- [{placeId uuid, day int}] 장소 id만
+  author_name text check (char_length(author_name) <= 30),
+  status text not null default 'pending' check (status in ('pending','published','hidden')),
+  created_at timestamptz not null default now(), reviewed_at timestamptz
+);
+alter table public.shared_courses enable row level security;
+-- anon: status='published'만, owner를 뺀 뷰로 조회. 로그인 사용자: 자기 행 INSERT(status는 pending 고정), 자기 pending 행 UPDATE/DELETE.
+-- 공개 전환(published)은 운영자만. stops의 placeId는 승인된 places만 허용(트리거로 검사).
+```
+- 계정(로그인)이 아직 없으므로 공유 버튼은 비활성이고, 「JSON으로 저장」만 로컬 파일로 내보낸다.
+- 화면은 `sanitizeCommunityCourse` 화이트리스트만 쓰며 `owner`·`author_id`·방문자 필드를 읽지 않는다. `test: true` 행은 TEST 배지로만 보인다.
+
+### 8-5. 통합 후 남은 작업(GPT 통합 이후)
+1. PR #70 병합 → 4-1 「PR #70 병합 후」 코드로 연결, `?v=` 태그 정리.
+2. 홈 메뉴·화면 컨테이너 추가(공통 파일, 승인 후), 시안 A/B 중 하나로 `hub` 고정, `designSwitch: false`.
+3. 기존 Leaflet 지도 객체로 `createLeafletCourseMap` 연결, 「지도에서 선택」 재사용.
+4. `visit/weather.js` 예보 → `weather` 옵션(오늘·내일만, 이후 날짜는 예보를 만들지 않음).
+5. 사용자 추천 코스 테이블·RLS(8-4) 승인 시 `communityCourses`를 Supabase 조회로 교체.
+6. 실제 스마트폰 확인(지금까지 브라우저 에뮬레이션만).

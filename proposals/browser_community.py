@@ -104,7 +104,10 @@ with sync_playwright() as pw:
   p.evaluate("placeName.value='other';placeName.dispatchEvent(new Event('input'))")
   assert p.locator('#visit-hours').input_value()=='manual'
   p.evaluate("placeName.value='탑정호';placeName.dispatchEvent(new Event('input'))")
-  if shots and width in [390,1280]:p.locator('#visitEntry').screenshot(path=f'{shots}/after-visit-{width}.png')
+  assert p.evaluate('visitEntry.scrollWidth<=visitEntry.clientWidth+1')
+  if shots and width in [390,1280]:
+   p.evaluate("visitEntry.scrollIntoView({block:'start'})")
+   p.locator('#recommendDialog').screenshot(path=f'{shots}/after-visit-{width}.png')
   p.locator('#visitEntry button').filter(has_text='팁에 추가').click()
   assert 'manual' in p.locator('#placeTip').input_value() and '무료' in p.locator('#placeTip').input_value()
   assert not errors,errors

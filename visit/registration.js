@@ -43,8 +43,8 @@ export function install(enabled){
  const t=(...labels)=>local(I.lang,labels);
  const make=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
  const box=make('details'),title=make('summary'),intro=make('p'),source=make('div'),msg=make('p');
- box.id='visitEntry';box.style.cssText='min-width:0;overflow-wrap:anywhere;padding:12px 0';
- box.append(title,intro,source);$('placeTip').before(box);
+ box.id='visitEntry';source.className='visit-candidates';
+ box.append(title,intro,source);document.querySelector('label[for=placeTip]').before(box);
  const inputs={},labels={};
  for(const id of Object.keys(fields)){
   const label=make('label'),input=make('input');
@@ -75,18 +75,23 @@ export function install(enabled){
   if(!found){source.textContent=t('일치하는 자료 없음 · 직접 입력','一致する情報なし · 手動入力','No unique match · enter manually');return;}
   const summary=t('자료 확인 · ','候補あり · ','Match · ')+found.name;
   title.textContent+=' · '+summary;
-  source.append(make('p','MUSUBU · '+found.name));
+  const references=make('details');
+  references.append(make('summary',t('자료 출처','参照元','Sources')+' · MUSUBU'));
+  if(found.sources.length)source.append(references);
+  else source.append(make('small',t('자료 출처','参照元','Source')+' · MUSUBU'));
   for(const ref of found.sources){
    const a=make('a',new URL(ref.url).hostname+' · '+ref.checked);
-   a.href=ref.url;a.target='_blank';a.rel='noopener noreferrer';source.append(a,make('br'));
+   a.href=ref.url;a.target='_blank';a.rel='noopener noreferrer';references.append(a,make('br'));
   }
   for(const [key,value] of Object.entries(found.values)){
    const control=inputs[key]||({address:$('placeAddress'),category:$('placeCategory')})[key];
    if(!control||!value||value===control.value||value.length>control.maxLength&&control.maxLength>0)continue;
    const option=key==='category'&&[...control.options].find(o=>o.value===value);
    if(key==='category'&&!option)continue;
-   const use=make('button',t('적용','適用','Use')+' · '+(labels[key]?.textContent||I.t(key==='category'?'mapCategory':'mapAddress'))+' · '+(option?option.textContent:value));
-   use.type='button';use.style.cssText='max-width:100%;white-space:normal;overflow-wrap:anywhere;margin:3px';
+   const use=make('button'),text=make('span');
+   text.append(make('strong',labels[key]?.textContent||I.t(key==='category'?'mapCategory':'mapAddress')),make('span',option?option.textContent:value));
+   use.append(text,make('b',t('적용','適用','Use')));
+   use.type='button';
    use.onclick=()=>{
     if(control.value&&!confirm(t('입력값을 바꿀까요?','入力を変更しますか？','Replace your entry?')))return;
     control.value=value;control.dispatchEvent(new Event('input',{bubbles:true}));control.dispatchEvent(new Event('change',{bubbles:true}));use.remove();

@@ -104,6 +104,16 @@ def check_map(page, width, card):
         assert canvas.bounding_box()['height'] > bounds['height']
         swipe(page, width/2, sheet.bounding_box()['y']+15, -90)
         expect(viewer).to_have_attribute('data-mobile-sheet', 'half')
+        if width==412:
+            for i in range(8):
+                target=viewer.locator('.mobile-route-card .mobile-card-label').first
+                if i%2==0:
+                    target.evaluate("n=>n.addEventListener('touchend',e=>e.preventDefault(),{once:true,passive:false})")
+                target.tap()
+                expect(viewer).to_have_attribute('data-mobile-page','detail')
+                expect(viewer).to_have_attribute('data-mobile-sheet','full')
+                viewer.locator('.mobile-back').first.tap()
+                expect(viewer).to_have_attribute('data-mobile-page','list')
         page.wait_for_timeout(500)  # allow pinch/swipe gesture suppression to end
         viewer.locator('.mobile-route-card .mobile-card-label').first.tap()
         expect(viewer).to_have_attribute('data-mobile-sheet', 'full')

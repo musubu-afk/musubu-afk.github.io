@@ -23,12 +23,18 @@ export function cautionRuns(r,key){
     const geometry=(leg.geometry||[]).filter(valid);
     const zero=!(leg.distanceM>0)&&geometry.length<2;
     if(zero)continue; // a zero-length final step neither joins nor splits a run
-    if(!test(leg)){run=null;continue;}
+    if(!test(leg)||geometry.length<2){run=null;continue;}
+    const last=run?.coordinates.at(-1);
+    if(last&&(last[0]!==geometry[0][0]||last[1]!==geometry[0][1]))run=null;
     if(!run){run={coordinates:[],distanceM:0,legs:[]};runs.push(run);}
     for(const c of geometry){const last=run.coordinates.at(-1);if(!last||last[0]!==c[0]||last[1]!==c[1])run.coordinates.push(c);}
     run.distanceM+=Number.isFinite(leg.distanceM)?leg.distanceM:0;run.legs.push(i);
   }
-  return runs.filter(x=>x.coordinates.length>=2).map(x=>({...x,distanceM:Math.round(x.distanceM*10)/10}));
+  return runs.filter(x=>x.coordinates.length>=2).map(x=>{
+    const seconds=x.legs.map(i=>r.legs[i].durationS);
+    return {...x,distanceM:Math.round(x.distanceM*10)/10,
+      durationS:seconds.every(s=>Number.isFinite(s)&&s>=0)?seconds.reduce((a,b)=>a+b,0):null};
+  });
 }
 // One entry per caution from bikeCautions(): {key, metres, runs, located}. located: the marked steps are the caution.
 export function locateCautions(r,found){

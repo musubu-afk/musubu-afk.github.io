@@ -1,0 +1,140 @@
+diff --git a/supabase/functions/travel-route/index.ts b/supabase/functions/travel-route/index.ts
+index 5e1158b..2d1f91a 100644
+--- a/supabase/functions/travel-route/index.ts
++++ b/supabase/functions/travel-route/index.ts
+@@ -37,25 +37,35 @@ Deno.serve(async req=>{
+     // The existing origin-restricted address-search client sends the text directly to Geoapify.
+     // This service reserves its call without receiving the user's search text.
+     if(q?.operation==='bus-stops'||q?.operation==='bus-arrivals'||q?.operation==='bus-coverage'){
++      const authStart=Date.now();
+       const {data:{user}}=await db.auth.getUser(token);
++      const stats={authMs:Date.now()-authStart,reserveMs:0,reservations:0};
+       if(!user)return respond({ok:false,reason:'auth'},401);
+       const key=Deno.env.get('TAGO_API_KEY');
+       if(!key)return unavailable('not_configured','tago');
+-      const reserve=async()=>{const slot=await db.rpc('reserve_travel_route',{p_provider:'tago',p_actor:user.id});return slot.data===true;};
++      const reserve=async()=>{
++        const start=Date.now();
++        stats.reservations++;
++        try{
++          const slot=await db.rpc('reserve_travel_route',{p_provider:'tago',p_actor:user.id});
++          return slot.data===true;
++        }finally{stats.reserveMs+=Date.now()-start;}
++      };
+       if(q.operation==='bus-coverage')return respond(await coverage(key,reserve));
+       const bus=(q as any).bus;
+       if(q.region!=='nonsan'||!bus||typeof bus.line!=='string'||!/^.{1,15}$/u.test(bus.line)||![bus.board,bus.alight].every(c=>Array.isArray(c)&&inRegion({lng:c[0],lat:c[1]},'nonsan')))return unavailable('invalid');
+       // One structured log line per TAGO request: operation, result and the non-sensitive diagnostic only
+       // (no key, user id or coordinates; the line number is public).
+       const started=Date.now();
+-      const log=(out:any)=>{console.log(JSON.stringify({tago:q.operation,line:bus.line,ok:out?.ok===true,reason:out?.reason??null,ms:Date.now()-started,
++      const log=(out:any)=>{
++        out.diagnostic={...out.diagnostic,profile:{...stats,totalMs:Date.now()-authStart}};
++        console.log(JSON.stringify({tago:q.operation,line:bus.line,ok:out?.ok===true,reason:out?.reason??null,ms:Date.now()-started,
+         count:Array.isArray(out?.arrivals)?out.arrivals.length:Array.isArray(out?.stops)?out.stops.length:null,diagnostic:out?.diagnostic??null}));return out;};
+-      try{return respond(log(await localBus(bus,key,reserve,q.operation==='bus-stops')));}catch(e){
++      try{return respond(log(await localBus(bus,key,reserve,q.operation==='bus-stops',stats)));}catch(e){
+         if(e instanceof TagoError)return respond(log({ok:false,provider:'tago',reason:e.message,diagnostic:e.diagnostic}));
+         const reason=e instanceof Error&&['quota','incomplete','provider_auth'].includes(e.message)?e.message:'upstream';
+         const diagnostic=(e as any)?.diagnostic??{stage:'other',kind:e instanceof Error&&/^[A-Za-z]{1,30}$/.test(e.name)?e.name:null};
+-        log({ok:false,reason,diagnostic});
+-        return respond({ok:false,reason,provider:'tago',diagnostic});
++        return respond(log({ok:false,reason,provider:'tago',diagnostic}));
+       }
+     }
+     if(q?.operation==='map-config'){
+diff --git a/supabase/functions/travel-route/tago.js b/supabase/functions/travel-route/tago.js
+index 4ae49d0..e450219 100644
+--- a/supabase/functions/travel-route/tago.js
++++ b/supabase/functions/travel-route/tago.js
+@@ -48,9 +48,12 @@ async function rows(service,op,params,key,reserve){
+ }
+ // Cache only public timetable identifiers and stop sequences, never live arrivals or personal locations.
+ const catalog=new Map();
+-async function catalogRows(service,op,params,key,reserve){
++async function catalogRows(service,op,params,key,reserve,stats){
+   const id=JSON.stringify([service,op,params]),entry=catalog.get(id);
+-  if(entry && entry.until>Date.now())return entry.value;
++  if(entry && entry.until>Date.now()){
++    if(stats)stats.catalogHits=(stats.catalogHits||0)+1;
++    return entry.value;
++  }
+   if(catalog.size>=128)catalog.delete(catalog.keys().next().value);
+   const value=rows(service,op,params,key,reserve);
+   catalog.set(id,{value,until:Date.now()+300000});
+@@ -58,26 +61,47 @@ async function catalogRows(service,op,params,key,reserve){
+ }
+ const routes='BusRouteInfoInqireService';
+ const arrivalService='ArvlInfoInqireService';
+-export async function localBus(query,key,reserve,showStops=false){
+-  const city=(await catalogRows(routes,'getCtyCodeList',{},key,reserve)).find(c=>c.cityname==='논산시');
++// Only index public stop rows retained by the existing five-minute catalog.
++// No visitor coordinates, queries, credentials, matches or predictions are stored.
++const orderedByRows=new WeakMap();
++function orderedStops(rows,stats){
++  if(orderedByRows.has(rows)){
++    stats.orderHits=(stats.orderHits||0)+1;
++    return orderedByRows.get(rows);
++  }
++  const ordered=rows.filter(s=>s.nodeord!=null&&Number.isInteger(Number(s.nodeord)))
++    .sort((a,b)=>Number(a.nodeord)-Number(b.nodeord));
++  orderedByRows.set(rows,ordered);
++  return ordered;
++}
++export async function localBus(query,key,reserve,showStops=false,stats={}){
++  async function read(field,op,params){
++    const started=Date.now(),before=stats.reserveMs||0;
++    try{return await catalogRows(routes,op,params,key,reserve,stats);}
++    finally{
++      const reservation=(stats.reserveMs||0)-before;
++      stats[field]=(stats[field]||0)+Math.max(0,Date.now()-started-reservation);
++    }
++  }
++  const city=(await read('cityMs','getCtyCodeList',{})).find(c=>c.cityname==='논산시');
+   if(!city)return {ok:false,reason:'no_city',provider:'tago'};
+   const cityCode=String(city.citycode);
+-  const lines=await catalogRows(routes,'getRouteNoList',{cityCode,routeNo:query.line},key,reserve);
++  const lines=await read('lineMs','getRouteNoList',{cityCode,routeNo:query.line});
+   const matched=lines.filter(l=>String(l.routeno)===query.line);
+   if(!matched.length||matched.length>3)return {ok:false,reason:'no_match',provider:'tago'};
+   const distance=(p,s)=>Math.hypot((Number(s.gpslong)-p[0])*90000,(Number(s.gpslati)-p[1])*111000);
+   const norm=s=>String(s??'').normalize('NFKC').replace(/[\s.·()]/g,'');
+   const near=(p,s,name)=>distance(p,s)<70 || norm(name)===norm(s.nodenm)&&distance(p,s)<160;
+   const candidates=[],evidence=[];
++  const started=Date.now(),before=stats.reserveMs||0;
+   for(const line of matched){
+-    const stops=await catalogRows(routes,'getRouteAcctoThrghSttnList',{cityCode,routeId:line.routeid},key,reserve);
+-    const ordered = stops.filter(s => s.nodeord != null && Number.isInteger(Number(s.nodeord)))
+-      .sort((a,b) => Number(a.nodeord) - Number(b.nodeord));
++    const stops=await read('stopsMs','getRouteAcctoThrghSttnList',{cityCode,routeId:line.routeid});
++    const ordered=orderedStops(stops,stats);
+     const boards = ordered.filter(s => near(query.board,s,query.boardName));
+     const ends = ordered.filter(s => near(query.alight,s,query.alightName));
+
+     const nearest=(point,name)=>ordered.filter(s=>norm(s.nodenm)===norm(name)).map(s=>({order:Number(s.nodeord),meters:Math.round(distance(point,s))})).sort((a,b)=>a.meters-b.meters).slice(0,3);
+-    evidence.push({routeId:line.routeid,duplicateOrders:ordered.filter((s,i)=>i>0&&Number(s.nodeord)===Number(ordered[i-1].nodeord)).map(s=>s.nodeord).slice(0,10),board:nearest(query.board,query.boardName),alight:nearest(query.alight,query.alightName)});
++    evidence.push(()=>({routeId:line.routeid,duplicateOrders:ordered.filter((s,i)=>i>0&&Number(s.nodeord)===Number(ordered[i-1].nodeord)).map(s=>s.nodeord).slice(0,10),board:nearest(query.board,query.boardName),alight:nearest(query.alight,query.alightName)}));
+     for (const board of boards) for (const end of ends) {
+       if (Number(board.nodeord) >= Number(end.nodeord)) continue;
+       const segment = ordered.filter(s => Number(s.nodeord) >= Number(board.nodeord) && Number(s.nodeord) <= Number(end.nodeord));
+@@ -103,7 +127,8 @@ export async function localBus(query,key,reserve,showStops=false){
+       candidates.splice(0,candidates.length,ranked[0].c);
+     }
+   }
+-  if(candidates.length!==1)return {ok:false,candidateCount:candidates.length,evidence,reason:'no_match',provider:'tago'};
++  stats.matchMs=Math.max(0,Date.now()-started-(stats.stopsMs||0)-((stats.reserveMs||0)-before));
++  if(candidates.length!==1)return {ok:false,candidateCount:candidates.length,evidence:evidence.map(build=>build()),reason:'no_match',provider:'tago'};
+   const {segment,...match}=candidates[0];
+   if(showStops){
+     if(segment.some(s=>!s.nodenm||!s.nodeid))return {ok:false,reason:'incomplete',provider:'tago'};
+@@ -115,7 +140,9 @@ export async function localBus(query,key,reserve,showStops=false){
+     return {ok:true,provider:'tago',cityCode,routeId:match.routeId,stops};
+   }
+   if(!await reserve())throw Error('quota');
+-  return arrivals(match,rawKey(key));
++  const arrivalStart=Date.now();
++  try{return await arrivals(match,rawKey(key));}
++  finally{stats.arrivalMs=Date.now()-arrivalStart;}
+ }
+ export async function coverage(key,reserve){
+   const cities=await rows(arrivalService,'getCtyCodeList',{},key,reserve);

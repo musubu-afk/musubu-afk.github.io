@@ -45,18 +45,43 @@ export function jstSeconds(ms) { const d = new Date(ms + JST); return d.getUTCHo
 function shiftDate(date, days) { const d = new Date(Date.parse(date + 'T00:00:00Z') + days * DAY * 1000); return d.toISOString().slice(0, 10); }
 function serviceMidnight(date) { return Date.parse(date + 'T00:00:00+09:00'); }
 
-// Timetable type of a service day and the cautions that apply to it.
+// Cabinet Office 祝日法 Art. 3(2)/(3). These distinctions are not in the CSV,
+// which just says 休日. See tools/subway/CALENDAR.md for operator notices.
+const holidayKind = new Map([
+  ['2026-05-06', 'substitute'], ['2026-09-22', 'citizensHoliday'], ['2027-03-22', 'substitute']
+]);
+const extraServices = new Map([['2026-07-15', 2300], ['2026-11-08', 2351]]);
+
+// Fukuoka City Subway only. Other operators resolve their own service dates.
+// YYYY-MM-DD is the service date, including any departures after 24:00.
 export function dayType(data, date) {
+  const ms = Date.parse(date + 'T00:00:00Z');
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== date)
+    return { type: null, calendarDay: 'unknown', warnings: ['holidaysUnknown'] };
   const warnings = [];
-  const weekday = new Date(date + 'T00:00:00Z').getUTCDay();
+  const weekday = new Date(ms).getUTCDay();
   const holiday = data.holidays.includes(date);
-  const type = holiday || weekday === 0 ? 'holiday' : weekday === 6 ? 'saturday' : 'weekday';
+  const calendarDay = holiday ? holidayKind.get(date) || 'holiday'
+    : weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : 'weekday';
+  const special = date >= '2026-08-13' && date <= '2026-08-15';
+  const type = special || holiday || weekday === 0 ? 'holiday' : calendarDay;
   const md = date.slice(5);
   if (md >= '12-29' || md <= '01-03') warnings.push('yearEnd');
-  if (md >= '08-13' && md <= '08-15') warnings.push('obon');
-  if (date > data.holidaysThrough) warnings.push('holidaysUnknown');
-  for (const [line, from] of Object.entries(data.validFrom)) if (date < from) warnings.push('beforeTimetable:' + line);
-  return { type, warnings };
+  if (!special && md >= '08-13' && md <= '08-15') warnings.push('obon');
+  const reference = warnings.length > 0;
+  // Extra trains are not in the regular feed. Don't invent times or repeat the event annually.
+  const notice = special ? 2322 : extraServices.get(date);
+  if (extraServices.has(date)) warnings.push('extraTrains');
+  const known = date >= '2026-01-01' && date <= data.holidaysThrough;
+  if (!known) warnings.push('holidaysUnknown');
+  const unavailable = new Set();
+  for (const [line, from] of Object.entries(data.validFrom)) {
+    if (date < from) warnings.push('beforeTimetable:' + line);
+    const to = typeof data.validTo === 'string' ? data.validTo : data.validTo?.[line];
+    if (date < from || (to && date > to)) unavailable.add(line);
+  }
+  return { type: known ? type : null, calendarDay: known ? calendarDay : 'unknown', warnings, reference, unavailable,
+    notice: notice ? 'https://subway.city.fukuoka.lg.jp/topics/detail.php?id=' + notice : null };
 }
 
 // --- network --------------------------------------------------------------------------------
@@ -75,7 +100,7 @@ function model(data) {
       let cur = row[1];
       for (const d of row.slice(2)) { cur += d; times.push(cur); }
       const arr = p.s.map((_, i) => times[2 * i]), dep = p.s.map((_, i) => times[2 * i + 1]);
-      expanded.push({ s: p.s, arr, dep, lines: p.l, headsign: p.h });
+      expanded.push({ s: p.s, arr, dep, lines: p.l, headsign: p.h, usedLines: [...new Set(p.l)] });
       for (let i = 0; i < p.s.length - 1; i++) out.push([dep[i], arr[i + 1], p.s[i], p.s[i + 1], id, i, p.l[i]]);
     }
     out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -93,7 +118,8 @@ export function transferSeconds(data, station, fromLine, toLine) {
 
 // Earliest-arrival search with at most `maxRides` trains (round-based connection scan).
 // access: [{station, ready}] seconds of the service day; returns labels per round.
-function scan(data, m, day, access, maxRides) {
+function scan(data, m, day, access, maxRides, excluded, exits) {
+  let bestArrival = Infinity;
   const cons = m.connections[day], trips = m.trips[day];
   const rounds = [];
   let ready = new Map();
@@ -111,14 +137,28 @@ function scan(data, m, day, access, maxRides) {
       if (!r.label) return r.time; // from the street: any line
       return r.time + transferSeconds(data, station, r.label.line, line);
     };
-    for (const c of cons) {
-      const [dep, arr, from, to, trip, hop, line] = c;
+    // Each round starts with an empty onboard set. Skip departures before
+    // anyone can reach a platform and stop once even a zero-time ride would
+    // be slower than the best door-to-door arrival already found.
+    let earliest = Infinity;
+    for (const r of ready.values()) earliest = Math.min(earliest, r.time);
+    let lo = 0, hi = cons.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (cons[mid][0] < earliest) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < cons.length && cons[i][0] <= bestArrival; i++) {
+      const [dep, arr, from, to, trip, hop, line] = cons[i];
+      if (excluded?.has(trip)) continue;
       let b = boarded.get(trip);
       if (!b && readyAt(from, line) <= dep) {
         b = { hop, from, prev: ready.get(from) };
         boarded.set(trip, b);
       }
       if (!b) continue;
+      const exit = exits.get(to);
+      if (exit) bestArrival = Math.min(bestArrival, arr + ESTIMATE.exit + exit.walk);
       const cur = best.get(to);
       if (!cur || arr < cur.time) best.set(to, { time: arr, label: { trip, boardHop: b.hop, alightHop: hop + 1, line, prev: b.prev, day } });
     }
@@ -170,9 +210,11 @@ export function code(data, station, line) {
 // seconds of that service day (24:xx after midnight stays above 86400) from the official timetable; no realtime.
 export function legDepartures(data, { date, board, alight, fromS = -Infinity, count = 3 }) {
   if (!Number.isInteger(board) || !Number.isInteger(alight) || typeof date !== 'string') return [];
-  const trips = model(data).trips[dayType(data, date).type] || [];
+  const day = dayType(data, date);
+  const trips = model(data).trips[day.type] || [];
   const midnight = serviceMidnight(date), list = [];
   for (const t of trips) {
+    if (day.unavailable.size && t.usedLines.some(l => day.unavailable.has(l))) continue;
     const i = t.s.indexOf(board);
     if (i < 0 || i === t.s.length - 1) continue;
     const j = t.s.indexOf(alight, i + 1);
@@ -217,11 +259,15 @@ function ride(data, day, trips, r, lang) {
   const lineNames = [...new Set(lines)].map(l => lang === 'en' ? data.lines[l].en : data.lines[l].ja);
   const headsign = data.stations.find(s => s.ja === t.headsign);
   return {
-    mode: 'rail', line: first, lines: [...new Set(lines)], color: data.lines[first].color,
+    mode: 'rail', serviceDate: day.date, line: first, lines: [...new Set(lines)], color: data.lines[first].color,
     label: lineNames.join(' → '),
     headsign: lang === 'en' && headsign ? headsign.en : t.headsign,
     board: `${name(from)} (${code(data, from, first)})`, alight: `${name(to)} (${code(data, to, last)})`,
     boardStation: from, alightStation: to,
+    checkpoints: t.s.slice(r.boardHop, r.alightHop + 1).map((index, j) => ({
+      lat: data.stations[index].lat, lng: data.stations[index].lng,
+      scheduled: midnight + (j ? t.arr[r.boardHop+j] : t.dep[r.boardHop]) * 1000
+    })),
     boardPoint: stationOnLine(data, from, first).point, alightPoint: stationOnLine(data, to, last).point,
     departAt: new Date(midnight + t.dep[r.boardHop] * 1000).toISOString(),
     arriveAt: new Date(midnight + t.arr[r.alightHop] * 1000).toISOString(),
@@ -274,6 +320,9 @@ function build(data, day, trips, label, egress, origin, destination, lang) {
   const rideS = railLegs.reduce((n, l) => n + l.durationS, 0);
   const waitS = railLegs.reduce((n, l, i) => n + (i ? l.departS - railLegs[i - 1].arriveS : 0), 0) - transferS;
   const f = fare(data, firstRail.boardStation, lastRail.alightStation);
+  const used = new Set(railLegs.flatMap(l => l.lines));
+  const starts = [...used].map(l => data.validFrom[l]).sort();
+  const ends = [...used].map(l => data.validTo?.[l]).filter(Boolean).sort();
   return {
     ok: true, provider: SUBWAY_PROVIDER, timing: 'schedule', legs,
     fare: f ? f.adult : null, childFare: f ? f.child : null, fareZone: f ? f.zone : null, currency: 'JPY',
@@ -284,7 +333,10 @@ function build(data, day, trips, label, egress, origin, destination, lang) {
     arrivalAt: new Date(midnight + arriveS * 1000).toISOString(), arriveS: arriveS + (day.offset || 0),
     durationS: arriveS - leaveAt,
     distanceM: null,
-    serviceDate: day.date, dayType: day.type, warnings: day.warnings,
+    serviceDate: day.date, dayType: day.type, calendarDay: day.calendarDay,
+    checkedAt: data.generated, validFrom: starts.at(-1), validTo: typeof data.validTo === 'string' ? data.validTo : ends[0] || null,
+    calendarThrough: data.holidaysThrough, notice: day.notice, reference: day.reference,
+    warnings: day.warnings.filter(w => !w.startsWith('beforeTimetable:') || used.has(w.split(':')[1])),
     key: rides.map(r => day.date + ':' + r.trip + ':' + r.boardHop + '-' + r.alightHop).join('|'),
     estimated: legs.some(l => l.estimated),
   };
@@ -301,16 +353,23 @@ export function planSubway(data, { origin, destination, departAt, lang = 'ja', o
   const toMap = new Map(to.map(c => [c.station, c]));
   if (from.length && to.length && from[0].station === to[0].station && metres(origin, destination) < 1200)
     return { ok: false, reason: 'walk_closer' };
-  const today = jstDate(departAt), now = jstSeconds(departAt);
+  const today = jstDate(departAt), now = Math.ceil((departAt - serviceMidnight(today)) / 1000);
   // After midnight the previous service day's late trains (24:xx) may still run.
   const days = [{ date: shiftDate(today, -1), offset: -DAY, now: now + DAY }, { date: today, offset: 0, now }]
     .map(d => ({ ...d, ...dayType(data, d.date) }));
   const options = [], seen = new Set();
   for (const day of days) {
+    // Most requests cannot reach yesterday's final train. Don't scan those
+    // connections or apply a later timetable to an earlier service date.
+    if (!day.type || day.now + ESTIMATE.entry > m.connections[day.type].at(-1)?.[0]) continue;
+    const excluded = day.unavailable.size ? new Set() : null;
+    if (excluded) m.trips[day.type].forEach((trip, id) => {
+      if (trip.usedLines.some(l => day.unavailable.has(l))) excluded.add(id);
+    });
     let minBoard = -Infinity;
     for (let n = 0; n < maxOptions + 1 && options.length < 12; n++) {
       const access = from.map(c => ({ station: c.station, ready: Math.max(day.now + c.walk + ESTIMATE.entry, minBoard + 1), walk: c.walk, confirmed: c.confirmed }));
-      const { rounds, trips } = scan(data, m, day.type, access, maxRides);
+      const { rounds, trips } = scan(data, m, day.type, access, maxRides, excluded, toMap);
       let found = null;
       let bestArrival = Infinity;
       for (const round of rounds) {
@@ -338,7 +397,7 @@ export function planSubway(data, { origin, destination, departAt, lang = 'ja', o
   }
   if (!options.length) return { ok: false, reason: 'no_route' };
   // Keep only departures not before the requested time; order by arrival, then fewer transfers.
-  const usable = options.filter(o => Date.parse(o.leaveAt) >= departAt - 1000)
+  const usable = options.filter(o => Date.parse(o.leaveAt) >= departAt)
     .sort((a, b) => Date.parse(a.arrivalAt) - Date.parse(b.arrivalAt) || a.transfers - b.transfers);
   if (!usable.length) return { ok: false, reason: 'no_route' };
   // Drop an option when another one leaves no earlier, arrives no later and changes trains no more often.
@@ -366,7 +425,7 @@ export function relabel(data, route, lang) {
         agencies: [{ name: lang === 'en' ? 'Fukuoka City Subway' : '福岡市地下鉄', uri: 'https://subway.city.fukuoka.lg.jp/' }] };
     }
     if (leg.role === 'transfer' && Number.isInteger(leg.station)) return { ...leg, transferAt: name(leg.station) };
-    if (leg.mode === 'shuttle' && leg.i18n?.[lang]) return { ...leg, ...leg.i18n[lang] };
+    if ((leg.mode === 'shuttle' || leg.gtfs) && leg.i18n?.[lang]) return { ...leg, ...leg.i18n[lang] };
     return leg;
   });
   return { ...route, legs, ...(route.alternatives ? { alternatives: route.alternatives.map(a => relabel(data, a, lang)) } : {}) };
@@ -378,3 +437,26 @@ export const SUBWAY_SOURCES = [
   { label: 'BODIK 福岡市地下鉄駅一覧 (CC BY)', url: 'https://data.bodik.jp/' },
   { label: '国土数値情報 鉄道データ N02 (国土交通省, CC BY 4.0) を加工して作成', url: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html' },
 ];
+
+// A tap is reliable evidence of intent, not a train identifier. Search the
+// service day on both sides of midnight and reject ambiguous departures.
+export function boardedService(data,leg,at){
+  const stations=[leg.boardStation,...leg.stopStations,leg.alightStation];
+  const candidates=[];
+  for(const date of [jstDate(at-DAY*1000),jstDate(at)]){
+    const day=dayType(data,date);
+    if(!day.type||day.reference)continue;
+    const base=serviceMidnight(date);
+    for(const trip of model(data).trips[day.type]||[]){
+      const i=trip.s.indexOf(stations[0]),end=i+stations.length-1;
+      if(i<0||!stations.every((s,j)=>s===trip.s[i+j]))continue;
+      const lines=[...new Set(trip.lines.slice(i,end))];
+      if(lines.join()!==leg.lines.join()||lines.some(l=>day.unavailable.has(l)))continue;
+      const departure=base+trip.dep[i]*1000;
+      if(Math.abs(at-departure)>90000)continue;
+      const times=stations.map((_,j)=>base+trip.arr[i+j]*1000);
+      if(times.every(Number.isFinite)&&times.at(-1)>at)candidates.push({departure,times});
+    }
+  }
+  return candidates.length===1?candidates[0]:null;
+}

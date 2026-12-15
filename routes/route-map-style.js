@@ -84,12 +84,32 @@ export function arrangeLabels(canvas){
     used.push({left:x,right:x+box.width,top:y,bottom:y+box.height});
   }
 }
+export const bicycleParkingIcon='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 17a3 3 0 1 0 6 0 3 3 0 0 0-6 0Zm13 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0ZM5 17l4-7 3 7H5m7 0 4-6 2 6M8 10h3m5 1-1-2M17 9V3h3a2 2 0 0 1 0 4h-3"/></svg>';
+export function parkingFactList(facts=[]){
+  if(!facts.length)return null;
+  const list=document.createElement('dl');list.className='journey-parking-facts';
+  for(const {label,lines} of facts){
+    const name=document.createElement('dt'),values=document.createElement('dd');
+    name.textContent=label;
+    for(const line of lines){const text=document.createElement('span');text.textContent=line;values.append(text);}
+    list.append(name,values);
+  }
+  return list;
+}
 const activeCards=new WeakMap();
 export function closePlacePopup(canvas){activeCards.get(canvas)?.close();}
 export function placePopup(canvas,spec,t){
   const el=(tag,cls,text)=>{const item=document.createElement(tag);item.className=cls;if(text)item.textContent=text;return item;};
   closePlacePopup(canvas);
   if(spec.kind==='stop')return null;
+  if(spec.kind==='poi'&&spec.place&&spec.detail?.href&&window.MUSUBU_MAP_PREVIEW){
+    const pin=[...canvas.querySelectorAll('.journey-poi-marker')].find(n=>n.dataset.key===spec.key);
+    pin?.setAttribute('aria-pressed','true');
+    const dismiss=()=>{panel.remove();pin?.removeAttribute('aria-pressed');activeCards.delete(canvas);};
+    const panel=window.MUSUBU_MAP_PREVIEW.routeCard(spec.place,spec.detail.href,dismiss);
+    panel.classList.add('journey-rich-card');canvas.append(panel);
+    const handle={close:dismiss};activeCards.set(canvas,handle);return handle;
+  }
   const box=el('section','m4-card journey-pin-popup journey-place-popup'),body=el('div','m4-copy');
   const close=el('button','journey-place-close','×');close.type='button';close.setAttribute('aria-label',t('close'));
   close.innerHTML='<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -102,6 +122,7 @@ export function placePopup(canvas,spec,t){
   if(src){const cover=el('img','m4-cover');cover.alt='';cover.src=src;cover.onerror=()=>{cover.replaceWith(placeEmblem());};media.append(cover);}else media.append(placeEmblem());
   function placeEmblem(){
     const emblem=el('span','m4-cover journey-place-symbol',spec.kind==='parking'?'P':'');
+    if(spec.kind==='bikeparking')emblem.innerHTML=bicycleParkingIcon;
     emblem.setAttribute('aria-hidden','true');return emblem;
   }
   body.append(el('h3','',view?.name||spec.name||spec.role));
@@ -117,6 +138,7 @@ export function placePopup(canvas,spec,t){
     href='https://www.nonsan.go.kr/kor/html/sub05/050707.html';
   }
   for(const line of spec.lines||[])if(line)body.append(el('p','',line));
+  const parkingFacts=parkingFactList(spec.facts);if(parkingFacts)body.append(parkingFacts);
   if(!href&&['start','end'].includes(spec.kind))href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(spec.point.lat+','+spec.point.lng);
   if(station){
     const credit=el('details','journey-photo-credit');

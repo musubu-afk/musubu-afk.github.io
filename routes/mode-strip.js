@@ -19,34 +19,40 @@ export function modeStrip(bar,row,t,{drag=6}={}){
   }
   bar.prepend(prev);bar.append(next);
   function sync(){
-    const s=overflowSides(row);prev.hidden=!s.prev;next.hidden=!s.next;
+    const s=overflowSides(row);const second=row.scrollLeft>(row.scrollWidth-row.clientWidth)/2;
+    prev.hidden=!(s.prev&&second);next.hidden=!(s.next&&!second);
+    prev.tabIndex=prev.hidden?-1:0;next.tabIndex=next.hidden?-1:0;
     bar.classList.toggle('travel-mode-fade-start',s.prev);bar.classList.toggle('travel-mode-fade-end',s.next);
   }
   const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
-  const page=dir=>row.scrollBy({left:dir*Math.max(80,row.clientWidth*.7),behavior:smooth()});
+  const page=dir=>row.scrollTo({left:dir>0?row.scrollWidth:0,behavior:smooth()});
   prev.onclick=()=>page(-1);next.onclick=()=>page(1);
   function reveal(b,behavior='auto'){
     if(!b||row.scrollWidth<=row.clientWidth+1)return sync();
-    const left=b.offsetLeft-row.offsetLeft,right=left+b.offsetWidth,pad=16;
+    if(b===row.firstElementChild||b===row.lastElementChild){
+      row.scrollTo({left:b===row.firstElementChild?0:row.scrollWidth,behavior});return sync();
+    }
+    const left=b.offsetLeft-row.offsetLeft,right=left+b.offsetWidth,pad=0;
     if(left-pad<row.scrollLeft)row.scrollTo({left:Math.max(0,left-pad),behavior});
     else if(right+pad>row.scrollLeft+row.clientWidth)row.scrollTo({left:right+pad-row.clientWidth,behavior});
     sync();
   }
   // Mouse drag (touch and pen scroll natively).
   let start=null,moved=false;
-  row.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;start={x:e.clientX,left:row.scrollLeft,id:e.pointerId};moved=false;});
+  row.addEventListener('pointerdown',e=>{if(e.button!==0||row.scrollWidth<=row.clientWidth+1)return;start={x:e.clientX,left:row.scrollLeft,id:e.pointerId};moved=false;});
   row.addEventListener('pointermove',e=>{
     if(!start||e.pointerId!==start.id)return;const dx=e.clientX-start.x;
     if(!moved&&Math.abs(dx)>=drag){moved=true;row.classList.add('travel-mode-dragging');row.setPointerCapture?.(e.pointerId);}
     if(moved){row.scrollLeft=start.left-dx;e.preventDefault();}
   });
-  const end=e=>{if(!start||e.pointerId!==start.id)return;start=null;row.classList.remove('travel-mode-dragging');if(moved)setTimeout(()=>{moved=false;},0);};
+  const end=e=>{if(!start||e.pointerId!==start.id)return;const dx=e.clientX-start.x,initial=start.left;start=null;row.classList.remove('travel-mode-dragging');
+    if(moved){page(Math.abs(dx)>22?(dx<0?1:-1):(initial>1?1:-1));setTimeout(()=>{moved=false;},320);}};
   row.addEventListener('pointerup',end);row.addEventListener('pointercancel',end);
   // The click after a drag is not a choice.
   row.addEventListener('click',e=>{if(moved){moved=false;e.preventDefault();e.stopImmediatePropagation();}},true);
   // A vertical wheel moves the row sideways only when it can scroll (trackpads already scroll sideways).
   row.addEventListener('wheel',e=>{if(row.scrollWidth<=row.clientWidth+1||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
-    const before=row.scrollLeft;row.scrollLeft+=e.deltaY;if(row.scrollLeft!==before)e.preventDefault();},{passive:false});
+    if(e.deltaY>0&&!next.hidden||e.deltaY<0&&!prev.hidden){page(e.deltaY);e.preventDefault();}},{passive:false});
   // Roving focus: one tab stop for the group; arrows move between modes without choosing one.
   function roving(){const list=[...row.querySelectorAll('button')];const on=list.find(b=>b.getAttribute('aria-pressed')==='true')||list[0];for(const b of list)b.tabIndex=b===on?0:-1;}
   row.addEventListener('keydown',e=>{

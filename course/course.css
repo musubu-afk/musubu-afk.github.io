@@ -791,3 +791,8 @@
 .cp-screen-title h2{white-space:normal;overflow-wrap:anywhere}
 .cp-guide .mu-eyes{transform-box:view-box}
 .cp-win .cp-target{width:100%;min-width:0}
+.cp-welcome strong{display:block;line-break:strict}
+.cp-lang-ja .cp-welcome strong{font-size:clamp(14px,1.8vw,21px);word-break:normal}
+.course-planner[data-screen=custom] .cp-form>.cp-actions{margin:12px 0}
+.course-planner[data-screen=custom] .cp-form>.cp-actions .cp-primary{width:100%}
+.cp-roulette .cp-win-intro{overflow-wrap:anywhere}

@@ -512,7 +512,7 @@ export function createFeatures(ui) {
           h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
       !n ? h('p',{class:'cp-note',role:'status',text:eligible.length?Lx.exhausted:Lx.noResults}) : h('div',{class:'cp-wheel-wrap'},
         h('div',{class:'cp-dial'},wheelSvg(items,r.rotation,key,won?.id),
-          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,text:'SPIN'})),
+          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,'aria-label':Lx.spin,text:'SPIN'})),
         h('details',{class:'cp-pool'},h('summary',{text:Lx.pool+' · '+n+' / '+eligible.length}),
           h('ol',{},items.map(p=>h('li',{text:ui.nameOf(p.names)})))),
         h('div',{class:'cp-inline cp-wrap'},
@@ -555,7 +555,7 @@ export function createFeatures(ui) {
   function winCard(p, drawn = true, again = true) {
     const Lx = L(), visited = ui.visited.has(p.id);
     const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
-    const intro = p.intro ? ui.nameOf(p.intro) : p.residentNote || '';
+    const intro = options.placeIntro?.(p.id) || (p.intro ? ui.nameOf(p.intro) : p.residentNote || '');
     const target=destinationPicker(p.id);
     return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),drawn?mumu('won'):null,
       h('div', {class: 'cp-win-body'},

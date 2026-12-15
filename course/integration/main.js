@@ -79,6 +79,12 @@ function mount() {
     routes: createCourseRoutes({account: window.MUSUBU_ACCOUNT, maxCalls: 6}),
     weather,
     // Use the same classification and translated labels as discovery.js.
+    placeIntro(id) {
+      const row=latest(id);
+      if(!row)return '';
+      const reason=X()?.view?.(row)?.reason;
+      return typeof reason==='string'?reason.trim().slice(0,300):'';
+    },
     categoryLabel(id) {
       const row = latest(id);
       if (!row || !window.MUSUBU_DISCOVERY?.group) return null;
@@ -103,6 +109,7 @@ function mount() {
   planner = mountCoursePlanner(root, {...options, ensureWeather:askWeather});
   connectHost(planner);
   // Names come from the page language: re-read them after the planner switched its labels.
+  doc.addEventListener('musubu:account-change',()=>planner?.refreshAccount());
   doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());
 }
 

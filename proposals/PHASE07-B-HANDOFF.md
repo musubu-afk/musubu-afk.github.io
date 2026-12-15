@@ -14,3 +14,4 @@
 - b2b1c4419c6bed1dd91177fd267edc6b48b221eb 이후 Draft https://github.com/musubu-afk/musubu-afk.github.io/pull/86. 새로 확인한 claude/phase07a-photos #85 OPEN, proposals/PHASE07-HANDOFF.md 확인. runtime.txt가 겹쳐 무무·배경을 features-ui.js에 내장하고 허용 목록을 기준과 동일하게 복원. index.html 보류 유지. 공통 변경 없음.
 - e47c2d6914dfc489ac73444a881077dcb1634494 이후 공개 추천 필터·상세 지도·복사 확인 및 공개 파일 필드 제한. 당첨 카드는 일정과 DAY를 바로 선택. course/community.js, features-ui.js, interface.js, course/proposals/sharing.{mjs,sql} (오프라인 제안, ROLLBACK), tests/p07b.test.mjs. 138/138 단위 통과. 실제 공개·소유권 서버 검증과 DB 적용은 비활성. 기존 브라우저 228/228 통과.
 - ce5341527c24b6caf724a588ba53ce443bee6910 이후 course/visit-adapter.js 및 의존 태그, 제한 없는 확인된 주민 운영시간만 적용. p07b-flow.mjs로 DAY 2 전달·저장·메모 복원·날짜 삭제·공개 지도/복사·후보 1/0 확인. 단위 138 통과. 다음은 패키징 및 최신 main 대조.
+- 5fa3ec4c401141c16c79e0aa1e81219f54146f2e 이후 후쿠오카 일본어 통합 화면에서 X().view(row).reason 연동 및 기존 계정 대화상자 접근 확인. 프로필 상태 반영, 총 체류시간 추가. 최종 검증 및 인수인계 예정.

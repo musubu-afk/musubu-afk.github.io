@@ -612,7 +612,7 @@ const phase6 = {
     walkSummary:'도보 일정', walkMake:'도보 일정 만들기', menu:{course:{desc:'내게 맞는 여행 코스 찾기'}}
   },
   ja: {
-    food:'グルメ', history:'歴史・文化', welcome:'自分だけの旅を作ろう！', discover:'おすすめコース', shortTrip:'短時間の徒歩プラン', pickTrip:'旅行期間を選んでください',
+    food:'グルメ', history:'歴史・文化', welcome:'自分だけの旅を作ろう', discover:'おすすめコース', shortTrip:'短時間の徒歩プラン', pickTrip:'旅行期間を選んでください',
     steps:['旅行期間','興味・関心','移動手段','出発・条件','提案結果'], nextStep:'次へ', previousStep:'戻る', quick:'すぐに提案を見る',
     cafe:'カフェ', shopping:'買い物', sights:'観光地', recentOff:'最近当たった場所を除く', spinNow:'回す', again:'もう一度回す',
     visitAt:'希望訪問時刻', lateVisit:'希望時刻に間に合いません', drag:'ドラッグして並べ替え', anotherDay:'日程を追加',

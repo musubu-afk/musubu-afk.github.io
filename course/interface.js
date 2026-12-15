@@ -345,12 +345,6 @@ export function mountCoursePlanner(root, options = {}) {
     render();
     root.querySelectorAll('.cp-setup .cp-step,.cp-setup .cp-more')[stage-1]?.scrollIntoView({block:'center'});
   }
-  function progress(current) {
-    return h('nav',{class:'cp-progress','aria-label':L().conditions},L().steps.map((text,i) =>
-      h('button',{type:'button',class:i+1<=current?'done':'','aria-current':i+1===current?'step':null,
-        disabled:current===5 || i===4,onclick:()=>changeStage(i+1)},
-        h('b',{text:String(i+1)}),h('span',{text}))));
-  }
   function setupCard() {
     const f = state.form, Lx = L(), cands = ctx.candidates(f.region).filter(i=>!i.outOfArea);
     const stage = state.stage;
@@ -411,8 +405,8 @@ export function mountCoursePlanner(root, options = {}) {
             onchange: e => { f.entranceMax = e.target.value === '' ? null : Number(e.target.value); }}))),
         f.region === 'nonsan' ? h('p', {class: 'cp-hint', text: Lx.bikeOnly}) : null)),
       h('div', {class: 'cp-actions'},
-        stage > 1 ? h('button',{type:'button',class:'cp-ghost',text:'‹ '+Lx.previousStep,onclick:()=>changeStage(stage-1)}) : null,
-        stage < 4 ? h('button',{type:'button',class:'cp-next',text:Lx.nextStep+'  ›',onclick:()=>changeStage(stage+1)}) : null,
+        stage > 1 ? h('button',{type:'button',class:'cp-ghost',text:'‹ '+Lx.steps[stage-2],onclick:()=>changeStage(stage-1)}) : null,
+        stage < 4 ? h('button',{type:'button',class:'cp-next',text:Lx.steps[stage]+'  ›',onclick:()=>changeStage(stage+1)}) : null,
         h('button', {type: 'button', class: 'cp-primary', onclick: create, text: Lx.create}),
         state.plan?.region === f.region && planScreen(state.plan) === 'recommend' ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
   }
@@ -472,6 +466,7 @@ export function mountCoursePlanner(root, options = {}) {
         stat(Lx.statMove, move == null ? Lx.unknownShort : duration(state.lang, move)),
         stat(Lx.statCost, b.complete ? Object.entries(b.totals).map(([c, v]) => money(v, c)).join(' + ')
           : Lx.atLeast(Object.entries(b.totals).map(([c, v]) => money(v, c)).join(' + ')))) : null,
+      it && visits.length ? h('p',{class:'cp-small',text:Lx.stay+' · '+duration(state.lang,it.summary.stayMinutes)}):null,
       it ? h('ol', {class: 'cp-order', 'aria-label': Lx.order}, it.days.flatMap((d, k) => [
         it.days.length > 1 ? h('li', {class: 'cp-order-day', text: Lx.dayN(k + 1)}) : null,
         ...d.entries.filter(e => e.type === 'visit').map(e => h('li', {class: e.issue && ['holiday', 'closed', 'lastEntry', 'closesDuring'].includes(e.issue) ? 'bad' : ''},
@@ -939,6 +934,12 @@ export function mountCoursePlanner(root, options = {}) {
   const draft = options.restoreDraft === false ? null : store.loadDraft();
   if (draft && state.screen !== 'hub') { state.view = 'result'; openPlan(draft); } else render();
   return {
+    refreshAccount() {
+      for(const button of root.querySelectorAll('.cp-profile')) {
+        const replacement=features.profile();
+        if(replacement)button.replaceWith(replacement);
+      }
+    },
     refreshWeather(r) {
       if (state.form.region !== r) return;
       const el = root.querySelector('.cp-forecast');

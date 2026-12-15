@@ -19,6 +19,9 @@
   'fbe0054d-c6cb-42fc-8fef-ccec94b1aeca':{ja:'スターバックス コーヒー 福岡大濠公園店',en:'Starbucks Coffee Fukuoka Ohori Park'}
  };
  const isHidden=p=>!!p&&hidden.some(h=>h.id===p.id&&h.region===p.region);
+ // The Yufuin festival banner (travel-banners.js) stays in the data; the Fukuoka home page does not show it.
+ const hiddenBanners=[{id:'yufuin',region:'fukuoka'}];
+ const showBanner=b=>!b||!hiddenBanners.some(h=>h.id===b.id&&h.region===b.region);
  function apply(rows){
   const kept=(Array.isArray(rows)?rows:[]).filter(p=>!isHidden(p));
   for(const p of kept){
@@ -30,5 +33,5 @@
   }
   return kept;
  }
- window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden});
+ window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden,showBanner});
 })();

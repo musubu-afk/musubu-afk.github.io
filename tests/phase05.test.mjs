@@ -61,3 +61,13 @@ test('new runtime files are released and the list stays sorted and unique', () =
   assert.ok(html.indexOf('place-scope.js')<html.indexOf('explore.js?v='),'scope loads before explore.js');
   assert.ok(html.indexOf('user-location.js')<html.indexOf('map-explorer.js?v='),'tracker loads before the map explorer');
 });
+
+test('final fixes: no bulb emoji on "Other", and the Yufuin festival banner is kept in the data but not shown in Fukuoka', () => {
+  assert.doesNotMatch(read('i18n.js')+read('locale-data.js'),/"mapCategory_other": "💡/);
+  const S=scope();
+  assert.equal(S.showBanner({id:'yufuin',region:'fukuoka'}),false);
+  assert.equal(S.showBanner({id:'ohori',region:'fukuoka'}),true);
+  assert.equal(S.showBanner({id:'yufuin',region:'nonsan'}),true);
+  assert.match(read('travel-banners.js'),/id: 'yufuin', region: 'fukuoka'/);
+  assert.match(read('phase-three.js'),/MUSUBU_PLACE_SCOPE\?\.showBanner/);
+});

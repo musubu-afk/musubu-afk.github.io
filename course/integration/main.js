@@ -70,7 +70,8 @@ function mount() {
   if (!root || !explore || planner) return;
   css();
   const r = region();
-  askWeather(r);
+  // Both regions once: the course's own region choice may differ from the page's (no hook on that choice).
+  for (const w of REGIONS) askWeather(w);
   const options = createHostOptions({
     explore: () => ({places: withPageNames(liveRows(X()?.places), X()?.view, lang())}),
     shops: [], // no approved merchant list exists; demo shops never become stops
@@ -93,7 +94,6 @@ function mount() {
   connectHost(planner);
   // Names come from the page language: re-read them after the planner switched its labels.
   doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());
-  doc.addEventListener('musubu:regionchange', e => askWeather(e?.detail?.region || region()));
 }
 
 // Re-entry: one load() so a place approved or withdrawn since the last visit shows; the planner follows

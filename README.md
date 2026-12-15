@@ -240,6 +240,14 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 캐시 태그 `p07a`. 테스트 `tests/phase07a.test.mjs`. DB·RLS·Storage·Edge 변경 없음.
 - 장소 사진 추가·삭제(§9): `place-photos.js`가 수정 창 「등록 사진」을 맡는다. `MUSUBU_MAP_CONFIG.placePhotoEditing`(없으면 꺼짐)과 DB 서버 스위치(`musubu_photos.settings.enabled`)가 모두 켜져야 동작한다. 2026-12-15 A단계(DB·RLS·Storage) 적용, B단계(운영자 등록·서버 스위치)와 C단계(`placePhotoEditing: true`, 캐시 태그 `p07c`) 활성화. 장소당 8장, 회원 1인 하루 20장, 1 MB JPEG, 게스트 불가, Storage 상한 800 MB. 긴급 중지는 `update musubu_photos.settings set enabled=false;`. 권한은 서버 RPC가 판단한다(본인 사진 삭제, 다른 사람 사진은 삭제 요청, 공식 사진 보호, 소프트 삭제·이력·복구). DB·Storage 적용 SQL·운영 절차·철회는 [승인 패키지](proposals/PHASE07-PHOTOS.md)에 있다. 캐시 태그 `p07b`, 테스트 `tests/place-photos.test.mjs`. Astra 인수인계 [PHASE07-HANDOFF](proposals/PHASE07-HANDOFF.md).
 
+### 장소 유형·사진 정렬 (2026-12-15, p08)
+
+- 「장소 정보 수정」 → 「이 장소는 어떤 곳인가요?」(관광지 / 가맹점, 현재 유형 배지, 취소) → 유형별 폼(`place-type.js`). 「가맹점」은 places의 영업 장소 표시 이름이며 쿠폰 제휴 `shops`가 아니다.
+- 저장: `place_edits`에 `place_type`(spot/business), `category`, `details`(jsonb, 허용 키·길이·전화 형식 DB 검사) 한 행 추가. 장소 ID·사진·후기·이전 이력은 그대로. 유형이 없는 장소는 category(meal/dessert/gift/stay = 가맹점)로, 그 밖은 관광지. 유형 변경은 저장 전 확인, 이력 창에 「유형 변경: A → B」. SQL `proposals/PLACE-TYPE.sql`, 철회 `PLACE-TYPE-rollback.sql`.
+- `details`는 「방문 안내 · 작성자 제공」 칸에만 표시(관광지: 입장료·운영시간·관람 소요시간, 가맹점: 영업시간·휴무일·가격대·대표 메뉴·결제수단·전화). 공식 방문정보(`visit/catalog.js`)와 코스 시간 계산에 쓰지 않는다.
+- 주소 예시는 상세 주소(후쿠오카 「福岡市東区香住ヶ丘2-6-25」), 가맹점은 동·번지 입력 안내. 이자카야 Enya는 가맹점·식사, 福岡県福岡市東区香住ヶ丘2-6-25, 핀 33.670075, 130.442915(国土交通省 位置参照情報 2024 香住ヶ丘二丁目6番, 구획 단위)로 정정.
+- 등록 사진: 썸네일과 「사진 추가」 타일 같은 크기·같은 상단, 삭제 X는 배경 없는 흰색 아이콘 + 그림자(누름 영역 32 px, 터치 44 px). 캐시 태그 `p08`, 테스트 `tests/place-type.test.mjs`.
+
 ### 테스트와 배포
 
 1. `node --test tests/*.test.mjs routes/*.test.mjs`로 자동 테스트를 실행한다.

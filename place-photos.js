@@ -26,6 +26,9 @@ const words={
  loadFailed:['사진 목록을 불러오지 못했어요.','写真一覧を読み込めませんでした。','Could not load photos.'],
  empty:['등록된 사진이 없어요.','登録された写真はありません。','No photos yet.']
 };
+// White icons with a shadow, no backdrop: visible on light and dark photos (static markup only).
+const ICON_X='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';
+const ICON_UNDO='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 7H4V2M4.6 7A8 8 0 1 1 4 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const lang=()=>({ko:0,ja:1,en:2})[window.MUSUBU_I18N?.lang]??0;
 const w=(k,vars={})=>words[k][lang()].replace(/\{(\w+)\}/g,(_,v)=>String(vars[v]??''));
 const enabled=()=>window.MUSUBU_MAP_CONFIG?.placePhotoEditing===true;
@@ -142,7 +145,7 @@ async function mount(section,row){
    if(i.protected)t.append(el('span','pp-badge pp-lock',w('official')));
    const flag={remove:'removing',request:'requesting',new:'added'}[i.state]||(i.requested?'requested':null);if(flag)t.append(el('span','pp-flag',w(flag)));
    const label=i.state==='remove'||i.state==='request'?w('undo'):i.state==='new'||i.canRemove?w('remove'):i.canRequest?w('request'):null;
-   if(label&&!i.protected){const x=el('button','pp-x',i.state==='remove'||i.state==='request'?'↺':'×');x.type='button';x.setAttribute('aria-label',label);x.title=label;
+   if(label&&!i.protected){const x=el('button','pp-x');x.innerHTML=i.state==='remove'||i.state==='request'?ICON_UNDO:ICON_X;x.type='button';x.setAttribute('aria-label',label);x.title=label;
     x.onclick=()=>{let reason='';if(i.state==='kept'&&!i.canRemove&&i.canRequest){reason=window.prompt(w('reason'))||'';if(reason.trim().length<2)return;}d.toggle(i.key,reason);draw();};t.append(x);}
    if(d.canCover&&!i.cover&&i.state!=='remove'&&i.state!=='request'&&!i.protected){const c=el('button','pp-cover',w('makeCover'));c.type='button';c.onclick=()=>{d.setCover(i.key);draw();};t.append(c);}
    grid.append(t);

@@ -21,9 +21,10 @@ try {
   });
   if (!out) await p.route(/^https:\/\/(?!api\.open-meteo\.com)/,r=>r.abort());
   await p.goto(base+'host.html');
+  await p.addScriptTag({url:base+'place-scope.js'});
   await p.evaluate(async rows=>{
     window.MUSUBU_I18N={lang:'ja'};
-    window.MUSUBU_EXPLORE={places:rows.map(row=>({...row,status:'approved'})),choose:row=>window.chosen=row.id,openDetail:()=>{}};
+    window.MUSUBU_EXPLORE={places:MUSUBU_PLACE_SCOPE.apply(rows.map(row=>({...row,status:'approved'}))),choose:row=>window.chosen=row.id,openDetail:()=>{}};
     window.MUSUBU_REGION={current:'fukuoka'};
     window.MUSUBU_MAP_CONFIG={regions:{fukuoka:{latitude:33.59,longitude:130.4},nonsan:{latitude:36.2,longitude:127.09}}};
     window.MUSUBU_OPEN_INTERNAL_DIRECTIONS=row=>{window.destination=row.id;};
@@ -36,6 +37,30 @@ try {
   }};
   const click=s=>p.locator(s).first().click();
   const go=screen=>p.evaluate(v=>window.planner.go(v),screen);
+  const spotNames = () => p.locator('.cp-spots b').allTextContents();
+  assert.ok((await spotNames()).includes('博多駅'));
+  assert.ok(!(await spotNames()).some(name=>/由布院|大分/.test(name)));
+  assert.equal(await p.locator('.cp-spots .cp-category').count(),(await spotNames()).length);
+  assert.equal(await p.locator('.cp-forecast').innerText(),'天気未確認');
+  await p.evaluate(()=>{
+    const source = MUSUBU_EXPLORE.places.find(p=>p.region==='fukuoka' && p.kind==='resident' && !p.is_example);
+    MUSUBU_EXPLORE.places.push({...source,id:'fixture-approval',name:'New café',translations:{},category:'dessert',status:'pending'});
+    document.dispatchEvent(new Event('musubu:places-loaded'));
+  });
+  assert.ok(!(await spotNames()).includes('New café'));
+  await p.evaluate(()=>{
+    MUSUBU_EXPLORE.places.at(-1).status='approved';
+    document.dispatchEvent(new Event('musubu:places-loaded'));
+  });
+  assert.ok((await spotNames()).includes('New café'));
+  await p.evaluate(()=>{
+    MUSUBU_EXPLORE.places.pop();
+    document.dispatchEvent(new Event('musubu:places-loaded'));
+    planner.setLanguage('en');
+  });
+  assert.ok((await spotNames()).includes('Hakata Station'));
+  assert.ok(!(await spotNames()).includes('New café'));
+  await p.evaluate(()=>planner.setLanguage('ja'));
   await shot('home-ja');
   assert.deepEqual(calls,['Asia/Tokyo']);
   for(const width of [360,390,412,430,768,1280]){

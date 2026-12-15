@@ -2,15 +2,15 @@
 // my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
 // implementation). All text via textContent.
-import {planWalk, walkEstimate, WALK} from './walk.js';
-import {rouletteItems, pickFresh, freshPool, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js';
-import {communityList, resolveStops, toPlan, shareDraft, findCourses, COMMUNITY_SORTS} from './community.js';
-import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js';
-import {modesFor, TRIP_TYPES} from './recommendations.js';
+import {planWalk, walkEstimate, WALK} from './walk.js?v=p06a';
+import {rouletteItems, pickFresh, freshPool, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p06a';
+import {communityList, resolveStops, toPlan, shareDraft, findCourses, COMMUNITY_SORTS} from './community.js?v=p06a';
+import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p06a';
+import {modesFor, TRIP_TYPES} from './recommendations.js?v=p06a';
 import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js';
 import {fitVisit, clock} from './constraints.js';
 import {metres} from './visit-adapter.js';
-import {exportJson} from './storage.js';
+import {exportJson} from './storage.js?v=p06a';
 
 export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
 export const DESIGNS = ['a', 'b', 'c'];
@@ -130,8 +130,13 @@ export function createFeatures(ui) {
       community: communityList(options.communityCourses || [], {region: region()}).length};
   }
   const countOf = (k, st) => L().tileCount[k](k === 'roulette' ? st.wheel : k === 'custom' ? st.saved : k === 'community' ? st.community : st.n);
-  const metaOf = p => [p.origin === 'user' ? L().residentPick : null, (p.themes || []).slice(0, 2).map(t => L()[t] || t).join('·') || null,
-    p.outOfArea ? L().nearArea : null, typeof p.outdoor === 'boolean' ? outdoorTag(p) : null].filter(Boolean).join(' · ');
+  const categoryTag = p => {
+    const key = categoryOf(p) || p.themes?.[0];
+    const label = options.categoryLabel?.(p.id) || L()[key];
+    return label ? h('span', {class:'cp-category p5-tag', text:label}) : null;
+  };
+  const metadata = p => h('small', {class:'cp-place-meta'}, categoryTag(p),
+    p.outOfArea ? L().nearArea : null, typeof p.outdoor === 'boolean' ? outdoorTag(p) : null);
   const themeChips = st => st.themes.length ? h('span', {class: 'cp-theme-chips'}, st.themes.map(([t, n]) =>
     h('span', {class: 'cp-theme-chip', text: THEME_ICON[t] + ' ' + L().themeCount(L()[t], n)}))) : null;
   function hub() {
@@ -234,7 +239,7 @@ export function createFeatures(ui) {
         list.length > 2 ? h('button', {type: 'button', class: 'cp-link', 'aria-expanded': String(all), text: all ? Lx.seeLess : Lx.seeAllN(list.length),
           onclick: () => { state.allSpots = !all; ui.render(); }}) : null),
       h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-card', onclick: () => openPlace(p)},
-        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), h('small', {text: metaOf(p)}))))));
+        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), metadata(p))))));
   }
   const openPlace = p => options.onOpenPlace ? options.onOpenPlace(p.id) : openDetail(p.id);
   function placeStrip() {
@@ -250,7 +255,7 @@ export function createFeatures(ui) {
     return h('details', {class: 'cp-more cp-place-list'}, h('summary', {text: Lx.allPlaces(st.n)}),
       h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-row', onclick: () => openPlace(p)},
         h('span', {class: 'cp-place-row-icon', 'aria-hidden': 'true', text: THEME_ICON[p.themes?.[0]] || '📍'}),
-        h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), h('small', {text: themeText(p)})),
+        h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), metadata(p)),
         h('span', {class: 'cp-chev', 'aria-hidden': 'true', text: '›'}))))));
   }
   function placeCards() {
@@ -258,9 +263,8 @@ export function createFeatures(ui) {
     if (!list.length) return null;
     return h('section', {class: 'cp-place-cards', 'aria-label': Lx.placesStrip}, h('h3', {text: Lx.placesStrip}),
       h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-card', onclick: () => openPlace(p)},
-        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), h('small', {text: themeText(p)}))))));
+        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), metadata(p))))));
   }
-  const themeText = p => [(p.themes || []).map(t => L()[t] || t).join('·'), outdoorTag(p)].filter(Boolean).join(' · ');
 
   // Screen title bar with a way back to the course home.
   // 코스 (recommended / walking) is one menu item: its two kinds are a switch under the title.
@@ -304,18 +308,17 @@ export function createFeatures(ui) {
         h('div', {class: 'cp-dialog-head'}, h('h2', {id: 'cp-detail-h', text: ui.nameOf(p.names)}),
           h('button', {type: 'button', class: 'cp-x', 'data-autofocus': '', 'aria-label': Lx.close, text: '×', onclick: close})),
         other.length ? h('p', {class: 'cp-small', text: [...new Set(other)].join(' · ')}) : null,
-        h('p', {class: 'cp-tags'}, [...new Set([categoryOf(p), ...(p.themes || [])].filter(Boolean))].map(t => h('span', {class: 'cp-tag', text: (THEME_ICON[t] || '') + ' ' + (Lx[t] || t)})),
+        h('p', {class: 'cp-tags'}, categoryTag(p),
           h('span', {class: 'cp-tag', text: outdoorTag(p)}), ui.visited.has(p.id) ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
         h('section', {class: 'cp-detail-intro'}, h('h3', {text: Lx.intro}),
           intro ? [h('p', {text: intro}), h('small', {class: 'cp-small', text: Lx.introBasis})]
-            : p.residentNote ? [h('p', {text: p.residentNote}), h('small', {class: 'cp-small', text: Lx.residentWords})]
+            : p.residentNote ? h('p', {text: p.residentNote})
               : h('p', {class: 'cp-small', text: Lx.noIntro})),
         h('dl', {class: 'cp-facts'},
           row(Lx.visitDay + (date ? ' (' + date + ')' : ''), hoursLine(p, date)),
           row(Lx.fee, fee),
           row(Lx.stayL, ui.duration(p.stay.minutes) + ' · ' + (Lx.stayBasis[p.stay.basis] || '')),
-          row(Lx.address, p.address),
-          p.origin === 'user' ? row('', Lx.residentPlace) : null),
+          row(Lx.address, p.address)),
         sources.length ? h('p', {class: 'cp-small'}, Lx.sourcesL + ': ', sources.map((s, k) => [k ? ' · ' : '',
           h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label || new URL(s.url).host})])) : null,
         h('div', {class: 'cp-win-btns'},
@@ -496,10 +499,9 @@ export function createFeatures(ui) {
       h('div', {class: 'cp-win-body'},
         h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
         h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
-        h('p', {class: 'cp-tags'}, [...new Set([categoryOf(p), ...(p.themes || [])].filter(Boolean))].map(t => h('span', {class: 'cp-tag', text: Lx[t] || t})),
+        h('p', {class: 'cp-tags'}, categoryTag(p),
           h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
           visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
-        p.origin === 'user' ? h('p', {class: 'cp-small', text: Lx.residentPlace}) : null,
         h('div', {class: 'cp-win-btns'},
           drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
             ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
@@ -552,7 +554,7 @@ export function createFeatures(ui) {
     const all = ui.ctx.candidates(plan.region).filter(p => match(p.names));
     const list = all.filter(p => !isFood(p)), foods = all.filter(isFood);
     const row = p => h('li', {}, photo(p, 'cp-res-img'),
-      h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), h('small', {text: metaOf(p)})),
+      h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), metadata(p)),
       h('span', {class: 'cp-res-btns'},
         h('button', {type: 'button', class: 'cp-link', text: Lx.detail, onclick: () => openPlace(p)}),
         inPlan.has(p.id) ? h('span', {class: 'cp-tag', text: Lx.inCourse})
@@ -564,7 +566,7 @@ export function createFeatures(ui) {
       oninput: e => { state.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-search input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
     return h('section', {class: 'cp-search', 'aria-label': Lx.searchPlaces}, h('h3', {text: '🔎 ' + Lx.searchPlaces}), input,
       list.length ? h('ul', {class: 'cp-results'}, list.slice(0, 12).map(row)) : foods.length ? null : h('p', {class: 'cp-small', text: Lx.noResults}),
-      foods.length ? [h('h4', {class: 'cp-search-sub', text: Lx.localFood}), h('p', {class: 'cp-small', text: Lx.localFoodNote}),
+      foods.length ? [h('h4', {class: 'cp-search-sub', text: Lx.food + ' · ' + Lx.cafe}),
         h('ul', {class: 'cp-results cp-local-food'}, foods.slice(0, 8).map(row))] : null,
       shops.length ? [h('h4', {class: 'cp-search-sub', text: Lx.merchantsL}), h('ul', {class: 'cp-results'}, shops.map(s => h('li', {},
         h('span', {class: 'cp-res-img cp-photo-none', 'aria-hidden': 'true', text: '🏪'}),
@@ -636,6 +638,6 @@ export function createFeatures(ui) {
         : h('p', {class: 'cp-small', text: Lx.noSavedForShare}));
   }
 
-  return {bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
+  return {categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
     detailDialog, openDetail, directionsButton, photo};
 }

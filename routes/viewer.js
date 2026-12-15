@@ -1,12 +1,12 @@
 import {mapProgress} from './boarding.js';
-import {followMap} from './location.js';
+import {followMap,words} from './location.js';
 import {reviewIndependentLayers} from './nonsan-integration.js?v=tf1';
 import {resolveNonsanWalk,nonsanWalkJobs} from './nonsan-walk-overlay.js?v=tf1';
 import {nearbyPlaces,parkingDetailsUrl} from './nearby-places.js?v=u23';
 import {placePopup,PICK_PIN,bicycleParkingIcon,parkingFactList} from './route-map-style.js?v=u23';
 import {pickCandidate,viewerState} from './pick-state.js?v=u11';
 import {modesFor,modeIcon} from './mode-icons.js?v=bike2';
-import {mobileJourneyLayout} from './mobile-layout.js?v=tf1';
+import {mobileJourneyLayout} from './mobile-layout.js?v=p05a';
 import {mobileMapRoute} from './mobile-transit.js?v=u23';
 import {googleMap} from './google-map.js?v=ni1';
 import {naverMap} from './naver-map.js?v=u23';
@@ -343,6 +343,16 @@ export function openViewer({q,r,t,point,content,parking,onClose,lang,options,ind
       userDot=window.L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:'#2878e9',fillOpacity:1,interactive:false}).addTo(map);
       if(follow)map.panTo(p);
     }
+  });
+  // PHASE 05: remaining distance/time while following the user's location lives in the steps panel, not on the map.
+  const remain=el('p');remain.className='journey-follow-remain';remain.hidden=true;remain.setAttribute('aria-live','polite');
+  dlg.addEventListener('musubu:follow-progress',e=>{
+    const d=e.detail,w=(...a)=>words(lang,...a);
+    if(!d||d.meters==null){remain.hidden=true;remain.textContent='';return;}
+    const dist=d.meters>=1000?(Math.round(d.meters/100)/10)+' km':d.meters+' m';
+    remain.textContent=w('현재 위치 기준 남은 거리 약 ','現在地から残り約 ','About ')+dist+(d.minutes==null?'':' · '+w('약 ','約 ','~')+d.minutes+w('분','分',' min'))+w(' (추정)','（推定）',' left (estimate)');
+    if(remain.parentNode!==panel){const tabs=panel.querySelector(':scope > .journey-detail-tabs');if(tabs)tabs.after(remain);else panel.prepend(remain);}
+    remain.hidden=false;
   });
   const observer=new ResizeObserver(()=>{if(dlg.open){map?.invalidateSize({pan:false});g?.resize?.();}});observer.observe(canvas);fit.onclick=reset;requestAnimationFrame(()=>{if(map)reset();});
   if(!point&&matchMedia('(max-width:850px)').matches)ready.then(()=>requestAnimationFrame(()=>{if(dlg.open&&!failed&&!dlg.classList.contains('journey-editing'))reset();}));

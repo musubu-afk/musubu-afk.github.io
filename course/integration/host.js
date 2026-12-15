@@ -10,7 +10,7 @@
 //   map         {L, map, tiles} for integration/leaflet-map.js (photo markers and preview cards opt-in)
 //   account     {signedIn: boolean} — informational only; publishing stays off until its table and RLS exist
 //   open        {place(id), directions(request), shop(id, kind)} host screens
-import {createLeafletCourseMap} from './leaflet-map.js';
+import {createLeafletCourseMap} from './leaflet-map.js?v=p06a';
 
 // Only the fields the course reads. author_id, visitor ids and any other account field are dropped here.
 export const PLACE_FIELDS = ['id', 'region', 'kind', 'category', 'is_example', 'status', 'story_key', 'name', 'translations',

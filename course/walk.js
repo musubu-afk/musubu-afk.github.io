@@ -2,7 +2,7 @@
 // foot. Straight-line distance is used ONLY to choose candidates: the walking distance and time shown
 // to the visitor come from the route engine's walking legs, and stay unknown when no leg is confirmed.
 import {metres} from './visit-adapter.js';
-import {emptyPlan, addVisit} from './itinerary.js';
+import {emptyPlan, addVisit} from './itinerary.js?v=p06a';
 
 export const WALK = {
   minutes: [30, 60, 90, 120], km: [1, 2, 3, 5], themes: ['nature', 'history', 'photo'],

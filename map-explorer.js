@@ -159,7 +159,23 @@ pane.addEventListener('keydown',e=>{
   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
  }
 });
+// PHASE 05 §14–§15: the locate button starts one shared watch (user-location.js); repeated taps recentre.
+// The dot moves in place, following stops when the user pans, and the watch ends when the map closes.
+const tracker=window.MUSUBU_USER_LOCATION?.attach(map);
+tracker?.on((kind,extra)=>{
+ if(kind==='fix'){position={latitude:extra.lat,longitude:extra.lng};return;}
+ if(kind==='working'){locationKey='locationWorking';}
+ else if(kind==='following'||kind==='paused'){locationKey='locationReady';}
+ else if(kind==='low'||kind==='approximate'){locationKey='locationApproximate';}
+ else if(kind==='denied'){locationKey='locationDenied';}
+ else if(kind==='unavailable'){locationKey='locationUnavailable';}
+ else if(kind==='stopped'){locationKey='';}
+ else return;
+ locateButton.classList.toggle('p5-tracking',!!tracker.watching);locateButton.setAttribute('aria-pressed',String(!!tracker.watching&&tracker.following));
+ if(!X.picking)paint();
+});
 function locate(){
+ if(tracker){tracker.start();return;}
  if(locating)return;
  if(!navigator.geolocation){locationKey='locationUnavailable';paint();return;}
  locating=true;locateButton.disabled=true;locationKey='locationWorking';paint();
@@ -188,6 +204,7 @@ function mode(){
  mapHeading.hidden=!browsing;
  for(const node of [toolbar,controls,legend,notice])node.hidden=!browsing;
  if(!browsing||!D.mapMode)setFull(false);
+ if(!D.mapMode&&!X.picking)tracker?.stop();
  if(!browsing)clearSelection(false);
  else if(D.mapMode&&selected)showCard();
  map.zoomControl?.setPosition(browsing?'topright':'topleft');
@@ -200,7 +217,7 @@ document.addEventListener('musubu:map-mode',mode);
 document.addEventListener('musubu:picking',mode);
 document.addEventListener('musubu:place-list-rendered',()=>{schedule();searchResults();});
 document.addEventListener('musubu:map-selection',e=>{if(D.mapMode&&!X.picking){selected=e.detail.place;showCard();schedule();}});
-document.addEventListener('musubu:regionchange',()=>{setFull(false);selected=null;card.hidden=true;search.value='';locationKey='';labels();});
+document.addEventListener('musubu:regionchange',()=>{tracker?.stop();setFull(false);selected=null;card.hidden=true;search.value='';locationKey='';labels();});
 document.addEventListener('musubu:languagechange',labels);
 for(const event of ['musubu:favorites','musubu:preview-stats','musubu:shop-stats','musubu:places-loaded'])document.addEventListener(event,()=>{schedule();if(selected)showCard();});
 document.addEventListener('musubu:screenchange',e=>{if(e.detail.screen!=='story'){setFull(false);clearSelection(false);}});

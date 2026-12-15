@@ -282,7 +282,7 @@ class Detail {
   };
   this.hero.src=heroSrc;
  }else this.hero.removeAttribute('src');
- this.chips.replaceChildren(...(this.shop||p.category?[make('span','',t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();this.meta.append(make('span','phase-origin',t(window.MUSUBU_PHASE_THREE_MODEL.origin(p))));if(p.is_demo)this.chips.append(make('span','',t('phaseDemoShop')));else if(p.is_example)this.chips.append(make('span','',t('phaseDemo')));
+ this.chips.replaceChildren(...(this.shop||p.category?[make('span','',t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();/* PHASE 05: category only as a hashtag; the fictional-shop and example notices stay in the text below. */this.chips.querySelectorAll('span').forEach(x=>x.classList.add('p5-tag'));if(this.shop&&this.chips.parentNode!==this.meta)this.meta.insertBefore(this.chips,this.dist);
  const raw=window.MUSUBU_LOCATION.label(p);this.dist.replaceChildren(U.icon('pin'),document.createTextNode(U.distance(raw)));this.dist.title=raw;this.dist.setAttribute('aria-label',raw);
  const story=p.story_key&&$('story-'+p.story_key);this.intro.textContent=this.shop?v.description:[story?.querySelector('p')?.textContent||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||''].filter(Boolean).join('\n');
  this.emptyTitle.textContent=t('recentReviews');this.empty.textContent=t('p2NoReviews');if(this.shop)this.renderShopTabs(p,v);this.syncHeart();this.updateStats();

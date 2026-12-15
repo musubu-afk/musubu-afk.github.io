@@ -1,8 +1,8 @@
 // Planner: user conditions → a plan (inputs only). Times are computed by itinerary.js.
-import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js';
+import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js?v=p06a';
 import {orderStops, splitDays} from './optimizer.js';
-import {emptyPlan, uid, itemsByDay} from './itinerary.js';
-import {buildRegistry} from './places.js';
+import {emptyPlan, uid, itemsByDay} from './itinerary.js?v=p06a';
+import {buildRegistry} from './places.js?v=p06a';
 import {solarTimes} from './solar.js';
 import {parseClock, isDate, DAY, ZONES, addDays, dayState} from './constraints.js';
 import {anchors} from './data/anchors.js';

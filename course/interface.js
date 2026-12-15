@@ -3,22 +3,22 @@
 //
 // Layout: A conditions (core first, details folded) → B result summary (status, stats, order, issues)
 // → tabs 일정 / 지도 / 비용 (all shown side by side on wide screens) → C editing with an impact notice.
-import {labels, duration, LANGS} from './labels.js';
-import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js';
+import {labels, duration, LANGS} from './labels.js?v=p06a';
+import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p06a';
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
-  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js';
+  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p06a';
 import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
-import {createFeatures} from './features-ui.js';
-import {createVisitedStore} from './roulette.js';
-import {routeLines} from './integration/leaflet-map.js';
+import {createFeatures} from './features-ui.js?v=p06a';
+import {createVisitedStore} from './roulette.js?v=p06a';
+import {routeLines} from './integration/leaflet-map.js?v=p06a';
 import {computeBudget, formatMoney} from './budget.js';
-import {createStore, exportJson, importJson, missingPlaces} from './storage.js';
+import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p06a';
 import {merchantsNear} from './merchants.js';
-import {suggestFixes, previewFix} from './fixes.js';
+import {suggestFixes, previewFix} from './fixes.js?v=p06a';
 import {weatherAdvice} from './weather.js';
-import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js';
+import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js?v=p06a';
 import {ZONES, clock, toLocal, DAY} from './constraints.js';
-import {explainSelection, packReasons, unpackReasons} from './reasons.js';
+import {explainSelection, packReasons, unpackReasons} from './reasons.js?v=p06a';
 
 const LOCALE = {ko: 'ko-KR', ja: 'ja-JP', en: 'en-US'};
 const MODE_ICON = {transit: '🚌', car: '🚗', walk: '🚶', bike: '🚲'};
@@ -643,6 +643,7 @@ export function mountCoursePlanner(root, options = {}) {
     const fee = i.fee.status === 'free' ? Lx.free : i.fee.status === 'paid' ? money(i.fee.amount, i.fee.currency)
       : i.fee.status === 'conflict' ? Lx.conflictFee : Lx.feeUnknownShort;
     const img = imgOf(i), why = unpackReasons(state.plan.why?.[i.id] || []);
+    const cautions = why.caution.filter(r => r.code !== 'userRegistered');
     return h('li', {class: 'cp-visit' + (bad ? ' bad' : '') + (sel ? ' sel' : ''), 'data-uid': e.uid},
       state.editing ? dragHandle(e.uid) : null,
       h('button', {type: 'button', class: 'cp-visit-head', 'aria-expanded': String(open), onclick: toggle},
@@ -655,7 +656,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {class: 'cp-tags'},
             h('span', {class: 'cp-tag', text: duration(state.lang, e.stay.minutes) + (e.stay.basis === 'user' ? '' : ' · ' + Lx.stayBasisShort[e.stay.basis])}),
             typeof i.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: i.outdoor ? Lx.outdoor : Lx.indoor}) : null,
-            i.origin === 'user' ? h('span', {class: 'cp-tag', text: Lx.residentPick}) : null,
+            features.categoryTag(i),
             e.issue ? h('span', {class: 'cp-tag ' + (bad ? 'bad' : 'warn'), text: Lx.issue[e.issue]}) : null,
             advice.length ? h('span', {class: 'cp-tag warn', text: Lx.advice[advice[0].type]}) : null,
             why.why.slice(0, 2).map(r => h('span', {class: 'cp-tag why', text: '★ ' + reasonText(r)})),
@@ -667,11 +668,10 @@ export function mountCoursePlanner(root, options = {}) {
           e.stay.note ? fact('', nameOf(e.stay.note)) : null,
           fact(Lx.hours, hoursText(e)),
           e.solar ? fact(Lx.sun, Lx.sunTimes(e.solar.sunrise.slice(11), e.solar.sunset.slice(11))) : null,
-          fact(Lx.fee, fee),
-          i.origin === 'user' ? fact('', Lx.residentPlace) : null),
-        why.why.length || why.caution.length ? h('div', {class: 'cp-why'},
+          fact(Lx.fee, fee)),
+        why.why.length || cautions.length ? h('div', {class: 'cp-why'},
           why.why.length ? [h('h4', {text: Lx.whyTitle}), h('ul', {}, why.why.map(r => h('li', {class: 'ok', text: reasonText(r)})))] : null,
-          why.caution.length ? [h('h4', {text: Lx.cautionTitle}), h('ul', {}, why.caution.map(r => h('li', {class: 'warn', text: Lx.caution[r.code]})))] : null) : null,
+          cautions.length ? [h('h4', {text: Lx.cautionTitle}), h('ul', {}, cautions.map(r => h('li', {class: 'warn', text: Lx.caution[r.code]})))] : null) : null,
         merchantsFor(i, day),
         state.editing ? h('div', {class: 'cp-edit'}, stayControl(e),
           field(Lx.visitAt,h('input',{type:'time',value:state.plan.items.find(it=>it.uid===e.uid)?.visitAt || '',

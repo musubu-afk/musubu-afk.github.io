@@ -1,8 +1,8 @@
 // Saved courses in this browser only (localStorage, own namespace). Only the plan (inputs and
 // edits) is stored — never route-provider responses, times or fares, which are recomputed.
-import {PLAN_VERSION, uid} from './itinerary.js';
+import {PLAN_VERSION, uid} from './itinerary.js?v=p06a';
 import {isDate, parseClock} from './constraints.js';
-import {validCode} from './reasons.js';
+import {validCode} from './reasons.js?v=p06a';
 // PHASE 04: recommendation reasons kept with the plan, fixed codes only (reasons.js).
 const whyOf = w => { if (!w || typeof w !== 'object') return undefined; const o = {};
   for (const [k, v] of Object.entries(w).slice(0, 40)) if (/^[\w-]{8,64}$/.test(k) && Array.isArray(v)) o[k] = v.filter(validCode).slice(0, 12);

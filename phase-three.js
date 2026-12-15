@@ -8,7 +8,7 @@ const safeUrl=value=>{try{const u=new URL(value,location.href);return ['https:',
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
 const festivalPreview=new URL(location.href).searchParams.get('festival_preview')==='1';
 const festivals=()=>M.activeFestivals(window.MUSUBU_FESTIVALS,R.current,today(),festivalPreview);
-const banners=()=>window.MUSUBU_TRAVEL_BANNERS.filter(f=>f.region===R.current&&f.is_active&&(!(f.end_date||f.start_date)||(f.end_date||f.start_date)>=today())).sort((a,b)=>a.display_order-b.display_order);
+const banners=()=>window.MUSUBU_TRAVEL_BANNERS.filter(f=>f.region===R.current&&f.is_active&&(window.MUSUBU_PLACE_SCOPE?.showBanner?.(f)??true)&&(!(f.end_date||f.start_date)||(f.end_date||f.start_date)>=today())).sort((a,b)=>a.display_order-b.display_order);
 class Carousel {
  constructor(root,draw){
   this.root=root;this.draw=draw;this.items=[];this.index=0;this.pauses=new Set();

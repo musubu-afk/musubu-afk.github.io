@@ -693,3 +693,7 @@
 @media(min-width:1024px){
  .course-planner .cp-panel-map .cp-map{height:clamp(320px,42vh,510px)}
 }
+/* Match the shared PHASE 05 category treatment in the embedded and standalone views. */
+.course-planner .cp-place-meta{display:flex;flex-wrap:wrap;gap:3px 8px}
+.course-planner .cp-category{background:none;border:0;padding:0;color:var(--musubu-primary,#2f6b4f);font-size:12px;font-weight:600}
+.course-planner .cp-category::before{content:'#'}

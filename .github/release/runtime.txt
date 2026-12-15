@@ -170,6 +170,7 @@ map-explorer.js
 map-language.js
 nearby-locales.js
 nearby.js
+phase-five.css
 phase-one.css
 phase-one.js
 phase-three-data.js
@@ -180,6 +181,7 @@ phase-three.js
 phase-two-locales.js
 phase-two.css
 phase-two.js
+place-scope.js
 qr-region.js
 qr.html
 regions.css
@@ -275,6 +277,7 @@ shops.js
 swipe.js
 themes.css
 travel-banners.js
+user-location.js
 ux-four-locales.js
 ux-four.css
 ux-four.js

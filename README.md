@@ -238,6 +238,7 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 방문정보(`visit/catalog.js` `community`): 주민 등록 장소의 공식 운영시간·비용을 출처·확인일과 함께 둔다. 카페·식당은 「입장료 없음 · 주문한 메뉴 가격」, 상점은 구매 비용, 역은 「시설마다 다름」. 기숙사·대학 건물은 비공개 시설 안내, 지점을 특정할 수 없는 체인·가게는 운영시간을 표시하지 않는 이유를 쓴다. 코스는 `sites`만 읽으므로 영향이 없다.
 - 장소 수정 창: 사진(향후) → 이름 → 핀 → 주소 → 팁 → 내용 → 수정 이유 → 취소·저장 → 하단 정책 안내. 위키 이력은 그대로.
 - 캐시 태그 `p07a`. 테스트 `tests/phase07a.test.mjs`. DB·RLS·Storage·Edge 변경 없음.
+- 장소 사진 추가·삭제(§9): `place-photos.js`가 수정 창 「등록 사진」을 맡는다. `MUSUBU_MAP_CONFIG.placePhotoEditing`(없으면 꺼짐)과 DB 서버 스위치가 모두 켜져야 동작하며, 현재 운영은 읽기 전용 표시만 한다. 권한은 서버 RPC가 판단한다(본인 사진 삭제, 다른 사람 사진은 삭제 요청, 공식 사진 보호, 소프트 삭제·이력·복구). DB·Storage 적용안과 격리 검증은 [승인 패키지](proposals/PHASE07-PHOTOS.md)이며 **미적용**이다. 캐시 태그 `p07b`, 테스트 `tests/place-photos.test.mjs`. Astra 인수인계 [PHASE07-HANDOFF](proposals/PHASE07-HANDOFF.md).
 
 ### 테스트와 배포
 

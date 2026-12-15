@@ -1,11 +1,11 @@
-import {visitProfile,community} from './catalog.js?v=p07a';
+import {visitProfile,community} from './catalog.js?v=p07b';
 import {parkingSummary,parkingFacts} from './parking.js?v=u23';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
-import {translator} from './labels.js?v=p07a';
+import {translator} from './labels.js?v=p07b';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=p07a';
-import {openViewer} from '../routes/viewer.js?v=p07a';
+import {mountRoutes} from '../routes/interface.js?v=p07b';
+import {openViewer} from '../routes/viewer.js?v=p07b';
 import {labels as routeLabels} from '../routes/labels.js?v=tf1';
 import {charichari,bikeParking,cityBicycleParking,metresText} from '../routes/bike.js?v=u23';
 import {verifiedPortNear,loadBikePorts,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';

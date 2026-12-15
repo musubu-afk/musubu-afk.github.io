@@ -176,7 +176,7 @@ export const community = {
   // Student dormitory: no visitor policy published, so it is not presented as a place to visit.
   'a0819a73-da19-4409-91b0-e0cb853ee2fe': {
     name:'九州産業大学 立花寮', restricted:true,
-    note:words('九州産業大学의 학생 기숙사(立花寮)입니다. 일반 방문 안내가 공개되어 있지 않아 운영시간과 요금을 표시하지 않아요. 외부에서 보는 것만 권해요.','九州産業大学の学生寮（立花寮）です。一般の見学案内は公開されていないため、営業時間・料金は表示しません。外から眺めるだけにしてください。','A Kyushu Sangyo University student dormitory (Tachibana-ryo). No visitor policy is published, so no hours or fees are shown. Please view it from outside only.'),
+    note:words('규슈산업대학(九州産業大学) 학생 기숙사(立花寮)입니다. 일반 방문 안내가 공개되어 있지 않아 운영시간과 요금을 표시하지 않아요. 외부에서 보는 것만 권해요.','九州産業大学の学生寮（立花寮）です。一般の見学案内は公開されていないため、営業時間・料金は表示しません。外から眺めるだけにしてください。','A Kyushu Sangyo University student dormitory (Tachibana-ryo). No visitor policy is published, so no hours or fees are shown. Please view it from outside only.'),
     sources:[source('https://www.kyusan-u.ac.jp/campus/life/ryou/',['restricted'],checked)]
   },
   // Chain rows that do not name a branch: no hours from another branch.

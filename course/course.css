@@ -917,3 +917,58 @@
  .cp-timeline .cp-visit-head .cp-thumb{width:22%}
  .cp-timeline .cp-visit-time{font-size:12px}
 }
+
+/* Keep the disc within the viewport even while its SVG rotates. */
+.cp-wheel-wrap{grid-template-columns:minmax(0,1fr);min-width:0}
+.cp-roulette .cp-dial{min-width:0;max-width:100%;margin:20% auto 9%}
+.cp-dial .cp-wheel{overflow:visible}
+.cp-dial .cp-wheel-g{transform-box:view-box}
+.cp-dial .cp-spin:before{content:none}
+.cp-dial .cp-spin .cp-mumu{top:0;bottom:auto;width:142%;right:-21%}
+.cp-roulette.wheel-spin{min-height:clamp(580px,165vw,860px);background:linear-gradient(#eefaff,#fff 38%,#ecfbff 86%,#cbf3a2)}
+.cp-timeline .cp-pause{padding-left:56px}
+.cp-pause .cp-visit-time{left:0}
+.cp-timeline .cp-leg.unknown .cp-leg-text{color:#475c52;font-style:normal}
+.cp-place-search>summary{cursor:pointer;border:1px solid #13743b;border-radius:24px;color:#006329;padding:10px;font-weight:800;text-align:center}
+.cp-facts-strip{display:flex;justify-content:space-evenly;margin-bottom:10px;padding:10px 4px;background:white;border-radius:12px;box-shadow:0 2px 9px #002d171a}
+.cp-facts-strip b{font-size:clamp(13px,3.6vw,18px);color:#063b1f}
+.cp-summary .cp-plan-meta .cp-field{margin:0}
+.cp-plan-meta .cp-label{font-size:18px;font-weight:bold}
+.cp-plan-meta+.cp-save-row button{width:100%;font-size:18px}
+.cp-setup .cp-guide{min-height:clamp(136px,40vw,262px)}
+.cp-setup .cp-guide .cp-mumu{width:44%}
+.cp-setup .cp-step legend{margin-bottom:0}
+.course-planner .cp-setup .cp-step{margin:5px 0;gap:5px;padding:6px 0}
+.cp-setup .cp-depart .cp-field{margin-bottom:3px}
+.cp-guide.cp-scene-custom h2{font-size:clamp(18px,5.3vw,34px)}
+.cp-empty-icon img{height:100%;object-fit:contain}
+.cp-menu .cp-menu-btn .cp-arr{top:auto;bottom:20%;line-height:1;display:grid;place-content:center}
+.cp-menu .cp-menu-btn small{width:100%;text-wrap:balance}
+.cp-menu-btn.cp-menu-course{--cp-ic:#55a709;--cp-ic-bg:#e6f6df}
+.cp-menu-btn.cp-menu-community{--cp-ic:#0082c4;--cp-ic-bg:#dff2ff}
+.cp-menu-btn.cp-menu-roulette{--cp-ic:#fba300;--cp-ic-bg:#fff6da}
+.cp-menu-btn.cp-menu-custom{--cp-ic:#9847f3;--cp-ic-bg:#f1e7ff}
+#courseScreen.course-planner[data-screen=hub] .cp-head{top:-49px;right:4%;background:transparent}
+.cp-guide.cp-welcome .cp-mumu{bottom:-4%}
+.cp-reader:not(.cp-import) .cp-ccard-body h3,.wheel-result .cp-win-body h3{background:linear-gradient(transparent,#00170be6);color:white;padding:42px 14px 16px;margin:-.1px 0 0;font-weight:900;font-size:clamp(21px,5.7vw,32px)}
+.cp-reader:not(.cp-import) .cp-ccard-body,.wheel-result .cp-win-body{position:relative;padding-top:14px}
+.cp-reader:not(.cp-import) .cp-ccard-body h3,.wheel-result .cp-win-body h3{position:absolute;bottom:100%;left:0;right:0;max-height:clamp(180px,50vw,300px);overflow:auto}
+.cp-reader .cp-ccard-meta .cp-tag{font-size:clamp(13px,3.5vw,17px);background:transparent;color:#082a15}
+.cp-explore .cp-ccard-body{padding:8px}
+.cp-explore .cp-ccard-desc{font-size:14px}
+.cp-explore .cp-ccard-body h3{font-weight:850;font-size:clamp(17px,4vw,22px)}
+.cp-reader .cp-ccard-stops li .cp-link{font-size:clamp(16px,4vw,21px);color:#081710;text-decoration:none}
+.cp-reader .cp-ccard-stops li{position:relative}
+.cp-reader .cp-ccard-stops li:before{content:'';position:absolute;left:-8px;top:45%;border:3px solid #008136;background:white;border-radius:50%;width:9px;height:9px}
+.cp-import .cp-win-btns .cp-primary{order:-1;flex-basis:100%}
+.cp-win .cp-win-btns .cp-link:first-child{border:1px solid green;color:#00682d;border-radius:32px;text-decoration:none;font-size:18px;flex-basis:100%;padding:12px}
+.cp-win .cp-win-btns{gap:10px}
+@media(max-width:480px){
+ .cp-guide.cp-welcome .cp-mumu{bottom:0}
+ .cp-guide:not(.cp-welcome) strong{font-size:clamp(13px,3.7vw,18px)}
+ .cp-guide.cp-scene-copy strong,.cp-guide.cp-scene-won strong,.cp-guide.cp-scene-busy strong{font-size:clamp(19px,6vw,28px)}
+ .cp-menu .cp-menu-btn .cp-arr{bottom:auto;top:9px}
+}
+.cp-scene-won:after{content:'✦';position:absolute;top:9%;left:10%;font-size:24px;color:#efad04;text-shadow:6em .8em #f48c6c,8em 6em #21be70,14em 1em #61bbff,.3em 6em #ffa521;animation:cp-spark .6s ease-out 2 alternate;pointer-events:none}
+@keyframes cp-spark{from{transform:translateY(-20px);opacity:.25}to{transform:translateY(3px);opacity:1}}
+@media(prefers-reduced-motion:reduce){.cp-scene-won:after{animation:none}}

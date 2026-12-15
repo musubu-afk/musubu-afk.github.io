@@ -16,10 +16,21 @@ try {
     await page.goto((process.env.COURSE_URL||'http://127.0.0.1:8770/')+'course/?lang=ko&fresh=1');
     await page.waitForSelector('.cp-welcome .mu-arm');
     const shot=async name=>out&&page.screenshot({path:out+'/'+width+'-'+name+'.png'});
-    const arm=()=>page.locator('.cp-welcome .mu-arm').evaluate(el=>getComputedStyle(el).backgroundPositionX);
-    const start=await arm();
-    await page.waitForTimeout(520);
-    assert.notEqual(start,await arm());
+    const poses=await page.locator('.cp-welcome .mu-arm').evaluate(async el=>{
+      const motion=el.getAnimations().find(a=>a.animationName==='cp-wave');
+      motion.pause();
+      const img=new Image();
+      img.src=getComputedStyle(el).backgroundImage.split('"')[1];
+      await img.decode();
+      const positions=[400,750,990].map(ms=>{
+        motion.currentTime=ms;
+        return getComputedStyle(el).backgroundPositionX;
+      });
+      motion.play();
+      return {positions,frames:img.width/img.height};
+    });
+    assert.equal(poses.frames,10);
+    assert.equal(new Set(poses.positions).size,3);
     await shot('home');
     for(const key of ['course','custom','community','roulette']){
       await page.click('[data-menu='+key+']');
@@ -53,6 +64,8 @@ try {
         document.querySelector('.cp-wheel-box').click();
       });
       assert.equal(await page.locator('.cp-roulette button:enabled').count(),0);
+      const disc=await page.locator('.cp-wheel-box').boundingBox();
+      assert.ok(disc.x>=0 && disc.x+disc.width<=width+1,JSON.stringify(disc));
       if(!run) {await page.waitForTimeout(720);await shot('moving');}
       await page.waitForSelector('.cp-win');
       const {angles,ids,result,rotation}=await page.evaluate(()=>({angles:window.angles,

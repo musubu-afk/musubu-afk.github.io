@@ -170,6 +170,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   check(`${label}: wheel result is a registered place`, (await p.locator('.cp-win .cp-tag').count()) >= 2);
   await shot('12-wheel');
   await p.click('.cp-win .cp-primary');
+  await p.click('.cp-add-spot');
   await p.waitForSelector('.cp-search input');
   check(`${label}: added to my own course`, (await p.locator('.cp-visit').count()) === 1 && (await p.textContent('.course-planner')).includes('나만의 여행코스')); // 04-B §7 name (was 「나만의 여행 코스」)
   await p.fill('.cp-search input', '遯巌');

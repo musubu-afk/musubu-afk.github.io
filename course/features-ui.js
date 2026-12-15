@@ -199,7 +199,13 @@ export function createFeatures(ui) {
       onclick:()=>document.querySelector('.coupon-account-button')?.click()},window.MUSUBU_ACCOUNT_PANEL.icon('user'));
   }
   function art(key) {
-    return h('img',{class:'cp-art',alt:'',src:new URL('./art/'+key+'.webp',import.meta.url).href,
+    const icons={
+      course:new URL('./art/course.webp',import.meta.url),
+      community:new URL('./art/community.webp',import.meta.url),
+      custom:new URL('./art/custom.webp',import.meta.url),
+      roulette:new URL('./art/roulette.webp',import.meta.url)
+    };
+    return h('img',{class:'cp-art',alt:'',src:icons[key].href,
       onerror:e=>e.currentTarget.replaceWith(illustration(key))});
   }
   function guide(pose, text = L().guide[pose]) {
@@ -227,10 +233,12 @@ export function createFeatures(ui) {
     const l=L(), M=l.travelMenu;
     const preview = h('section',{class:'cp-peek'});
     function show(k) {
-      const photos=shown().filter(p=>p.image).slice(0,3);
+      const candidates=shown().filter(p=>p.image&&!p.outOfArea);
+      const photos=[candidates[0],candidates.find(p=>categoryOf(p)==='cafe'),candidates.find(p=>p.themes.includes('history'))];
+      for(const p of candidates) if(!photos.includes(p)) photos.push(p);
       preview.replaceChildren(h('div',{},h('small',{text:'✦ '+l.previewTitle}),h('h3',{text:k==='community'?l.travellers:M[k].title}),
         h('span',{text:k==='community'&&!st.community?l.noShared:l.guide[MENU_SCREEN[k]]})),
-        h('div',{class:'cp-prints'},photos.map(p=>photo(p,'cp-print'))),
+        h('div',{class:'cp-prints'},[...new Set(photos.filter(Boolean))].slice(0,3).map(p=>photo(p,'cp-print'))),
         h('button',{type:'button',class:'cp-primary',text:(k==='community'?l.browseShared:M[k].title)+'  →',onclick:()=>ui.go(MENU_SCREEN[k])}));
     }
     show('community');
@@ -586,10 +594,10 @@ export function createFeatures(ui) {
     });
     // Rim studs for a livelier wheel (decoration only).
     const rim = el('g', {class: 'cp-wheel-rim', 'aria-hidden': 'true'}), studs = Math.max(12, n * 2);
-    for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 5); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
+    for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 3); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
     g.append(rim);
     const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel + ': ' + items.map(p => ui.nameOf(p.names)).join(', ')},
-      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,24 L138,2 L162,2 Z', class: 'cp-pointer'}));
+      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,25 Q135,7 135,0 A15,15 0 1 1 165,0 Q165,7 150,25Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }
   function winCard(p, drawn = true, again = true) {
@@ -644,13 +652,13 @@ export function createFeatures(ui) {
 
   // ---------- my own course ----------
   function customForm() {
-    const Lx = L(), c = state.custom;
+    const Lx = L();
     const saved=ui.store.list().filter(e=>!e.corrupted && e.region===region());
     const draft=state.plan || ui.store.loadDraft();
     const cards=saved.map(e=>{
       const plan=ui.store.load(e.id);
       const first=plan?.items.map(i=>ui.ctx.info(i.placeId)).find(p=>p?.image);
-      return h('button',{type:'button',class:'cp-saved-card',onclick:()=>ui.openPlan(plan)},
+      return h('button',{type:'button',class:'cp-saved-card',disabled:!plan,onclick:()=>ui.openPlan(plan)},
         first?photo(first,'cp-res-img'):illustration('custom'),
         h('span',{},h('b',{text:e.name||Lx.untitled}),h('small',{text:Lx.daysN(e.days)+' · '+Lx.stopsN(e.visits)+' · '+Lx.updated((e.updatedAt||e.savedAt||'').slice(0,10))})));
     });
@@ -723,10 +731,10 @@ export function createFeatures(ui) {
       list.length ? h('ul', {class: 'cp-community'}, list.map(courseCard))
         : all.length ? h('p', {class: 'cp-note', text: Lx.noResults})
           // Before the shared-course table exists: an honest empty state, never sample posts as real ones.
-          : h('div', {class: 'cp-empty-card', role: 'status'}, h('span', {class: 'cp-empty-icon'}, illustration('course')),
+          : h('div', {class: 'cp-empty-card', role: 'status'}, h('span', {class: 'cp-empty-icon'}, art('course')),
             h('h3', {text: Lx.communityEmptyTitle}), h('p', {text: Lx.communityEmptyBody}),
             h('button', {type: 'button', class: 'cp-primary', text: Lx.communityGoCustom, onclick: () => ui.go('custom')})),
-      shareBox());
+      state.share?.id || ui.store.list().length ? shareBox() : null);
   }
   function courseCard(c) {
     const Lx = L(), {ok, missing} = resolveStops(c, ui.ctx), open = state.openCourse === c.id;
@@ -744,7 +752,7 @@ export function createFeatures(ui) {
           .map(t => h('span', {class: 'cp-tag', text: t}))),
         c.purposes.length || (c.author && !c.test) ? h('p', {class: 'cp-small', text: [c.author && !c.test ? Lx.byAuthor(c.author.name) : null, ...c.purposes.map(p => Lx[p])].filter(Boolean).join(' · ')}) : null,
         c.description ? h('p', {class: 'cp-ccard-desc', text: c.description}) : null,
-        ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
+        !open && !c.description && ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
         open && !importing ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
           h('button', {type:'button',class:'cp-link',onclick:()=>openPlace(s.info),text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
         open && !importing && ok.length ? [
@@ -755,9 +763,9 @@ export function createFeatures(ui) {
         missing.length ? h('p', {class: 'cp-small bad', text: Lx.missingStops(missing.length)}) : null,
         importing?h('p',{class:'cp-safe',text:Lx.independent}):null,
         c.status==='published'?h('div', {class: 'cp-win-btns'},
-          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: importing?Lx.cancel:open ? Lx.courseClose : Lx.courseOpen, onclick: () => { if(open)return back(); state.openCourse=c.id; state.community.confirm=false;ui.render();ui.root.scrollIntoView(); }}),
+          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: importing?Lx.cancel:open ? Lx.courseClose : Lx.courseOpen, onclick: () => { if(open)return back(); state.openCourse=c.id; state.community.confirm=false;ui.render();ui.root.scrollIntoView({block:'start'}); }}),
           open?h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
-            if(!importing){state.community.confirm=true;ui.render();ui.root.scrollIntoView();return;}
+            if(!importing){state.community.confirm=true;ui.render();ui.root.scrollIntoView({block:'start'});return;}
             const {plan, missing: gone} = toPlan(c, ui.ctx, {date: state.custom.date, lang: state.lang});
             ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}):null):null));
   }

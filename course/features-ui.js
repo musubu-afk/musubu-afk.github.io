@@ -290,7 +290,7 @@ export function createFeatures(ui) {
         h('h2', {text: Lx.title+' - '+Lx.travelMenu[m].title}), profile()),
       m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
-        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
+        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.travelMenu.course.title}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
   };
   const step = (n, title, ...kids) => h('fieldset', {class: 'cp-step'}, h('legend', {}, h('span', {class: 'cp-step-n', 'aria-hidden': 'true', text: String(n)}), h('span', {text: title})), kids);
 
@@ -439,7 +439,7 @@ export function createFeatures(ui) {
     const eligible = rouletteItems(all,{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
     const remaining=eligible.filter(p=>r.skipRecent===false || !r.history.includes(p.id));
     const signature=JSON.stringify([r.type,r.skipRecent,eligible.map(p=>p.id)]);
-    if(r.result && r.pool?.every(id=>eligible.some(p=>p.id===id))) r.signature=signature;
+    if(r.result && eligible.some(p=>p.id===r.result)) r.signature=signature;
     if(signature!==r.signature || !r.pool) {
       r.signature=signature;
       r.result=null;
@@ -448,7 +448,8 @@ export function createFeatures(ui) {
       while(bag.length && r.pool.length<8) r.pool.push(bag.splice(pickIndex(bag.length),1)[0].id);
       r.rotation=0;
     }
-    const items=r.pool.map(id=>eligible.find(p=>p.id===id));
+    // Keep the pointer aligned if an approval arrives during a draw. Drop withdrawn labels.
+    const items=r.pool.map(id=>eligible.find(p=>p.id===id) || {id,names:{ko:'—'}});
     const n=items.length, won=r.result && ui.ctx.info(r.result);
     function redraw(auto=false) {
       r.pool=null;
@@ -457,7 +458,7 @@ export function createFeatures(ui) {
     }
     const spin = () => {
       if (!n || r.spinning) return;
-      if(won && r.skipRecent!==false) return redraw(true);
+      if(won && (r.skipRecent!==false || r.pool.some(id=>!eligible.some(p=>p.id===id)))) return redraw(true);
       const k=pickIndex(n);
       const spinId=r.spinId=(r.spinId||0)+1;
       const wheel=ui.root.querySelector('.cp-wheel-g');
@@ -474,7 +475,8 @@ export function createFeatures(ui) {
       const finish=()=>{
         if(r.spinId!==spinId) return;
         r.spinning=false;
-        if(!ui.ctx.info(items[k].id)) return redraw();
+        const current=rouletteItems(places(r.userPlaces),{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
+        if(!current.some(p=>p.id===items[k].id))return redraw();
         r.rotation=target%360;
         r.result=items[k].id;
         remember([...r.history.filter(x=>x!==r.result),r.result]);
@@ -499,19 +501,20 @@ export function createFeatures(ui) {
     const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
     return h('section', {class: 'cp-card cp-form cp-roulette'}, guide('roulette'),
       ui.field(Lx.region, regionChips()),
-      ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
+      ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; r.pool=null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
       h('div', {class: 'cp-inline cp-wrap'},
         h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;r.pool=null;ui.render();}}), h('span',{text:Lx.recentOff})),
-        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
-        userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; ui.render(); })),
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; r.pool=null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
+        userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; r.pool=null; ui.render(); })),
       all.length ? h('details', {class: 'cp-more'}, h('summary', {text: Lx.rouletteExclude + (r.exclude.length ? ' · ' + r.exclude.length : '')}),
         h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
-          h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; ui.render(); }}),
+          h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; r.pool=null; ui.render(); }}),
           h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
       !n ? h('p',{class:'cp-note',role:'status',text:eligible.length?Lx.exhausted:Lx.noResults}) : h('div',{class:'cp-wheel-wrap'},
         h('div',{class:'cp-dial'},wheelSvg(items,r.rotation,key,won?.id),
           h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,text:'SPIN'})),
-        h('p',{class:'cp-small',text:Lx.pool+' · '+n+' / '+eligible.length}),
+        h('details',{class:'cp-pool'},h('summary',{text:Lx.pool+' · '+n+' / '+eligible.length}),
+          h('ol',{},items.map(p=>h('li',{text:ui.nameOf(p.names)})))),
         h('div',{class:'cp-inline cp-wrap'},
           remaining.length>8?h('button',{class:'cp-ghost',type:'button',text:Lx.shuffle,onclick:()=>redraw()}):null,
           remaining.length?h('button',{class:'cp-primary cp-roll',type:'button',text:won?Lx.again:Lx.spin,onclick:spin})

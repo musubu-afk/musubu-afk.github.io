@@ -4,7 +4,7 @@
 // Layout: A conditions (core first, details folded) → B result summary (status, stats, order, issues)
 // → tabs 일정 / 지도 / 비용 (all shown side by side on wide screens) → C editing with an impact notice.
 import {labels, duration, LANGS} from './labels.js?v=p07b';
-import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p06a';
+import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p07b';
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
   setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p06a';
 import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
@@ -119,16 +119,18 @@ export function mountCoursePlanner(root, options = {}) {
   }
   // A recommended or walking course becomes the visitor's own (same plan, same stops; editable freely).
   function asMine() {
-    const p = {...state.plan, id: uid(), kind: 'custom', items: state.plan.items.map(i => ({...i}))};
+    const p = {...structuredClone(state.plan), id: uid(), kind: 'custom'};
     startPlan(p, {screen: 'custom', editing: true});
   }
   function create(alternative = false) {
     ctx.refresh(); // pick up places approved since the page opened
     const f = state.form;
     const prior = alternative === true ? state.plan.items.filter(i=>i.type==='visit').map(i=>i.placeId) : [];
-    const exclude = prior.length ? [...new Set([...f.exclude,...prior.filter(id=>!f.must.includes(id))])] : [];
-    const {plan, recommendation, errors} = createPlan({...f, exclude, lunch:!f.short, lang: state.lang, party: {adults: f.adults, children: f.children},
-      entranceMax: Number.isFinite(f.entranceMax) ? f.entranceMax : null}, ctx);
+    const replaceable=prior.filter(id=>!f.must.includes(id));
+    const exclude=prior.length?[...new Set([...f.exclude,...replaceable])]:[];
+    const request={...f,exclude,lunch:!f.short,lang:state.lang,party:{adults:f.adults,children:f.children},
+      entranceMax:Number.isFinite(f.entranceMax)?f.entranceMax:null};
+    const {plan,recommendation,errors}=createPlan(request,ctx);
     if (errors.length) { state.error = errors.map(e => L().errors[e] || e).join(' '); render(); return; }
     if (prior.length && !plan.items.some(i=>i.type==='visit' && !prior.includes(i.placeId))) {
       state.error=L().noAlternative; render(); return;
@@ -157,12 +159,22 @@ export function mountCoursePlanner(root, options = {}) {
     const controller = new AbortController(), run = ++state.run;
     Object.assign(state, {controller, busy: true, progress: 0, preview: null});
     render();
-    if (options.ensureWeather) await options.ensureWeather(plan.region);
+    if (options.ensureWeather) {
+      try { await options.ensureWeather(plan.region); } catch { /* unknown weather */ }
+    }
     if (run !== state.run) return;
-    const it = await computeItinerary(plan, ctx, adapter, {signal: controller.signal,
-      onProgress: n => { if (run === state.run) { state.progress = n; paintProgress(); } }});
-    if (run !== state.run) return; // a newer edit superseded this one
+    let it;
+    try {
+      it = await computeItinerary(plan, ctx, adapter, {signal: controller.signal,
+        onProgress: n => { if (run === state.run) { state.progress = n; paintProgress(); } }});
+      if (run !== state.run) return; // a newer edit superseded this one
+    } catch {
+      if(run!==state.run)return;
+      state.it=null; state.busy=false; state.error=L().legReason.error;
+      state.view='setup'; render(); return;
+    }
     state.it = it; state.busy = false;
+    if(it.aborted || controller.signal.aborted)state.notice=L().legReason.aborted;
     if (state.day >= it.days.length) state.day = it.days.length-1;
     state.impact = before ? diffText(before, snapshot(it)) : null;
     if (store.saveDraft(plan)) state.savedAt = new Date();
@@ -340,7 +352,7 @@ export function mountCoursePlanner(root, options = {}) {
         h('b',{text:String(i+1)}),h('span',{text}))));
   }
   function setupCard() {
-    const f = state.form, Lx = L(), cands = ctx.candidates(f.region);
+    const f = state.form, Lx = L(), cands = ctx.candidates(f.region).filter(i=>!i.outOfArea);
     const stage = state.stage;
     function setStart(start,date) {
       if(parseClock(start)==null)return;
@@ -444,7 +456,7 @@ export function mountCoursePlanner(root, options = {}) {
     const start = it ? (it.days[0].entries.find(e => e.start != null)?.start ?? null) : null;
     const name = h('input', {type: 'text', maxlength: 60, class: 'cp-name', 'aria-label': Lx.name, placeholder: Lx.namePlaceholder, value: plan.name || '', oninput:e=>{plan.name=e.target.value;}});
     return h('section', {class: 'cp-card cp-summary cp-s-' + status, 'aria-live': 'polite', 'aria-busy': String(state.busy)},
-      plan.kind === 'recommend' ? features.guide(state.busy?'busy':'won',state.busy?Lx.loading:Lx.resultTitle) : null,
+      plan.kind === 'recommend' ? features.guide(state.busy?'busy':it?.aborted?'recommend':'won',state.busy?Lx.loading:it?.aborted?Lx.legReason.aborted:Lx.resultTitle) : null,
       visits.length ? h('div',{class:'cp-cover'},
         cover ? h('img',{src:imgOf(cover.info),alt:'',onerror:e=>e.target.remove()}) : null,
         h('h2',{text:plan.name || Lx[plan.region]+' · '+(plan.kind==='walk'?Lx.walkSummary:plan.kind==='custom'?Lx.menu.custom.title:Lx.resultTitle)})) : null,

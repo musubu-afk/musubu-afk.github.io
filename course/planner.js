@@ -2,7 +2,7 @@
 import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js?v=p06a';
 import {orderStops, splitDays} from './optimizer.js';
 import {emptyPlan, uid, itemsByDay} from './itinerary.js?v=p06a';
-import {buildRegistry} from './places.js?v=p06a';
+import {buildRegistry} from './places.js?v=p07b';
 import {solarTimes} from './solar.js';
 import {parseClock, isDate, DAY, ZONES, addDays, dayState} from './constraints.js';
 import {anchors} from './data/anchors.js';

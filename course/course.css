@@ -781,3 +781,13 @@
 .cp-saved-card svg,.cp-saved-card img{width:84px;height:65px;border-radius:10px;object-fit:cover}
 .cp-saved-card small,.cp-target small{display:block;color:var(--cp-sub);font-weight:500;line-height:1.6}
 .cp-plan-meta,.cp-search .cp-chips{margin:10px 0}
+.cp-pool{max-width:100%;font-size:14px;color:var(--cp-green)}
+.cp-pool summary{cursor:pointer;padding:10px}
+.cp-pool ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px;overflow-wrap:anywhere;padding-left:22px}
+.cp-guide .cp-hills{opacity:.86}
+.course-planner .cp-course-kinds button{min-height:40px;text-align:center}
+.cp-setup .cp-row2{align-items:end}
+.cp-setup .cp-more input[type=search]{width:100%;margin:4px 0}
+.cp-screen-title h2{white-space:normal;overflow-wrap:anywhere}
+.cp-guide .mu-eyes{transform-box:view-box}
+.cp-win .cp-target{width:100%;min-width:0}

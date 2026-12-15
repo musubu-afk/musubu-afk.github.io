@@ -7,3 +7,4 @@
 - 초기 점검 완료. 승인 시안의 무무와 4개 카드 → 한 화면 추천 → 돌림판 → 편집기 및 공유 → 검증 순으로 작업. 후기 제외. 공통 index.html은 #84 변경과 겹치므로 캐시 변경 보류. 최종 통합 시 course/integration/main.js?v=p06a만 p07b로 변경할 것.
 - 실행은 저장소 루트에서 python3 -m http.server 8770 --bind 127.0.0.1 후 /course/ 또는 /?view=course. node --test course/tests/*.test.mjs 및 node course/tests/integration-main.mjs, CHROMIUM=/usr/bin/chromium node course/tests/p06-check.mjs. 아직 미검증. 전체 변경 파일은 git diff --name-only origin/main...HEAD 참조.
 - 신규 무무 SVG 모듈 course/mumu.js를 .github/release/runtime.txt에 추가하는 독립 패치. #84 변경 목록과 겹치지 않음. 패키징 검증 예정.
+- b8e09be554343bbdc0bd383c79cb165a02a2019e 이후 메인·프로필·테마·미리보기 및 3언어 문구 적용. course/{features-ui,interface,labels}.js, course.css, index.html, integration/main.js. 실제 계정은 기존 바우처 계정 버튼이 있을 때만 연결. 추천 및 돌림판 작업 예정.

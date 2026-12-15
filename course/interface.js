@@ -3,12 +3,12 @@
 //
 // Layout: A conditions (core first, details folded) → B result summary (status, stats, order, issues)
 // → tabs 일정 / 지도 / 비용 (all shown side by side on wide screens) → C editing with an impact notice.
-import {labels, duration, LANGS} from './labels.js?v=p06a';
+import {labels, duration, LANGS} from './labels.js?v=p07b';
 import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p06a';
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
   setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p06a';
 import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
-import {createFeatures} from './features-ui.js?v=p06a';
+import {createFeatures} from './features-ui.js?v=p07b';
 import {createVisitedStore} from './roulette.js?v=p06a';
 import {routeLines} from './integration/leaflet-map.js?v=p06a';
 import {computeBudget, formatMoney} from './budget.js';
@@ -248,7 +248,7 @@ export function mountCoursePlanner(root, options = {}) {
       ? 'Open-Meteo · ' + w.tempMin + '–' + w.tempMax + ' °C' : L().weatherUnknown;
   }
   function suggest(theme) {
-    Object.assign(state.form,{purposes:[theme],tripType:'day',days:null,start:null,end:null});
+    Object.assign(state.form,{purposes:theme==='food'?['food','cafe']:[theme],tripType:'day',days:null,start:null,end:null});
     Object.assign(state,{stage:2,view:'setup'});
     go('recommend');
   }
@@ -296,7 +296,7 @@ export function mountCoursePlanner(root, options = {}) {
       h('header', {class: 'cp-head'},
         h('div', {class: 'cp-head-l'}, h('span', {class: 'cp-brand', text: 'MUSUBU'}),
           h('h1', {text: Lx.title})),
-        h('div', {class: 'cp-head-r'},
+        h('div', {class: 'cp-head-r'}, features.profile(),
           h('button', {type: 'button', class: 'cp-ghost', 'aria-haspopup': 'dialog', onclick: () => { state.dialog = true; render(); },
             text: Lx.myCourses + (store.list().length ? ' ' + store.list().length : '')}),
           // PHASE 04-C: on the live site the page's own language menu is the only one (languageSwitch: false).

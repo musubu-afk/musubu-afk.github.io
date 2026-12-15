@@ -632,3 +632,16 @@ for (const l of LANGS) {
   merge(labels[l], phase6[l]);
   labels[l].issue.lateVisit = labels[l].lateVisit;
 }
+
+const travelCopy = {
+  ko:['여행 코스','코스 추천','조건에 맞는 일정을 자동으로!','어떤 여행을 좋아해? 몇 가지만 골라줘!','다른 여행자의 일정을 만나보세요.','오늘의 여행지를 랜덤으로 찾아보세요!','가고 싶은 곳을 담아 나만의 일정을 만들어요.','이런 여행은 어때요?','자연 속 여유','맛집과 카페','역사와 문화','지금 출발','다른 코스 추천','같은 조건에 맞는 다른 장소가 없어요.','지금 여행 일정을 만들고 있어요.','오늘의 당첨 기록','돌림판에 표시된 후보','후보 바꾸기','여행 설명','원본은 그대로 두고 내 일정으로 복사해 수정할까요?','일정을 선택하세요','모든 장소를 뽑았어요. 기록을 초기화하거나 제외를 해제하세요.','오늘 뽑은 장소 제외','코스 미리보기','내 계정','로그인','일정에 장소가 있습니다. 이 날짜를 삭제할까요?'],
+  ja:['旅行コース','コース提案','条件に合わせて自動作成','どんな旅が好き？条件を選んでね！','ほかの旅行者の旅程を見てみよう。','今日の行き先を抽選しよう！','行きたい場所を集めて自分だけの旅に。','こんな旅はいかが？','自然を満喫','グルメとカフェ','歴史と文化','今すぐ出発','別のコース','同じ条件に合う別の場所はありません。','旅程を作成しています。','今日の抽選履歴','表示中の抽選候補','候補を入れ替え','旅行の説明','元のコースを変えずに、自分の旅程にコピーして編集しますか？','旅程を選択','すべて抽選済みです。履歴を消すか除外を解除してください。','今日当たった場所を除外','プレビュー','アカウント','ログイン','予定があります。この日を削除しますか？'],
+  en:['Travel courses','Trip planner','Auto-plan a trip that fits you','What do you like? Pick a few options!','Explore real trips by other travellers.','Spin to discover your next stop!','Pick your stops and build your itinerary.','Ideas for your trip','Nature breaks','Food & cafés','History & culture','Leave now','Another trip','No other stops match these conditions.','Putting your itinerary together…','Today’s picks','Displayed candidates','Shuffle places','Trip notes','Copy to your trips for editing? The original stays unchanged.','Choose a trip','All drawn. Clear history or allow repeats.','Skip today’s picks','Preview','My account','Sign in','This day has stops. Delete this day?']
+};
+for (const l of LANGS) {
+  const a=labels[l], [title,course,desc,recommend,community,roulette,custom,discover,nature,dining,heritage,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated]=travelCopy[l];
+  Object.assign(a,{title,discover,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated,
+    guide:{recommend,community,roulette,custom},themeName:{nature,food:dining,history:heritage}});
+  Object.assign(a.menu.course,{title:course,desc});
+  a.feat.recommend.title=course;
+}

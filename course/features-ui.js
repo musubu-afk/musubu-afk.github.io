@@ -1,3 +1,4 @@
+import {mumu, landscape} from './mumu.js?v=p07b';
 // PHASE 03-C/04 screens: course home (design options A, B and C), walking course, random wheel,
 // my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
@@ -190,31 +191,45 @@ export function createFeatures(ui) {
   }
   // C · final candidate (PHASE 04-B): a short photo banner of a registered place (information only, not a
   // fifth feature), the four menu items in a 2×2 grid, then the region's places (scroll row + 전체 보기).
+  function profile() {
+    const account = document.querySelector('.coupon-account-button');
+    if (!account || !window.MUSUBU_ACCOUNT_PANEL) return null;
+    const signed = window.MUSUBU_ACCOUNT?.currentPolicy?.kind;
+    const title = signed && signed !== 'guest' ? L().account : L().login;
+    return h('button',{type:'button',class:'cp-profile',title,'aria-label':title,'aria-haspopup':'dialog',
+      onclick:()=>document.querySelector('.coupon-account-button')?.click()},window.MUSUBU_ACCOUNT_PANEL.icon('user'));
+  }
+  function guide(pose, text = L().guide[pose]) {
+    return h('div',{class:'cp-guide'},landscape(region()),h('strong',{text}),mumu(pose));
+  }
   function hubC(head, resume, st) {
-    const Lx = L(), hero = heroPlace(), M = Lx.menu;
-    return h('div', {class: 'cp-hub cp-hub-c', 'data-design': 'c'}, head,
-      h('div', {class: 'cp-hub-c-top'},
-        h('section', {class: 'cp-banner', 'aria-label': Lx.hubHello},
-          hero ? photo(hero, 'cp-banner-img') : null,
-          h('div', {class: 'cp-banner-text'},
-            h('span', {class: 'cp-hero-kicker', text: Lx.heroKickerN(Lx[region()], st.n)}),
-            h('h2', {class: 'cp-banner-title', text: Lx.welcome}),
-            h('small', {class: 'cp-forecast', text: ui.forecastText()})),
-          hero ? h('span', {class: 'cp-hero-cap', text: Lx.photoOf(ui.nameOf(hero.names))}) : null),
-        h('nav', {class: 'cp-menu', 'aria-label': Lx.menuLabel}, MENU.map((k, i) => h('button', {type: 'button', class: 'cp-menu-btn cp-menu-' + k, 'data-menu': k,
-          onclick: () => ui.go(MENU_SCREEN[k])}, illustration(k),
-          h('span', {class: 'cp-menu-icon'}, h('span', {class: 'cp-menu-n', 'aria-hidden': 'true', text: String(i + 1)}), menuIcon(k)),
-          h('span', {class: 'cp-menu-text'}, h('b', {text: M[k].title}), h('small', {text: M[k].desc})),
-          h('span', {class: 'cp-count', text: countOf(k, st)}))))),
-      h('div', {class: 'cp-hub-c-side'}, resume),
-      suggestions(), spots());
+    const l=L(), M=l.menu;
+    const preview = h('section',{class:'cp-peek'});
+    function show(k) {
+      const photos=shown().filter(p=>p.image).slice(0,3);
+      preview.replaceChildren(h('div',{},h('small',{text:'✦ '+l.previewTitle}),h('h3',{text:M[k].title}),
+        h('span',{text:l.guide[MENU_SCREEN[k]]})),
+        h('div',{class:'cp-prints'},photos.map(p=>photo(p,'cp-print'))),
+        h('button',{type:'button',class:'cp-primary',text:M[k].title+'  →',onclick:()=>ui.go(MENU_SCREEN[k])}));
+    }
+    show('course');
+    return h('div',{class:'cp-hub cp-hub-c','data-design':'c'},head,
+      h('section',{class:'cp-guide cp-welcome'},landscape(region()),
+        h('div',{},h('h2',{text:l.title}),h('strong',{text:l.welcome}),
+          h('small',{class:'cp-forecast',text:ui.forecastText()})),mumu()),
+      h('nav',{class:'cp-menu','aria-label':l.menuLabel}, MENU.map((k,i)=>h('button',{type:'button',
+        class:'cp-menu-btn cp-menu-'+k,'data-menu':k,onfocus:()=>show(k),onmouseenter:()=>show(k),
+        onclick:()=>ui.go(MENU_SCREEN[k])},illustration(k),
+        h('span',{class:'cp-menu-text'},h('b',{text:M[k].title}),h('small',{text:M[k].desc})),
+        h('span',{class:'cp-arr','aria-hidden':'true',text:'›'})))),
+      preview,resume,suggestions(),spots());
   }
   // The region's approved places: a swipe row on phones (a grid of six on wide screens) and 전체 보기.
   function suggestions() {
     const l = L(), cards = [], seen = new Set(), covers = new Set();
     const candidates = shown().filter(p=>!p.outOfArea);
-    for (const theme of ['nature','food','cafe','history','photo','shopping']) {
-      const stops = candidates.filter(p => (p.themes.includes(theme) ||
+    for (const theme of ['nature','food','history','cafe','photo','shopping']) {
+      const stops = candidates.filter(p => (p.themes.includes(theme) || (theme==='food' && categoryOf(p)==='cafe') ||
         (theme === 'cafe' && p.category === 'dessert') || (theme === 'shopping' && p.category === 'gift'))).slice(0,3);
       const key = stops.map(p => p.id).join(',');
       if (!key || seen.has(key)) continue;
@@ -222,7 +237,7 @@ export function createFeatures(ui) {
       const cover = stops.find(p=>p.image && !covers.has(p.image)) || stops[0];
       covers.add(cover.image);
       cards.push(h('button',{type:'button',class:'cp-trip-card',onclick:() => ui.suggest(theme)},
-        photo(cover,'cp-trip-image'), h('span',{text:l.day}), h('b',{text:l[region()]+' · '+l[theme]}),
+        photo(cover,'cp-trip-image'), h('span',{text:l.day}), h('b',{text:l.themeName[theme] || l[theme]}),
         h('small',{text:stops.map(p => ui.nameOf(p.names)).join(' · ')})));
     }
     if (!cards.length) return null;
@@ -273,7 +288,7 @@ export function createFeatures(ui) {
     return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
       h('div', {class: 'cp-screen-title'},
         h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
-        h('span', {class: 'cp-bar-icon'}, menuIcon(m)), h('h2', {text: Lx.menu[m]?.title || Lx.feat[key].title})),
+        h('h2', {text: Lx.title+' - '+Lx.menu[m].title}), profile()),
       m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
         h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
@@ -443,7 +458,7 @@ export function createFeatures(ui) {
     };
     const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } };
     const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
-    return h('section', {class: 'cp-card cp-form cp-roulette'},
+    return h('section', {class: 'cp-card cp-form cp-roulette'}, guide('roulette'),
       ui.field(Lx.region, regionChips()),
       ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
       h('div', {class: 'cp-inline cp-wrap'},
@@ -525,8 +540,7 @@ export function createFeatures(ui) {
   // ---------- my own course ----------
   function customForm() {
     const Lx = L(), c = state.custom;
-    return h('section', {class: 'cp-card cp-form'},
-      h('p', {class: 'cp-small', text: Lx.customHint}),
+    return h('section', {class: 'cp-card cp-form'}, guide('custom'),
       ui.field(Lx.region, regionChips()),
       step(1, Lx.stepWhen, h('div', {class: 'cp-row2'},
         ui.field(Lx.date, h('input', {type: 'date', value: c.date, onchange: e => { c.date = e.target.value; }})),
@@ -582,7 +596,7 @@ export function createFeatures(ui) {
     const list = findCourses(all.filter(c => !cm.days || c.days === cm.days), {query: cm.query, sort: cm.sort, ctx: ui.ctx});
     const input = h('input', {type: 'search', value: cm.query, placeholder: Lx.searchCourses, 'aria-label': Lx.searchCourses,
       oninput: e => { cm.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-cfind input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
-    return h('section', {class: 'cp-card cp-form'},
+    return h('section', {class: 'cp-card cp-form'}, guide('community'),
       ui.field(Lx.region, regionChips()),
       h('div', {class: 'cp-cfind'}, input,
         ui.field(Lx.period, h('select', {onchange:e=>{cm.days=Number(e.target.value); ui.render();}},
@@ -638,6 +652,6 @@ export function createFeatures(ui) {
         : h('p', {class: 'cp-small', text: Lx.noSavedForShare}));
   }
 
-  return {categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
+  return {profile, guide, categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
     detailDialog, openDetail, directionsButton, photo};
 }

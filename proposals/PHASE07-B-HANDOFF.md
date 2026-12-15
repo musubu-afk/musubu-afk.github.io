@@ -11,3 +11,4 @@
 - e93e8576bb7823c9352ccd84f0bd0f8d7710ab84 이후 추천 조건 한 화면, 짧은 시간·지금 출발, 추가 조건, 동일 조건 대안, 기존 일정표·복사, 공통 restricted 필터 반영. p06-check 통과(36조합 및 API 모의). 실제 경로 미확인 시 시간 보장 불가. 다음은 돌림판.
 - db7c6c6b0d6608468c7f3e5639c1aa9571d83209 이후 course/features-ui.js·interface.js 및 p07b-check.mjs. rAF 4.2초, 최대 8개 후보, 일별 지역 기록과 제외, 고정 포인터, 당첨·상세·길찾기. 320/1280 회전 실측. 미리보기에서도 제한 장소 제외하도록 liveRows 적용. 이전 메뉴 API는 보존하고 travelMenu 사용.
 - fb79b5b297249ba069e910d5cd1e54da225a9436 이후 편집기·목록·기기 로컬 설명(storage.js 선택 필드), 일자 삭제 확인, 장소 필터와 당첨 일정/DAY 선택 추가. 기존 코스 단위 134/134, integration-main 7/7. 공개 추천은 아직 미연결.
+- b2b1c4419c6bed1dd91177fd267edc6b48b221eb 이후 Draft https://github.com/musubu-afk/musubu-afk.github.io/pull/86. 새로 확인한 claude/phase07a-photos #85 OPEN, proposals/PHASE07-HANDOFF.md 확인. runtime.txt가 겹쳐 무무·배경을 features-ui.js에 내장하고 허용 목록을 기준과 동일하게 복원. index.html 보류 유지. 공통 변경 없음.

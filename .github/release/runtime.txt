@@ -130,7 +130,6 @@ course/interface.js
 course/itinerary.js
 course/labels.js
 course/merchants.js
-course/mumu.js
 course/optimizer.js
 course/places.js
 course/planner.js

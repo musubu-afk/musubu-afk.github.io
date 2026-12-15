@@ -59,13 +59,15 @@ export function mountCoursePlanner(root, options = {}) {
       maxCalls: options.maxCalls || 24, maxCallsByMode: options.maxCallsByMode || {}});
   const visited = options.visitedStore || createVisitedStore();
   const store = options.store || createStore();
+  // PHASE 04-B: Fukuoka first. A region chosen on the host page (options.region) is kept as it is.
+  const startRegion = options.region === 'nonsan' ? 'nonsan' : 'fukuoka';
   const state = {lang: LANGS.includes(options.lang) ? options.lang : 'ko',
     form: {...DEFAULT_OPTIONS, date: todayIn(ZONES.nonsan), adults: 1, children: 0, points: {}},
     plan: null, rec: null, it: null, busy: false, progress: 0, error: null, notice: null, impact: null, controller: null, run: 0,
     view: 'setup', tab: 'plan', day: 0, selected: null, open: new Set(), editing: false, preview: null, consent: false,
     savedAt: null, dialog: false, confirmDelete: null,
     // 03-C screens
-    screen: SCREENS.includes(options.screen) ? options.screen : 'hub', hub: ['a', 'b', 'c'].includes(options.hub) ? options.hub : 'a',
+    screen: SCREENS.includes(options.screen) ? options.screen : 'hub', hub: ['a', 'b', 'c'].includes(options.hub) ? options.hub : 'c',
     walk: {from: null, points: {}, minutes: 60, km: 2, themes: [], loop: true, date: todayIn(ZONES.nonsan), start: '10:00', userPlaces: true},
     roulette: {type: 'all', exclude: [], skipVisited: false, rotation: 0, result: null, spinning: false, userPlaces: true, history: []},
     custom: {date: todayIn(ZONES.nonsan), days: 1, mode: 'car'}, share: {id: null, title: '', desc: ''},
@@ -73,10 +75,9 @@ export function mountCoursePlanner(root, options = {}) {
     // PHASE 04
     community: {query: '', sort: 'recent'}, detail: null};
   const L = () => labels[state.lang];
-  // PHASE 04: a host (or the comparison page) may open the planner on a region.
-  if (options.region === 'fukuoka') {
-    const today = todayIn(ZONES.fukuoka);
-    state.form.region = 'fukuoka'; state.form.date = today; state.walk.date = today; state.custom.date = today;
+  {
+    const today = todayIn(ZONES[startRegion]);
+    state.form.region = startRegion; state.form.date = today; state.walk.date = today; state.custom.date = today;
   }
   root.classList.add('course-planner');
   const mapHost = h('div', {class: 'cp-map', 'data-course-map': ''});
@@ -247,7 +248,10 @@ export function mountCoursePlanner(root, options = {}) {
     const Lx = L(), screen = state.screen;
     // A plan is shown on the screen of its kind; another feature screen keeps it as the draft.
     const hasPlan = !!state.plan && planScreen(state.plan) === screen;
-    root.classList.toggle('cp-theme-ja', state.lang === 'ja');
+    // The green MUSUBU design in every language (PHASE 04-B); the site's Japanese palette only when the
+    // host asks for it (options.jaTheme), e.g. to match the rest of a Japanese page after integration.
+    root.classList.toggle('cp-theme-ja', state.lang === 'ja' && options.jaTheme === true);
+    root.classList.toggle('cp-lang-ja', state.lang === 'ja');
     root.dataset.screen = screen;
     const sideTop = screen === 'walk' ? (!hasPlan || state.view === 'setup' ? features.walkForm() : [conditionsBar(), features.walkCard()])
       : screen === 'custom' ? (!hasPlan ? features.customForm() : conditionsBar())
@@ -271,7 +275,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('div', {class: 'cp-langs', role: 'group', 'aria-label': Lx.language}, LANGS.map(l => h('button', {type: 'button', lang: l,
             class: l === state.lang ? 'on' : '', 'aria-pressed': String(l === state.lang), text: {ko: '한국어', ja: '日本語', en: 'EN'}[l],
             onclick: () => { state.lang = l; options.onLanguage?.(l); render(); }}))))),
-      options.banner !== false ? h('p', {class: 'cp-dev', text: Lx.devBanner + (options.snapshot ? ' · ' + Lx.snapshotNote : '')}) : null,
+      options.banner !== false ? h('p', {class: 'cp-dev', text: Lx.devBanner + (options.snapshot ? ' · ' + (typeof options.snapshot === 'string' ? Lx.snapshotAt(options.snapshot) : Lx.snapshotNote) : '')}) : null,
       options.testMode ? h('p', {class: 'cp-test', text: Lx.testMode}) : null,
       screen !== 'hub' ? features.bar(screen) : null,
       state.error ? h('p', {class: 'cp-error', role: 'alert', text: state.error}) : null,
@@ -294,15 +298,16 @@ export function mountCoursePlanner(root, options = {}) {
     const pickBtn = target => options.pickPoint ? h('button', {type: 'button', class: 'cp-link', text: Lx.pickOnMap, onclick: () => pickPoint(target)}) : null;
     return h('section', {class: 'cp-card cp-setup', 'aria-labelledby': 'cp-setup-h'},
       h('h2', {id: 'cp-setup-h', class: 'cp-sr', text: Lx.conditions}),
-      field(Lx.region, chips(Lx.region, ['nonsan', 'fukuoka'], f.region, v => setForm({region: v})),
+      field(Lx.region, chips(Lx.region, ['fukuoka', 'nonsan'], f.region, v => setForm({region: v})),
         Lx.placesInRegion(cands.length)),
-      // Core choices first (03-C): date, length, transport and purpose; everything else is folded.
-      field(Lx.date, h('input', {type: 'date', value: f.date, onchange: e => { f.date = e.target.value; }})),
-      field(Lx.period, chips(Lx.period, Object.keys(TRIP_TYPES), f.tripType, v => setForm({tripType: v, start: null, end: null, days: v === 'custom' ? (f.days || 1) : null}))),
-      f.tripType === 'custom' ? field(Lx.daysCount, h('input', {type: 'number', min: 1, max: 5, value: f.days || 1, onchange: e => { f.days = Number(e.target.value); }})) : null,
-      field(Lx.mode, chips(Lx.mode, modesFor(f.region), f.mode, v => setForm({mode: v}), {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
-      field(Lx.purposes, chips(Lx.purposes, PURPOSES, f.purposes, v => setForm({purposes: f.purposes.includes(v) ? f.purposes.filter(x => x !== v) : [...f.purposes, v]}), {multi: true})),
-      h('details', {class: 'cp-more', open: f.must.length || f.origin || multiDay ? true : null}, h('summary', {text: Lx.more}),
+      // Core choices first, as numbered steps (04-B): when, how, what; everything else is folded.
+      features.step(1, Lx.stepWhen,
+        field(Lx.date, h('input', {type: 'date', value: f.date, onchange: e => { f.date = e.target.value; }})),
+        field(Lx.period, chips(Lx.period, Object.keys(TRIP_TYPES), f.tripType, v => setForm({tripType: v, start: null, end: null, days: v === 'custom' ? (f.days || 1) : null}))),
+        f.tripType === 'custom' ? field(Lx.daysCount, h('input', {type: 'number', min: 1, max: 5, value: f.days || 1, onchange: e => { f.days = Number(e.target.value); }})) : null),
+      features.step(2, Lx.stepHow, chips(Lx.mode, modesFor(f.region), f.mode, v => setForm({mode: v}), {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
+      features.step(3, Lx.stepWhat, chips(Lx.purposes, PURPOSES, f.purposes, v => setForm({purposes: f.purposes.includes(v) ? f.purposes.filter(x => x !== v) : [...f.purposes, v]}), {multi: true})),
+      h('details', {class: 'cp-more', open: f.must.length || f.origin || multiDay ? true : null}, h('summary', {text: Lx.moreConditions}),
         field(Lx.courseStyle, chips(Lx.courseStyle, Object.keys(STYLES), f.style || 'balanced', v => setForm({style: v}), {text: v => Lx.style[v]})),
         h('div', {class: 'cp-row2'},
           field(Lx.start, h('input', {type: 'time', value: f.start || type.start, onchange: e => { f.start = e.target.value; }})),
@@ -368,7 +373,7 @@ export function mountCoursePlanner(root, options = {}) {
         state.busy ? h('span', {class: 'cp-small', 'data-progress': '', text: Lx.progress(state.progress)}) : null,
         state.busy ? h('button', {type: 'button', class: 'cp-link', text: Lx.cancel, onclick: () => state.controller?.abort()}) : null),
       h('p', {class: 'cp-status-help', text: state.busy ? '' : Lx.statusHelp[status]}),
-      it ? h('dl', {class: 'cp-stats'},
+      it && visits.length ? h('dl', {class: 'cp-stats'},
         stat(Lx.statPlaces, String(visits.length)),
         stat(Lx.statSpan, span == null ? Lx.unknownShort : duration(state.lang, span)),
         stat(Lx.statMove, move == null ? Lx.unknownShort : duration(state.lang, move)),
@@ -382,7 +387,11 @@ export function mountCoursePlanner(root, options = {}) {
       pending ? h('p', {class: 'cp-note', text: Lx.engineNote}) : null,
       otherUnknown.length ? h('p', {class: 'cp-note', text: Lx.legsUnknown(otherUnknown.map(r => Lx.legReason[r] || r).join(', '))}) : null,
       state.rec?.short ? h('p', {class: 'cp-note', text: Lx.short(state.rec.short)}) : null,
-      it && !visits.length ? h('p', {class: 'cp-note', text: Lx.noVisits}) : null,
+      it && !visits.length ? (plan.kind === 'custom'
+        ? h('div', {class: 'cp-note cp-empty-plan'}, h('span', {text: Lx.emptyPlanHint}),
+          h('button', {type: 'button', class: 'cp-primary', text: '🔎 ' + Lx.searchPlaces, onclick: () => {
+            state.editing = true; state.tab = 'plan'; render(); const el = root.querySelector('.cp-search input'); el?.scrollIntoView?.({block: 'center'}); el?.focus(); }}))
+        : h('p', {class: 'cp-note', text: Lx.noVisits})) : null,
       h('div', {class: 'cp-save-row'}, name,
         h('button', {type: 'button', text: Lx.save, onclick: () => {
           try { state.plan = store.save({...state.plan, name: name.value}); state.notice = Lx.savedOk; state.error = null; }
@@ -475,7 +484,8 @@ export function mountCoursePlanner(root, options = {}) {
         it.days.length > 1 ? h('div', {class: 'cp-days', role: 'group', 'aria-label': Lx.days}, it.days.map(d => h('button', {type: 'button',
           class: d.index === day.index ? 'on' : '', 'aria-pressed': String(d.index === day.index), onclick: () => { state.day = d.index; render(); }},
           h('b', {text: Lx.dayN(d.index + 1)}), h('small', {text: fmtDay(d.date) + ' · ' + Lx.dayStops(d.entries.filter(e => e.type === 'visit').length)})))) : h('h2', {class: 'cp-tl-title', text: fmtDay(day.date)}),
-        editBtn),
+        h('div', {class: 'cp-inline'}, plan.kind === 'custom' ? h('button', {type: 'button', class: 'cp-ghost cp-add-spot', text: '+ ' + Lx.addSpot, onclick: () => {
+          state.editing = true; render(); const el = root.querySelector('.cp-search input'); el?.scrollIntoView?.({block: 'center'}); el?.focus(); }}) : null, editBtn)),
       dayHeader(day),
       h('ol', {class: 'cp-timeline'}, dayRows(day)),
       state.editing ? addRow(day) : null,
@@ -554,6 +564,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {class: 'cp-tags'},
             h('span', {class: 'cp-tag', text: duration(state.lang, e.stay.minutes) + (e.stay.basis === 'user' ? '' : ' · ' + Lx.stayBasisShort[e.stay.basis])}),
             typeof i.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: i.outdoor ? Lx.outdoor : Lx.indoor}) : null,
+            i.origin === 'user' ? h('span', {class: 'cp-tag', text: Lx.residentPick}) : null,
             e.issue ? h('span', {class: 'cp-tag ' + (bad ? 'bad' : 'warn'), text: Lx.issue[e.issue]}) : null,
             advice.length ? h('span', {class: 'cp-tag warn', text: Lx.advice[advice[0].type]}) : null,
             why.why.slice(0, 2).map(r => h('span', {class: 'cp-tag why', text: '★ ' + reasonText(r)})),
@@ -775,7 +786,18 @@ export function mountCoursePlanner(root, options = {}) {
   return {
     get state() { return state; }, adapter, ctx, go,
     setLanguage(l) { if (LANGS.includes(l)) { state.lang = l; render(); } },
-    refreshPlaces() { ctx.refresh(); render(); },
+    // A place approved, edited or withdrawn on the host page (musubu:places-loaded) shows up here: counts,
+    // home cards and the wheel are re-read; an open plan that lost a place is recomputed and says so.
+    refreshPlaces() {
+      ctx.refresh();
+      if (state.detail && !ctx.info(state.detail)) state.detail = null;
+      if (state.roulette.result && !ctx.info(state.roulette.result)) state.roulette.result = null;
+      state.roulette.history = state.roulette.history.filter(id => ctx.info(id));
+      const gone = state.plan ? missingPlaces(state.plan, ctx) : [];
+      if (gone.length) { state.notice = L().missingOnLoad(gone.length); update(state.plan); } else render();
+    },
+    // Region chosen on the host page after mount (musubu:regionchange).
+    setRegion(r) { if (['nonsan', 'fukuoka'].includes(r) && r !== state.form.region) setForm({region: r}); },
     create, update, destroy() { state.controller?.abort(); mapApi?.destroy?.(); root.replaceChildren(); root.classList.remove('course-planner'); }
   };
 }

@@ -485,3 +485,94 @@
 @media (prefers-reduced-motion:reduce){ .cp-wheel-box.spinning .cp-pointer{animation:none} }
 .course-planner .cp-banner .cp-hero-cta{justify-self:start;background:#fff;color:var(--cp-green);padding:8px 16px;border-radius:999px;font-weight:800;font-size:14px}
 .cp-strip .cp-ph-name,.cp-place-card .cp-ph-name,.cp-win .cp-ph-name,.cp-detail .cp-ph-name{display:none}
+
+/* ===== PHASE 04-B: Fukuoka-first home (option C, final candidate), four-item menu, course kinds, steps.
+   Green MUSUBU design in every language (the site's Japanese palette only with options.jaTheme). ===== */
+@media (max-width:599px){
+  .course-planner .cp-head{padding:12px 14px;gap:8px}
+  .course-planner .cp-head h1{font-size:19px}
+  .course-planner .cp-head-l{flex:1 1 auto}
+}
+.course-planner .cp-hub-c{gap:12px}
+.cp-hub-c .cp-hub-top{display:flex;align-items:center}
+.cp-hub-c-top{display:grid;gap:12px;min-width:0}
+.course-planner .cp-hub-c .cp-banner{min-height:150px;border-radius:20px;box-shadow:0 6px 18px rgba(16,60,47,.12)}
+.course-planner .cp-hub-c .cp-banner-text{padding:14px 16px;gap:4px;background:linear-gradient(180deg,rgba(6,32,25,0) 10%,rgba(6,32,25,.38) 48%,rgba(6,32,25,.84))}
+.course-planner .cp-hub-c .cp-banner-title{font-size:21px;font-weight:900;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+.course-planner .cp-hub-c .cp-hero-kicker{font-size:13px;text-shadow:0 1px 2px rgba(0,0,0,.55)}
+.cp-menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:10px;min-width:0}
+.course-planner .cp-menu-btn{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;min-height:118px;text-align:left;
+  background:#fff;color:var(--cp-text);border:1px solid var(--cp-line);border-radius:16px;padding:12px;box-shadow:0 1px 2px rgba(16,60,47,.05),0 6px 16px rgba(16,60,47,.06)}
+.course-planner .cp-menu-btn:hover{border-color:#bcd7cb;filter:none}
+.cp-menu-icon{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--cp-ic-bg,#e3f3ea);color:var(--cp-ic,#0e5c49);flex:none}
+.cp-menu-icon .cp-icon{width:22px;height:22px}
+.cp-menu-n{position:absolute;top:-6px;left:-6px;display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--cp-ic,#0e5c49);color:#fff;font-size:11px;font-weight:800;border:2px solid #fff}
+.cp-menu-text{display:grid;gap:2px;min-width:0;width:100%}
+.cp-menu-text b{font-size:15px;line-height:1.3;font-weight:900}
+.cp-menu-text small{font-size:12px;line-height:1.35;color:var(--cp-sub);font-weight:500}
+.course-planner .cp-menu-btn .cp-count{margin-top:auto}
+.cp-menu-course{--cp-ic-bg:#e3f3ea;--cp-ic:#0e5c49}
+.cp-menu-community{--cp-ic-bg:#e6f0fb;--cp-ic:#1d4f91}
+.cp-menu-roulette{--cp-ic-bg:#fff1d6;--cp-ic:#8a5a00}
+.cp-menu-custom{--cp-ic-bg:#efe9fb;--cp-ic:#5b3fa0}
+.cp-spots{display:grid;gap:8px;min-width:0}
+.cp-spots-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cp-spots h3{font-size:15px;margin:0}
+.course-planner .cp-spots ul{list-style:none;margin:0 -12px;padding:2px 12px 8px;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:12px;-webkit-overflow-scrolling:touch}
+.cp-spots li{flex:0 0 44%;max-width:200px;min-width:0;scroll-snap-align:start;display:flex}
+.course-planner .cp-spots .cp-place-card{height:100%;align-content:start}
+.cp-spots .cp-place-card-img{height:104px}
+.course-planner .cp-spots.all ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;margin:0;padding:0}
+.cp-spots.all li{max-width:none}
+@media (min-width:600px){ .cp-spots li{flex-basis:30%} }
+@media (min-width:900px){
+  .course-planner .cp-hub-c{grid-template-columns:minmax(0,1fr)}
+  .cp-hub-c-top{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch;gap:14px}
+  .course-planner .cp-hub-c .cp-banner{min-height:300px}
+  .course-planner .cp-hub-c .cp-banner-title{font-size:26px}
+  .course-planner .cp-menu-btn{min-height:0;padding:14px}
+  .course-planner .cp-spots ul,.course-planner .cp-spots.all ul{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible;margin:0;padding:0}
+  .cp-spots li{max-width:none}
+  .cp-spots:not(.all) li:nth-child(n+7){display:none}
+}
+/* screen bar: 코스 with its two kinds (추천 코스 / 산책 코스) */
+.course-planner .cp-screen-bar{flex-wrap:wrap}
+.cp-screen-title{display:flex;align-items:center;gap:8px;min-width:0}
+.cp-bar-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--cp-ic-bg,#e3f3ea);color:var(--cp-ic,#0e5c49);flex:none}
+.cp-bar-icon .cp-icon{width:20px;height:20px}
+.course-planner .cp-course-bar{display:grid;gap:8px}
+.cp-course-kinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#fff;border:1px solid var(--cp-line);border-radius:16px;padding:4px;max-width:640px}
+.course-planner .cp-course-kinds button{display:grid;gap:2px;align-content:center;text-align:left;background:transparent;color:var(--cp-text);border-radius:12px;padding:8px 10px;min-height:56px}
+.course-planner .cp-course-kinds button.on{background:var(--cp-green);color:#fff}
+.cp-course-kinds small{font-weight:500;font-size:12px;line-height:1.35;color:var(--cp-sub)}
+.cp-course-kinds button.on small{color:rgba(255,255,255,.88)}
+/* numbered steps in the condition forms */
+.course-planner .cp-step{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+.cp-step legend{float:left;width:100%;display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;padding:0;margin:0 0 6px}
+.cp-step legend+*{clear:both}
+.cp-step-n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--cp-green);color:#fff;font-size:13px;flex:none}
+.course-planner .cp-step+.cp-step,.course-planner .cp-step+details.cp-more{border-top:1px solid var(--cp-line);padding-top:12px}
+/* community: honest empty state before the shared-course table exists */
+.cp-empty-card{display:grid;justify-items:center;text-align:center;gap:8px;padding:24px 16px;border:1px dashed #c9dcd3;border-radius:16px;background:var(--cp-mint2)}
+.cp-empty-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fff;color:#1d4f91}
+.cp-empty-icon .cp-icon{width:28px;height:28px}
+.cp-empty-card h3{margin:0;font-size:16px}
+.cp-empty-card p{margin:0;color:var(--cp-sub);font-size:14px;max-width:440px}
+.cp-local-food{border-left:3px solid #f1b84b;padding-left:6px}
+.course-planner .cp-add-spot{min-height:40px}
+/* 04-B: 짧은 줄 끝(한 글자·마침표만 남는 줄) 방지 */
+.cp-empty-card h3,.cp-banner h2,.cp-menu-btn b,.cp-screen-title h2{text-wrap:balance}
+.cp-empty-card p,.cp-menu-btn small,.cp-course-kinds small,.cp-local-food-note{text-wrap:pretty}
+.cp-lang-ja .cp-empty-card h3,.cp-lang-ja .cp-banner h2,.cp-lang-ja .cp-menu-btn b{word-break:auto-phrase;overflow-wrap:anywhere}
+.course-planner .cp-tl-head{flex-wrap:wrap;row-gap:6px}
+.course-planner .cp-tl-title{white-space:nowrap}
+.course-planner .cp-tl-head .cp-inline{flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.course-planner .cp-add-spot,.course-planner .cp-tl-head .cp-toggle{white-space:nowrap}
+/* 04-B 태블릿(600–899): 장소 카드가 좁은 오른쪽 열로 밀리지 않도록 한 열, 배너·메뉴만 나란히 */
+@media (min-width:600px){ .course-planner .cp-hub-c{grid-template-columns:minmax(0,1fr)} }
+@media (min-width:720px) and (max-width:899px){
+  .cp-hub-c-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:12px}
+  .course-planner .cp-hub-c .cp-banner{min-height:0;height:100%}
+  .course-planner .cp-menu-btn{min-height:0}
+}
+.cp-empty-plan{display:grid;gap:8px;justify-items:start}

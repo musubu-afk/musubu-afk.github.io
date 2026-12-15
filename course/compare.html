@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>MUSUBU 여행 코스 · 홈 시안 비교 (개발 미리보기)</title>
+<title>MUSUBU 여행 코스 · C안 최종 미리보기 (개발용)</title>
 <style>
 body{margin:0;font-family:system-ui,-apple-system,"Noto Sans KR","Noto Sans JP",sans-serif;background:#e9efec;color:#16302a}
 header{position:sticky;top:0;z-index:2;background:#103c2f;color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
@@ -23,38 +23,41 @@ figcaption{font-size:13px;font-weight:700;margin:0 0 6px}
 </head>
 <body>
 <header>
-  <h1>여행 코스 홈 · 시안 A / B / C 비교</h1>
-  <label>언어 <select id="lang"><option value="ko">한국어</option><option value="ja">日本語</option><option value="en">English</option></select></label>
-  <label>지역 <select id="region"><option value="nonsan">논산</option><option value="fukuoka">후쿠오카</option></select></label>
+  <h1>여행 코스 · C안(최종 후보) 미리보기</h1>
+  <label>언어 <select id="lang"><option value="ja">日本語</option><option value="ko">한국어</option><option value="en">English</option></select></label>
+  <label>지역 <select id="region"><option value="fukuoka">후쿠오카</option><option value="nonsan">논산</option></select></label>
+  <label>화면 시작 <select id="screen"><option value="hub">홈</option><option value="recommend">1 코스 · 추천</option><option value="walk">1 코스 · 산책</option><option value="community">2 사용자 추천</option><option value="roulette">3 돌림판</option><option value="custom">4 나만의 여행코스</option></select></label>
+  <label><input type="checkbox" id="old"> A·B 시안도 보기(개발 비교용)</label>
   <label>화면 <select id="view"><option value="both">모바일 + PC</option><option value="mobile">모바일만</option><option value="pc">PC만</option></select></label>
 </header>
-<p class="note">개발 미리보기입니다. 세 시안은 같은 데이터(2026-12-13 장소 스냅샷)·같은 기능 화면을 씁니다. 최종 디자인은 사용자 확인 후 정합니다. 각 화면은 실제로 눌러 볼 수 있습니다.</p>
+<p class="note">개발 미리보기입니다. 장소는 2026-12-15 운영 DB 승인 장소를 읽기 전용으로 확인한 스냅샷이며, 실제 통합 후에는 홈페이지의 승인 장소 목록을 그대로 읽습니다. 길찾기 엔진은 연결되지 않아 이동시간은 「확인 불가」로 표시됩니다. 각 화면은 실제로 눌러 볼 수 있습니다.</p>
 <section id="mobile"><h2>모바일 (390 × 844, 실제 크기)</h2><div class="row" data-kind="mobile"></div></section>
 <section id="pc"><h2>PC (1280 × 800, 45% 축소 표시)</h2><div class="row" data-kind="pc"></div></section>
 <script>
-const NAMES = {a: '시안 A · 사진형', b: '시안 B · 목록형', c: '시안 C · 혼합형'};
+const NAMES = {a: '시안 A · 사진형(보존)', b: '시안 B · 목록형(보존)', c: 'C안 · 최종 후보'};
 const SIZE = {mobile: {w: 390, h: 844, s: 1}, pc: {w: 1280, h: 800, s: .45}};
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
-for (const k of ['lang', 'region', 'view']) if (q.get(k)) $(k).value = q.get(k);
+for (const k of ['lang', 'region', 'view', 'screen']) if (q.get(k)) $(k).value = q.get(k);
+$('old').checked = q.get('old') === '1';
 function draw() {
-  const lang = $('lang').value, region = $('region').value, view = $('view').value;
+  const lang = $('lang').value, region = $('region').value, view = $('view').value, screen = $('screen').value, old = $('old').checked;
   $('mobile').hidden = view === 'pc'; $('pc').hidden = view === 'mobile';
   for (const row of document.querySelectorAll('.row')) {
     const z = SIZE[row.dataset.kind];
-    row.replaceChildren(...['a', 'b', 'c'].map(d => {
+    row.replaceChildren(...(old ? ['c', 'a', 'b'] : ['c']).map(d => {
       const fig = document.createElement('figure'), cap = document.createElement('figcaption'), box = document.createElement('div'), f = document.createElement('iframe');
       cap.textContent = NAMES[d];
       box.className = 'frame'; box.style.width = z.w * z.s + 'px'; box.style.height = z.h * z.s + 'px';
       f.width = z.w; f.height = z.h; f.style.transform = `scale(${z.s})`; f.title = NAMES[d] + ' ' + row.dataset.kind;
       f.loading = 'lazy';
-      f.src = `index.html?fresh=1&switch=0&hub=${d}&lang=${lang}&region=${region}`;
+      f.src = `index.html?fresh=1&switch=0&hub=${d}&lang=${lang}&region=${region}` + (screen === 'hub' ? '' : `&screen=${screen}`);
       box.append(f); fig.append(cap, box); return fig;
     }));
   }
-  const u = new URL(location.href); u.search = new URLSearchParams({lang, region, view}); history.replaceState(null, '', u);
+  const u = new URL(location.href); u.search = new URLSearchParams({lang, region, view, screen, ...(old ? {old: '1'} : {})}); history.replaceState(null, '', u);
 }
-for (const k of ['lang', 'region', 'view']) $(k).onchange = draw;
+for (const k of ['lang', 'region', 'view', 'screen', 'old']) $(k).onchange = draw;
 draw();
 </script>
 </body>

@@ -538,5 +538,60 @@ const p04 = {
     courseCount: n => `${n} courses`, coursePlaces: 'Places in this course', courseOpen: 'See the course', courseClose: 'Close'
   }
 };
+// PHASE 04-B: four-item course menu (코스 → 사용자 추천 → 돌림판 → 나만의 여행코스), Fukuoka-first home,
+// step-by-step conditions, community empty state, resident food picks (never shown as partner shops).
+const p04b = {
+  ko: {
+    menu: {course: {title: '코스', desc: '추천 코스 · 산책 코스'}, community: {title: '사용자 추천', desc: '여행자가 만든 코스 보기'},
+      roulette: {title: '돌림판', desc: '갈 곳을 랜덤으로 발견'}, custom: {title: '나만의 여행코스', desc: '직접 골라 일정 짜기'}},
+    feat: {recommend: {title: '추천 코스'}, walk: {title: '산책 코스'}, roulette: {title: '돌림판'}, custom: {title: '나만의 여행코스'}, community: {title: '사용자 추천'}},
+    tileCount: {course: n => `관광지 ${n}곳`},
+    courseTabs: '코스 종류', kindDesc: {recommend: '관심사·시간으로 자동 생성', walk: '가까운 곳을 걸어서'}, menuLabel: '여행 코스 메뉴',
+    heroKickerN: (r, n) => `${r} · 등록 관광지 ${n}곳`, photoOf: n => `사진 · ${n}`,
+    spotsTitle: r => `${r} 관광지`, seeAllN: n => `전체 보기 (${n})`, seeLess: '접기',
+    stepWhen: '언제 떠나나요?', stepHow: '어떻게 이동하나요?', stepWhat: '무엇을 좋아하나요? (선택)', stepWhere: '어디서 출발하나요?',
+    stepHowLong: '얼마나 걸을까요?', stepTheme: '테마 (선택)', moreConditions: '상세 조건 (선택)',
+    emptyPlanHint: '아직 장소가 없습니다. 장소를 찾아 1일차에 추가해 보세요.',
+    communityEmptyTitle: '사용자 추천 코스는 공개 준비 중입니다',
+    communityEmptyBody: '여행자가 직접 만든 코스를 이곳에서 보고 내 일정으로 가져올 수 있게 됩니다. 지금은 나만의 여행코스를 만들어 저장해 두세요.',
+    communityGoCustom: '나만의 여행코스 만들기',
+    localFood: '주민 추천 식당·카페', localFoodNote: 'MUSUBU 제휴 가맹점이 아닌 주민 추천 장소입니다.', residentPick: '주민 추천',
+    addSpot: '장소 추가', snapshotAt: d => `장소 데이터 ${d} 확인 (미리보기 전용)`, nearArea: '근교'
+  },
+  ja: {
+    menu: {course: {title: '観光コース', desc: 'おすすめ・散策コース'}, community: {title: 'みんなのおすすめコース', desc: '旅行者が作ったコース'},
+      roulette: {title: 'ルーレット', desc: '行き先をランダムに発見'}, custom: {title: '自分だけの旅行プラン', desc: '自分で選んで日程づくり'}},
+    feat: {recommend: {title: 'おすすめコース'}, walk: {title: '散策コース'}, roulette: {title: 'ルーレット'}, custom: {title: '自分だけの旅行プラン'}, community: {title: 'みんなのおすすめコース'}},
+    tileCount: {course: n => `スポット${n}か所`},
+    courseTabs: 'コースの種類', kindDesc: {recommend: '興味と時間から自動作成', walk: '近くを歩いてめぐる'}, menuLabel: '旅行コースメニュー',
+    heroKickerN: (r, n) => `${r}・登録スポット${n}か所`, photoOf: n => `写真・${n}`,
+    spotsTitle: r => `${r}のスポット`, seeAllN: n => `すべて見る（${n}）`, seeLess: '閉じる',
+    stepWhen: 'いつ出かけますか？', stepHow: '移動手段は？', stepWhat: '興味のあることは？（任意）', stepWhere: 'どこから出発しますか？',
+    stepHowLong: 'どのくらい歩きますか？', stepTheme: 'テーマ（任意）', moreConditions: '詳しい条件（任意）',
+    emptyPlanHint: 'まだスポットがありません。スポットを探して1日目に追加しましょう。',
+    communityEmptyTitle: 'みんなのおすすめコースは公開準備中です',
+    communityEmptyBody: '旅行者が作ったコースをここで見て、自分の旅行プランに取り込めるようになります。今は自分だけの旅行プランを作って保存しておけます。',
+    communityGoCustom: '自分だけの旅行プランを作る',
+    localFood: '地元の人おすすめの食事・カフェ', localFoodNote: 'MUSUBU加盟店ではなく、住民のおすすめスポットです。', residentPick: '住民のおすすめ',
+    addSpot: 'スポットを追加', snapshotAt: d => `スポットデータ ${d} 時点（プレビュー専用）`, nearArea: '近郊'
+  },
+  en: {
+    menu: {course: {title: 'Courses', desc: 'Recommended · Walking'}, community: {title: 'Community Picks', desc: 'Courses made by travellers'},
+      roulette: {title: 'Roulette', desc: 'Discover a random spot'}, custom: {title: 'My Travel Plan', desc: 'Pick places, plan your days'}},
+    feat: {recommend: {title: 'Recommended Courses'}, walk: {title: 'Walking Courses'}, roulette: {title: 'Roulette'}, custom: {title: 'My Travel Plan'}, community: {title: 'Community Picks'}},
+    tileCount: {course: n => `${n} places`},
+    courseTabs: 'Course type', kindDesc: {recommend: 'Built from your interests and time', walk: 'Nearby places on foot'}, menuLabel: 'Trip course menu',
+    heroKickerN: (r, n) => `${r} · ${n} registered places`, photoOf: n => `Photo · ${n}`,
+    spotsTitle: r => `Places in ${r}`, seeAllN: n => `See all (${n})`, seeLess: 'Show less',
+    stepWhen: 'When are you going?', stepHow: 'How will you travel?', stepWhat: 'What do you like? (optional)', stepWhere: 'Where do you start?',
+    stepHowLong: 'How long a walk?', stepTheme: 'Theme (optional)', moreConditions: 'More options (optional)',
+    emptyPlanHint: 'No places yet. Find places and add them to Day 1.',
+    communityEmptyTitle: 'Community Picks are coming soon',
+    communityEmptyBody: 'Soon you can browse courses made by other travellers and copy them into your own plan. For now, make and save My Travel Plan.',
+    communityGoCustom: 'Make My Travel Plan',
+    localFood: 'Local picks: food & cafés', localFoodNote: 'Resident picks, not MUSUBU partner shops.', residentPick: 'Resident pick',
+    addSpot: 'Add a place', snapshotAt: d => `Place data as of ${d} (preview only)`, nearArea: 'Day trip'
+  }
+};
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge({...a[k]}, v) : v; return a; };
-for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); merge(labels[l], p04[l]); }
+for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); merge(labels[l], p04[l]); merge(labels[l], p04b[l]); }

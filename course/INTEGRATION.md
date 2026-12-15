@@ -340,3 +340,66 @@ const planner = mountCoursePlanner(container, options);
 - 후쿠오카 승인 장소가 적어(오호리공원, 유후인은 권역 밖) 돌림판이 「후보 부족」을 보인다. 장소를 임의로 추가하지 않는다.
 - 사용자 추천 코스는 개발용 TEST 데이터만. 운영 테이블·RLS·인증은 별도 승인 항목(8-4).
 - 검증은 Chromium 에뮬레이션(6폭×3언어)이며 실제 기기 확인이 아니다.
+
+## 10. PHASE 04-B — 일본 발표 중심 최종 디자인(C안)
+
+### 10-1. 범위와 상태
+- 브랜치 `claude/course-phase04`, PR #79 위에 이어서 작업(기준 252cf1f). `course/` 밖 파일은 바꾸지 않았다.
+- main은 작업 중 e1c41db(PR #78 병합)로 바뀌었다. 코스가 쓰는 인터페이스(`places` 승인 행 select, `musubu:places-loaded`, `MUSUBU_EXPLORE.places`, `musubu:regionchange`, `musubu:languagechange`)는 그대로다. 새 필드 `category_version`은 `PLACE_FIELDS` 화이트리스트에서 걸러진다.
+- **운영 화면에는 아직 연결하지 않았다.** 미리보기(`course/index.html`, `compare.html`)만 바뀐다.
+- 9-6의 「후쿠오카 후보 부족」은 12-13 이후 승인된 주민 장소 10곳으로 해소되었다(돌림판 10곳).
+
+### 10-2. 메뉴와 화면
+| 순서 | key | ko | ja | en | 여는 화면 |
+|---|---|---|---|---|---|
+| 1 | `course` | 코스 | 観光コース | Courses | `recommend`(같은 화면 안에서 추천 코스 ↔ 산책 코스 전환) |
+| 2 | `community` | 사용자 추천 | みんなのおすすめコース | Community Picks | `community` |
+| 3 | `roulette` | 돌림판 | ルーレット | Roulette | `roulette` |
+| 4 | `custom` | 나만의 여행코스 | 自分だけの旅行プラン | My Travel Plan | `custom` |
+
+- `features-ui.js`의 `MENU`·`MENU_SCREEN`·`COURSE_KINDS`가 순서를 고정한다(테스트가 확인). 추천·산책 알고리즘과 기존 5개 화면은 그대로이며 진입 경로만 바뀌었다.
+- 홈 C: 사진 배너(설명만, 버튼 없음) + 같은 크기의 2×2 메뉴(선 아이콘, 번호, 개수 배지) + 장소 카드 가로 스크롤과 「전체 보기」. 모바일 360~430 폭에서 4개 메뉴가 첫 화면 안에 들어온다. 720~899 폭은 배너·메뉴만 나란히, 장소 카드는 전체 폭. 900 이상은 배너 | 메뉴, 아래 장소 6개.
+- 입력 단계화: 추천 코스 = ① 언제 ② 어떻게 이동 ③ 무엇을, 산책 = ① 어디서 ② 얼마나 ③ 테마. 나머지 조건은 「조건 더 보기」로 접힌다.
+- A/B 시안은 개발 비교용으로 남겨 둔다(`?hub=a|b&switch=1`). 운영 기본은 C.
+
+### 10-3. 지역·언어
+- `region` 옵션이 없으면 **후쿠오카**로 연다. 지역 순서는 후쿠오카 → 논산. 방문자가 고른 지역만 넘긴다(`createHostOptions({region})`, 알 수 없는 값은 무시).
+- 언어는 호스트 값을 그대로 따른다. 일본어 전용 색 테마는 `jaTheme: true`일 때만(기본은 MUSUBU 녹색).
+- 공식 일본어 이름이 없는 주민 등록 장소는 등록 원문 이름을 그대로 쓴다(번역·작명하지 않음).
+
+### 10-4. 승인 장소 자동 반영 — `connectHost(planner)`
+```js
+import {mountCoursePlanner} from './course/interface.js?v=p04b';
+import {createHostOptions, connectHost} from './course/integration/host.js?v=p04b';
+const planner = mountCoursePlanner(container, createHostOptions({explore: () => window.MUSUBU_EXPLORE, region: chosenRegionOrNull, lang, ...}));
+const off = connectHost(planner);   // 화면을 내릴 때 off()
+```
+- `musubu:places-loaded` → `refreshPlaces()`: 승인 목록을 다시 읽고 개수 배지·장소 카드·돌림판을 갱신한다. 열려 있던 상세·돌림판 결과가 사라진 장소면 닫고, 일정에서 빠진 장소가 있으면 다시 계산하며 알린다.
+- `musubu:regionchange` → `setRegion()`, `musubu:languagechange` → `setLanguage()`.
+- 새 장소가 승인되면 코드 수정이나 새 스냅샷 없이 다음 `places-loaded`에서 나타난다. 대기(pending)·예시·철회(rejected) 행은 들어오지 않는다.
+- `includeUserPlaces: true`가 기본: 승인된 주민 등록 장소도 코스 후보다. 같은 이름 300 m 이내는 하나로 합친다(공식 오호리공원 + 주민 오호리공원).
+
+### 10-5. 주민 추천 음식점·카페
+- 주민 등록 장소 중 category `meal`·`dessert`는 장소 검색에서 「현지인 추천 식사·카페」로 따로 보이며 **방문지**로 추가된다. MUSUBU 가맹점(쿠폰·제휴)으로 바꾸지 않는다. 실제 가맹점은 기존처럼 식사·휴식으로 추가된다.
+
+### 10-6. 2026-12-15 읽기 전용 확인(SELECT만, 04:23:58Z)
+| 지역 | 공식 | 주민(승인, 예시 아님) | 예시 | 코스 후보 | 돌림판 |
+|---|---|---|---|---|---|
+| 후쿠오카 | 2(오호리공원, 유후인=권역 밖) | 10 | 2(제외) | 11(주민 오호리공원 병합) | 10(유후인 제외) |
+| 논산 | 8 | 1 | 0 | 9 | — |
+
+- `data/places-snapshot.json`은 미리보기·테스트 전용(23행, 작성자·방문자·검토 필드 없음). 운영은 explore.js 목록을 쓴다. 12-13 스냅샷 대비: 후쿠오카 주민 장소 10곳 신규, 논산 관촉사·쌍계사·개태사에 사진 URL 추가.
+- 팀 검토 필요(데이터를 고치지 않고 기록만): 「이자카야」 사진 없음·category `scenery`(음식점으로 보임), 「포켓몬센터」·「하카타 역」 좌표 동일, 「다치바나 기숙사」(숙소 성격, category `rest`) 관광 후보 적합성, 주민 「오호리공원」은 공식 장소와 중복.
+
+### 10-7. 테스트
+- `node --test course/tests/*.test.mjs` 122개(04-B `p04b.test.mjs` 8개 추가).
+- 브라우저(Chromium 에뮬레이션, 실제 기기 아님): `p04b-check.mjs` 527개, `p04-check.mjs` 1476개, `preview-check.mjs` 228개.
+  - `p04-check`: 새 장소 가로 스크롤(`.cp-spots`)을 스크롤 영역 예외에 추가(스크롤 여부는 p04b-check가 따로 확인).
+  - `preview-check`: 논산·A안·공식 장소만을 전제로 한 시나리오는 `region=nonsan`, `hub=a&switch=1`, `residents=0`을 URL에 명시. 메뉴 이름 기대값 「나만의 여행 코스」→「나만의 여행코스」(§7 지정). 샌드박스가 막는 `devin.aks.ac.kr` 사진 요청만 1×1 이미지로 대체.
+- main e1c41db 결합 트리: `tests/*.test.mjs routes/*.test.mjs` 315, `tests/*.test.cjs` 24, `integration-main.mjs` 7(호스트 이벤트 확인 추가).
+
+### 10-8. Astra 작업 이후 통합 순서(별도 PR, 승인 후)
+1. 공통 메뉴에 코스 화면 컨테이너 추가(`index.html`/`screens.js` — 이 PR 범위 밖).
+2. 10-4 코드로 마운트 + `connectHost`. `region`은 방문자가 고른 경우만, 홈에서 논산으로 들어오면 `'nonsan'`.
+3. `createCourseRoutes()`·`courseTiming`, 기존 지도 객체(사진 마커), 장소 상세·운영시간/요금(`visit_details` 플래그가 켜진 뒤), 날씨, 실제 가맹점, 계정(공유 코스 테이블·RLS 승인 후) 순으로 연결.
+4. 결합 트리 테스트 + 공통 페이지 URL로 p04/p04b/preview-check 재실행, 실제 iOS Safari·Android Chrome 확인.

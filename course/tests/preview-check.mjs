@@ -13,8 +13,9 @@ const WED = '2026-12-16', MON = '2026-12-14';
 const VIEWPORTS = [['360', 360, 780, true], ['390', 390, 844, true], ['412', 412, 915, true], ['430', 430, 932, true], ['768', 768, 1024, true], ['1280', 1280, 900, false]];
 const shotsFor = new Set(['390', '1280']);
 
+// PHASE 04-B: the planner now opens on Fukuoka; these scenarios were written for Nonsan, so they name it.
 async function open(p, query) {
-  await p.goto(base + '?fresh=1&screen=recommend&' + query);
+  await p.goto(base + '?fresh=1&screen=recommend&' + (/(^|&)region=/.test(query) ? '' : 'region=nonsan&') + query);
   await p.waitForSelector('.cp-setup');
 }
 async function create(p) {
@@ -28,6 +29,10 @@ const status = p => p.textContent('.cp-status-chip');
 
 for (const [label, width, height, mobile] of VIEWPORTS) {
   const context = await browser.newContext({viewport: {width, height}, isMobile: mobile && width < 700, hasTouch: mobile, deviceScaleFactor: out && shotsFor.has(label) ? 2 : 1});
+  // 04-B: the 2026-12-15 data has devin.aks.ac.kr photos (관촉사·쌍계사·개태사) that this sandbox's proxy blocks;
+  // serve a 1×1 PNG for that host only, so a blocked network is not counted as a page error.
+  await context.route(/^https:\/\/devin\.aks\.ac\.kr\//, r => r.fulfill({contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')}));
   const p = await context.newPage(), errors = [];
   p.on('pageerror', e => errors.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -115,7 +120,8 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   await shot('7-multi-day');
 
   // 5. Few places: Fukuoka in Japanese, then English keeps the itinerary.
-  await open(p, 'test=1&lang=ja');
+  // 04-B: approved resident places are on by default now; this scenario checks the official-only case.
+  await open(p, 'test=1&lang=ja&residents=0');
   await p.click('.cp-chips button:has-text("福岡")');
   check(`${label}: bike only in Fukuoka`, (await p.locator('.cp-chips button:has-text("自転車")').count()) === 1);
   await create(p);
@@ -144,7 +150,9 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
 
   // 7. PHASE 03-C screens: home A/B, walk, wheel (reduced motion + keyboard), my course search, traveller courses.
   await p.emulateMedia({reducedMotion: 'reduce'});
-  await p.goto(base + '?fresh=1&test=1&lang=ko');
+  // 04-B: C is the default home, Fukuoka the default region and residents are on; this part checks the kept A/B
+  // drafts in Nonsan with official places only (the walk check below needs places km apart).
+  await p.goto(base + '?fresh=1&test=1&lang=ko&hub=a&switch=1&region=nonsan&residents=0');
   await p.waitForSelector('.cp-hub-a .cp-hero');
   check(`${label}: home A has hero + 4 tiles`, (await p.locator('.cp-tile').count()) === 4);
   check(`${label}: home A no overflow`, !(await overflow(p)));
@@ -162,7 +170,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   await shot('12-wheel');
   await p.click('.cp-win .cp-primary');
   await p.waitForSelector('.cp-search input');
-  check(`${label}: added to my own course`, (await p.locator('.cp-visit').count()) === 1 && (await p.textContent('.course-planner')).includes('나만의 여행 코스'));
+  check(`${label}: added to my own course`, (await p.locator('.cp-visit').count()) === 1 && (await p.textContent('.course-planner')).includes('나만의 여행코스')); // 04-B §7 name (was 「나만의 여행 코스」)
   await p.fill('.cp-search input', '遯巌');
   check(`${label}: multilingual search (Japanese name in the Korean UI)`, (await p.locator('.cp-results li').count()) === 1);
   await shot('13-custom');

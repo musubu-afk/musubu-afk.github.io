@@ -80,4 +80,26 @@ const adapter = courseServiceAdapter(routes, {now});
   assert.equal(req.destination.placeId, ID.ohori);
   out('host-options', {routes: !!o.routes, directions: req.destination.name});
 }
-console.log('integration-main: 6 checks passed');
+// 6. PHASE 04-B: the host events connectHost() listens to are still sent by main (read from the files), and the
+// approved place list is still exposed; a place approved later reaches the course after musubu:places-loaded.
+{
+  const regions = readFileSync(here('../../regions.js'), 'utf8'), i18n = readFileSync(here('../../i18n.js'), 'utf8');
+  assert.ok(/dispatchEvent\(new Event\('musubu:places-loaded'\)\)/.test(explore), 'explore.js sends musubu:places-loaded');
+  assert.ok(/get places\(\)\{return places;\}/.test(explore), 'MUSUBU_EXPLORE.places');
+  assert.ok(/\.eq\('status','approved'\)/.test(explore), 'explore.js reads approved places only');
+  assert.ok(regions.includes('musubu:regionchange'), 'regions.js sends musubu:regionchange');
+  assert.ok(i18n.includes('musubu:languagechange'), 'i18n.js sends musubu:languagechange');
+  const {connectHost} = await import(here('../integration/host.js'));
+  const live = places.map(p => ({...p}));
+  const hostCtx = createContext(() => coursePlaces(live), {includeUserPlaces: true});
+  const target = new EventTarget(), planner = {refreshPlaces: () => hostCtx.refresh()};
+  const off = connectHost(planner, {target});
+  const before = hostCtx.candidates('fukuoka').length;
+  live.push({...live.find(p => p.id === ID.ohori), id: 'later-approved', name: '나중에 승인된 장소', kind: 'resident', latitude: 33.5900, longitude: 130.3990, category_version: 3});
+  target.dispatchEvent(new Event('musubu:places-loaded'));
+  assert.equal(hostCtx.candidates('fukuoka').length, before + 1);
+  assert.ok(!('category_version' in coursePlaces(live).at(-1)), 'new main fields are not passed on');
+  off();
+  out('host-events', {regions: true, language: true, placesLoaded: true, added: 1});
+}
+console.log('integration-main: 7 checks passed');

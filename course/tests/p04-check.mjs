@@ -33,7 +33,7 @@ async function layout(p, tag) {
     const tinyLinks = btns.filter(b => b.classList.contains('cp-link') && b.getBoundingClientRect().height < 24).map(b => b.textContent.slice(0, 20));
     const clipped = btns.filter(b => b.tagName === 'BUTTON' && b.scrollWidth > b.clientWidth + 2 && getComputedStyle(b).overflow !== 'visible').map(b => b.textContent.slice(0, 24));
     const outside = [...document.querySelectorAll('.course-planner *')].filter(vis).filter(e => {
-      if (e.closest('.cp-strip ul, .cp-wheel-box, .cp-tabs, .cp-days')) return false; // scrollers and the wheel
+      if (e.closest('.cp-strip ul, .cp-spots:not(.all) ul, .cp-wheel-box, .cp-tabs, .cp-days')) return false; // scrollers and the wheel (04-B: place strip, checked in p04b-check)
       const b = e.getBoundingClientRect(); return b.right > innerWidth + 1 || b.left < -1;
     }).map(e => e.className || e.tagName).slice(0, 5);
     const dlg = document.querySelector('.cp-dialog'), d = dlg?.getBoundingClientRect();

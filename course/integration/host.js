@@ -14,7 +14,7 @@ import {createLeafletCourseMap} from './leaflet-map.js';
 
 // Only the fields the course reads. author_id, visitor ids and any other account field are dropped here.
 export const PLACE_FIELDS = ['id', 'region', 'kind', 'category', 'is_example', 'status', 'story_key', 'name', 'translations',
-  'latitude', 'longitude', 'image_url', 'reason', 'address'];
+  'latitude', 'longitude', 'image_url', 'reason', 'address', 'created_at'];
 export function coursePlaces(rows) {
   return (Array.isArray(rows) ? rows : []).filter(r => r && (!r.status || r.status === 'approved'))
     .map(r => Object.fromEntries(PLACE_FIELDS.filter(k => r[k] !== undefined).map(k => [k, k === 'translations' ? onlyNames(r[k]) : r[k]])));
@@ -46,12 +46,16 @@ export function directionsRequest(info, {origin = null, mode = null} = {}) {
     origin: ok(origin) ? {lat: origin.lat, lng: origin.lng, name: String(origin.name || '').slice(0, 40)} : null};
 }
 
+// region: pass the host's region ONLY when the visitor chose it (e.g. ?region= or the region switch);
+// without it the course opens on Fukuoka (PHASE 04-B). includeUserPlaces: approved resident places
+// (the team's new registrations) are course places; examples, pending and withdrawn rows never are.
 export function createHostOptions({explore = null, shops = [], routes = null, weather = null, geolocation = null, geo = {},
-  map = null, account = null, open = {}, lang = 'ko', ...rest} = {}) {
+  map = null, account = null, open = {}, lang = 'ko', region = null, ...rest} = {}) {
   const places = () => coursePlaces(typeof explore === 'function' ? explore()?.places : explore?.places);
   let ctxInfo = null;
   const options = {
-    places, shops, routes, weather, lang, production: true, banner: false, designSwitch: false,
+    places, shops, routes, weather, lang, production: true, banner: false, designSwitch: false, hub: 'c', includeUserPlaces: true,
+    region: ['nonsan', 'fukuoka'].includes(region) ? region : null,
     locate: geolocation ? locateOnce({geolocation, options: geo.options, fix: geo.fix}) : null,
     mountMap: map?.L ? createLeafletCourseMap({L: map.L, map: map.map || null, tiles: map.tiles || null, photos: map.photos !== false,
       preview: map.preview !== false, labels: map.labels}) : null,
@@ -66,4 +70,19 @@ export function createHostOptions({explore = null, shops = [], routes = null, we
   // The planner's context resolves ids after mount (mountCoursePlanner(...).ctx.info).
   options.bindContext = ctx => { ctxInfo = id => ctx.info(id); };
   return options;
+}
+
+// After mountCoursePlanner(): follow the host page without reloading. musubu:places-loaded (explore.js, after
+// every load or registration) re-reads the approved places, so a place approved tomorrow appears with no
+// code change or new snapshot; musubu:regionchange / musubu:languagechange (regions.js / i18n.js) follow
+// the visitor's choice. Returns a function that removes the listeners.
+export function connectHost(planner, {target = typeof document !== 'undefined' ? document : null} = {}) {
+  if (!planner || !target?.addEventListener) return () => {};
+  const on = {
+    'musubu:places-loaded': () => planner.refreshPlaces?.(),
+    'musubu:regionchange': e => planner.setRegion?.(e?.detail?.region),
+    'musubu:languagechange': e => planner.setLanguage?.(e?.detail?.lang)
+  };
+  for (const [k, f] of Object.entries(on)) target.addEventListener(k, f);
+  return () => { for (const [k, f] of Object.entries(on)) target.removeEventListener(k, f); };
 }

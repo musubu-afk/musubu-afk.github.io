@@ -39,7 +39,9 @@ export function sanitizePlan(input) {
   const items = (Array.isArray(input.items) ? input.items : []).slice(0, MAX_ITEMS).map(it => {
     const id = typeof it?.uid === 'string' && it.uid.length <= 40 ? it.uid : uid();
     if (it?.type === 'visit' && typeof it.placeId === 'string' && /^[\w-]{8,64}$/.test(it.placeId)) {
-      const o = {uid: id, type: 'visit', placeId: it.placeId}; const s = int(it.stay, 5, 720); if (s != null && it.stay != null) { o.stay = s; if (it.stayBasis === 'walk') o.stayBasis = 'walk'; } return o;
+      const o = {uid: id, type: 'visit', placeId: it.placeId};
+      if (parseClock(it.visitAt) != null) o.visitAt = it.visitAt;
+      const s = int(it.stay, 5, 720); if (s != null && it.stay != null) { o.stay = s; if (it.stayBasis === 'walk') o.stayBasis = 'walk'; } return o;
     }
     if (it?.type === 'meal' || it?.type === 'break') {
       const o = {uid: id, type: it.type, minutes: int(it.minutes, 5, 720) ?? 30};

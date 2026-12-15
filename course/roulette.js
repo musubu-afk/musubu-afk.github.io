@@ -1,12 +1,20 @@
 // 랜덤 돌림판 (random place wheel). Only registered, approved, routable places of the chosen region
 // (the same registry as every other feature), so a newly approved place joins the wheel by itself.
 export const ROULETTE_TYPES = ['all', 'nature', 'history', 'photo', 'food'];
+export const WHEEL_FILTERS = ['all','sights','food','cafe','shopping',...ROULETTE_TYPES.slice(1,-1)];
+export function categoryOf(p) {
+  if (p.category === 'dessert') return 'cafe';
+  if (p.category === 'gift') return 'shopping';
+  if (p.category === 'meal' || p.themes?.includes('food')) return 'food';
+  if (p.origin === 'official' || ['walk','scenery','photo','rest'].includes(p.category)) return 'sights';
+  return null;
+}
 export const VISITED_KEY = 'musubu.course.v1.visited';
 
 // places: ctx.candidates(region) (VisitInfo list). Returns the wheel entries in a stable order.
 export function rouletteItems(places, {type = 'all', exclude = [], visited = [], skipVisited = false} = {}) {
   return (places || []).filter(p => p?.id && p.point && !p.outOfArea)
-    .filter(p => type === 'all' || (p.themes || []).includes(type))
+    .filter(p => type === 'all' || categoryOf(p) === type || (p.themes || []).includes(type))
     .filter(p => !exclude.includes(p.id))
     .filter(p => !(skipVisited && visited.includes(p.id)))
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));

@@ -50,7 +50,7 @@ export function packReasons(map) {
   }
   return out;
 }
-const THEMES = ['nature', 'history', 'photo', 'food', 'family', 'friends'];
+const THEMES = ['nature', 'history', 'photo', 'food', 'cafe', 'shopping', 'family', 'friends'];
 export function validCode(c) {
   if (typeof c !== 'string') return false;
   if (c.startsWith('purpose:')) return c.slice(8).split(',').every(t => THEMES.includes(t));

@@ -601,3 +601,34 @@ const p04b = {
 };
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge({...a[k]}, v) : v; return a; };
 for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); merge(labels[l], p04[l]); merge(labels[l], p04b[l]); }
+
+const phase6 = {
+  ko: {
+    welcome:'나만의 여행을 만들어보세요!', discover:'추천 코스', shortTrip:'짧은 도보 일정', pickTrip:'여행 기간을 선택하세요',
+    steps:['여행 기간','관심 분야','이동수단','출발·조건','추천 결과'], nextStep:'다음', previousStep:'이전', quick:'바로 추천받기',
+    cafe:'카페', shopping:'쇼핑', sights:'관광지', recentOff:'최근 당첨 장소 제외', spinNow:'돌리기', again:'다시 돌리기',
+    visitAt:'희망 방문 시각', lateVisit:'희망 방문 시각을 맞출 수 없어요', drag:'끌어서 순서 변경', anotherDay:'일정 추가',
+    weatherUnknown:'날씨 미확인', exploreMore:'추천 코스 더 보기', shortHelp:'출발지 주변을 걸어서 둘러보세요.', resultTitle:'추천 여행 일정',
+    walkSummary:'도보 일정', walkMake:'도보 일정 만들기', menu:{course:{desc:'내게 맞는 여행 코스 찾기'}}
+  },
+  ja: {
+    welcome:'自分だけの旅を作ろう！', discover:'おすすめコース', shortTrip:'短時間の徒歩プラン', pickTrip:'旅行期間を選んでください',
+    steps:['旅行期間','興味・関心','移動手段','出発・条件','提案結果'], nextStep:'次へ', previousStep:'戻る', quick:'すぐに提案を見る',
+    cafe:'カフェ', shopping:'買い物', sights:'観光地', recentOff:'最近当たった場所を除く', spinNow:'回す', again:'もう一度回す',
+    visitAt:'希望訪問時刻', lateVisit:'希望時刻に間に合いません', drag:'ドラッグして並べ替え', anotherDay:'日程を追加',
+    weatherUnknown:'天気未確認', exploreMore:'ほかのコースを見る', shortHelp:'出発地の周辺を歩いて巡ります。', resultTitle:'おすすめの日程',
+    walkSummary:'徒歩プラン', walkMake:'徒歩プランを作る', menu:{course:{desc:'自分に合う旅を探す'}}
+  },
+  en: {
+    welcome:'Plan a trip of your own', discover:'Suggested trips', shortTrip:'Short walks', pickTrip:'Choose your trip length',
+    steps:['Length','Interests','Travel','Start & options','Results'], nextStep:'Next', previousStep:'Back', quick:'Get a quick plan',
+    cafe:'Cafés', shopping:'Shopping', sights:'Sights', recentOff:'Skip recent picks', spinNow:'Spin', again:'Spin again',
+    visitAt:'Preferred visit time', lateVisit:'The requested time is too early', drag:'Drag to reorder', anotherDay:'Add day',
+    weatherUnknown:'Weather unconfirmed', exploreMore:'More trips', shortHelp:'Explore on foot near your starting point.', resultTitle:'Suggested itinerary',
+    walkSummary:'Walking itinerary', walkMake:'Plan a walk', menu:{course:{desc:'Find a trip that suits you'}}
+  }
+};
+for (const l of LANGS) {
+  merge(labels[l], phase6[l]);
+  labels[l].issue.lateVisit = labels[l].lateVisit;
+}

@@ -29,7 +29,7 @@ let planner = null, root = null, entered = false, loading = false;
 function css() {
   if (doc.querySelector('link[data-course-css]')) return;
   const link = doc.createElement('link');
-  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=c04', import.meta.url).href; link.dataset.courseCss = '';
+  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=c06', import.meta.url).href; link.dataset.courseCss = '';
   const st = doc.createElement('style');
   st.dataset.courseCss = '';
   st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}' +
@@ -41,16 +41,16 @@ function css() {
 // Weather: one forecast per region per page, for the region centre. A failure leaves the day "unknown".
 const weatherBy = {}, asked = {};
 function askWeather(r) {
-  if (!r || asked[r]) return;
+  if (!REGIONS.includes(r)) return;
+  if (asked[r]) return asked[r];
   const c = window.MUSUBU_MAP_CONFIG?.regions?.[r];
   if (!c || !finite(c.latitude, 90) || !finite(c.longitude, 180)) return;
-  asked[r] = true;
-  forecast({latitude: c.latitude, longitude: c.longitude, timezone: ZONE[r]})
+  return asked[r] = forecast({latitude: c.latitude, longitude: c.longitude, timezone: ZONE[r]})
     .then(f => { weatherBy[r] = weatherLookup(fromVisitForecast(f)); })
-    .catch(() => { weatherBy[r] = null; });
+    .catch(() => { weatherBy[r] = null; })
+    .then(() => planner?.refreshWeather(r));
 }
-const weather = date => {
-  const r = planner?.state?.form?.region || region();
+const weather = (date, r = planner?.state?.form?.region || region()) => {
   return weatherBy[r]?.(date) || null;
 };
 
@@ -89,7 +89,7 @@ function mount() {
     },
     lang: lang(), region: r, restoreDraft: true
   });
-  planner = mountCoursePlanner(root, options);
+  planner = mountCoursePlanner(root, {...options, ensureWeather:askWeather});
   connectHost(planner);
   // Names come from the page language: re-read them after the planner switched its labels.
   doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());

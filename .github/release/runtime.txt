@@ -183,6 +183,7 @@ phase-two.css
 phase-two.js
 place-photos.js
 place-scope.js
+place-type.js
 qr-region.js
 qr.html
 regions.css

@@ -28,7 +28,9 @@ async function allRows(table,filter,order){let rows=[];for(let start=0;;start+=5
 async function decorate(places){
  const data=await allRows('place_edits',null,'id');
  edits=new Map();for(const e of data||[]){if(!edits.has(e.place_id))edits.set(e.place_id,[]);edits.get(e.place_id).push(e);}
- for(const p of places){const latest=edits.get(p.id)?.[0];if(latest)p.wiki={name:latest.name,reason:latest.reason,tip:latest.tip,address:latest.address,language:latest.language,pin_color:latest.pin_color||p.pin_color,address_original:latest.address_original};}
+ for(const p of places){const latest=edits.get(p.id)?.[0];if(latest)p.wiki={name:latest.name,reason:latest.reason,tip:latest.tip,address:latest.address,language:latest.language,pin_color:latest.pin_color||p.pin_color,address_original:latest.address_original};
+  // Type/category/visit details: newest edit that set them (older edits without them inherit). Same place id.
+  const typed=(edits.get(p.id)||[]).find(e=>e.place_type||e.category);p.category_original=p.category;if(typed){if(typed.category)p.category=typed.category;p.place_type=typed.place_type||null;p.details=typed.details||null;}}
  await loadVotes();
 }
 async function loadVotes(){const [a,b]=await Promise.all([db.rpc('place_reaction_counts'),hashPromise]);if(a.error)throw a.error;reactions=new Map((a.data||[]).map(r=>[r.place_id,r]));const own=await db.from('place_reactions').select('place_id,value').eq('visitor_hash',b);if(own.error)throw own.error;votes=new Map((own.data||[]).map(r=>[r.place_id,r.value]));renderVotes();}
@@ -43,13 +45,14 @@ function openEditor(type,row,versionContent=null){
  $('wikiText').minLength=type==='place'?10:2;$('wikiText').maxLength=type==='place'?1200:1000;
  let content=v.reason||v.review_text||'';
  if(type==='place'&&row.story_key&&!row.wiki&&!versionContent){const paragraph=$('story-'+row.story_key)?.querySelector(':scope > p');if(paragraph)content=paragraph.textContent;}
- $('wikiText').value=content;if(versionContent)$('wikiNote').value=t('restoreNote');$('saveWiki').disabled=false;$('wikiPhotos').hidden=true;$('wikiPhotos').replaceChildren();editor.showModal();document.dispatchEvent(new CustomEvent('musubu:wiki-open',{detail:{type,row,section:$('wikiPhotos')}}));
+ $('wikiText').value=content;if(versionContent)$('wikiNote').value=t('restoreNote');$('saveWiki').disabled=false;$('wikiPhotos').hidden=true;$('wikiPhotos').replaceChildren();editor.showModal();document.dispatchEvent(new CustomEvent('musubu:wiki-open',{detail:{type,row,section:$('wikiPhotos'),version:versionContent}}));
 }
 $('closeWiki').onclick=()=>{if(!busy)editor.close();};$('cancelWiki').onclick=()=>{if(!busy)editor.close();};editor.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('wikiForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!editorTarget)return;const {type,row,previous}=editorTarget,content=$('wikiText').value.trim(),note=$('wikiNote').value.trim();if(content.length<(type==='place'?10:2)||note.length<2)return;
+ const PT=window.MUSUBU_PLACE_TYPE;if(type==='place'&&PT&&!PT.confirmChange())return;
  busy=true;$('saveWiki').disabled=true;status($('wikiStatus'),'saving');
- try{const data=type==='place'?{place_id:row.id,previous_id:previous,name:$('wikiName').value.trim(),reason:content,tip:$('wikiTip').value.trim(),address:$('wikiAddress').value.trim(),address_original:$('wikiAddress').value.trim()!==X.view(row).address?$('wikiAddress').value.trim():(X.view(row).address_original||row.address_original||row.address||''),pin_color:$('wikiPinColor').value,language:I.lang,edit_note:note}:{review_id:row.id,previous_id:previous,rating:Number($('wikiRating').value),review_text:content,language:I.lang,edit_note:note};
+ try{const data=type==='place'?{place_id:row.id,previous_id:previous,name:$('wikiName').value.trim(),reason:content,tip:$('wikiTip').value.trim(),address:$('wikiAddress').value.trim(),address_original:$('wikiAddress').value.trim()!==X.view(row).address?$('wikiAddress').value.trim():(X.view(row).address_original||row.address_original||row.address||''),pin_color:$('wikiPinColor').value,language:I.lang,edit_note:note,...(PT?.payload()||{})}:{review_id:row.id,previous_id:previous,rating:Number($('wikiRating').value),review_text:content,language:I.lang,edit_note:note};
  const {error}=await db.from(type==='place'?'place_edits':'place_review_edits').insert(data);if(error)throw error;
  editor.close();await X.load();if(type==='review')await loadReviews();if($('placeDialog').open){renderWiki(X.selected);}status($('placeReviewStatus'),'editSaved');
  }catch(error){status($('wikiStatus'),String(error.message).includes('version_conflict')?'editConflict':'mapSaveError');}finally{busy=false;$('saveWiki').disabled=false;renderVotes();}
@@ -58,8 +61,10 @@ async function showHistory(type,row){
  const box=$('wikiHistory');box.replaceChildren();historyDialog.showModal();
  let original={...row,id:null,edit_note:t('originalVersion')};if(type==='place'&&row.story_key){const key={donam:'donamText',tapjeong:'tapjeongText',ohori:'ohoriText',yufuin:'yufuinText'}[row.story_key];original.reason=window.MUSUBU_REGION_TEXT?.(key)||t(key);}
  const versions=type==='place'?(edits.get(row.id)||[]):reviewEdits.filter(e=>e.review_id===row.id);
+ const PT=window.MUSUBU_PLACE_TYPE,types=type==='place'&&PT?PT.historyTypes(row,versions).rows:new Map();
  for(const v of [...versions,original]){
   const card=el('article','history-card'),heading=el('strong','',v.id?'#'+v.id+' · '+v.edit_note:t('originalVersion'));
+  const change=types.get(v.id);if(change?.changed)card.append(el('span','history-type',PT.historyLabel(change.from,change.to)));
   card.append(heading,el('p','',v.reason||v.review_text),el('small','',new Date(v.created_at).toLocaleString(I.locale)),button('restore',()=>{historyDialog.close();openEditor(type,row,v);}));box.append(card);
  }
 }
@@ -67,6 +72,7 @@ function renderWiki(p){if(!p)return;const v=X.view(p);$('placeDetailTitle').text
  if(p.story_key){const a=$('story-'+p.story_key);const para=a?.querySelector(':scope > p');if(para){if(!para.dataset.originalKey){para.dataset.originalKey=para.dataset.i18n||'';para.dataset.originalRegionKey=para.dataset.regionText||'';}
  if(p.wiki){delete para.dataset.i18n;delete para.dataset.regionText;para.textContent=p.wiki.reason;para.lang=p.wiki.language;}else if(para.dataset.originalRegionKey){para.dataset.regionText=para.dataset.originalRegionKey;}else if(para.dataset.originalKey){para.dataset.i18n=para.dataset.originalKey;I.apply(a);}}
  }else{$('communityReason').textContent=X.view(p).reason;$('communityTip').textContent=X.view(p).tip||t('mapNoTip');}
+ setTimeout(()=>window.MUSUBU_PLACE_TYPE?.renderDetail(X.selected),0);
 }
 async function loadReviews(){
  const id=activePlace,version=++reviewVersion;if(!id){$('placeReviewList').replaceChildren();$('placeReviewStats').textContent='';return;}

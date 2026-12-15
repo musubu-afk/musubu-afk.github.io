@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>MUSUBU 여행 코스 · 개발 미리보기</title>
+<link rel="stylesheet" href="course.css?v=p04b">
+<style>body{margin:0;background:#f3f7f5}</style>
+</head>
+<body>
+<main id="course-root"><p style="padding:20px">Loading…</p></main>
+<!-- Read-only reuse: fictional demo shops (window.MUSUBU_SHOPS). -->
+<script src="../shops.js"></script>
+<script type="module">
+// Standalone preview. No Supabase keys: places come from a dated snapshot. No route engine is
+// connected, so travel times stay unknown unless ?test=1 (fake TEST DATA, clearly marked).
+import {mountCoursePlanner} from './interface.js?v=p04b';
+import {connectHost} from './integration/host.js?v=p04b';
+import {mockProvider} from './route-adapter.js';
+import {fromVisitForecast, weatherLookup} from './weather.js';
+import {createLeafletCourseMap, LEAFLET_COURSE_CSS} from './integration/leaflet-map.js';
+const params = new URLSearchParams(location.search);
+const pick = v => ['ko', 'ja', 'en'].includes(v) ? v : null;
+let lang = pick(params.get('lang'));
+try { lang ||= pick(localStorage.getItem('musubu.language')); } catch {}
+lang ||= 'ko';
+const root = document.getElementById('course-root');
+// TEST DATA ONLY: sample traveller courses (test: true → shown with a TEST badge, never as real users).
+const TEST_COURSES = [
+  {id: 'test-nonsan-1', test: true, status: 'published', region: 'nonsan', days: 1, mode: 'car', purposes: ['history', 'nature'],
+   title: 'TEST 호수와 서원 하루', description: '시험용 예시 코스입니다. 실제 사용자가 만든 코스가 아닙니다.',
+   stops: [{placeId: '96403b1b-e074-412f-8f9a-eb3cc8864b97'}, {placeId: '312e55ba-196c-4bc1-ad86-5f5bc5328cf3'}, {placeId: '5b0d517c-6abd-44be-bc44-9dbfcd0a25a3'}]},
+  {id: 'test-fukuoka-1', test: true, status: 'published', region: 'fukuoka', days: 1, mode: 'transit', purposes: ['nature'],
+   title: 'TEST 大濠公園さんぽ', description: 'テスト用のサンプルです（実在ユーザーのコースではありません）。',
+   stops: [{placeId: 'ceb3134d-f2f8-4203-b3ac-4df8a935edd0'}, {placeId: 'fbe0054d-c6cb-42fc-8fef-ccec94b1aeca'}, {placeId: '0c42e25e-819e-413b-8459-33ddea9d4964'}]}
+];
+try {
+  const snap = await (await fetch('data/places-snapshot.json?v=p04b')).json();
+  const testMode = params.get('test') === '1';
+  // TEST DATA ONLY (?test=1&weather=rain): a labelled fake forecast for tomorrow-style checks. Without it
+  // the preview has no weather (the live page passes visit/weather.js forecasts, today and tomorrow only).
+  let weather = null;
+  if (testMode && params.get('weather') === 'rain') {
+    const day = params.get('date') || new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Seoul'}).format(new Date());
+    const hours = Array.from({length: 24}, (_, h) => ({time: day + 'T' + String(h).padStart(2, '0') + ':00', temp: 4, code: 61, rainChance: 80, rain: 0.4, wind: 18, day: 1}));
+    weather = weatherLookup(fromVisitForecast({hours, days: [], provider: 'TEST', fetchedAt: Date.now()}));
+  }
+  document.documentElement.lang = lang;
+  // ?map=leaflet: the course map on the site's vendored Leaflet, with NO tile server (a local path that
+  // does not exist), so the preview makes no map requests. The live page passes its own map/tiles.
+  let mountMap = null;
+  if (params.get('map') === 'leaflet') {
+    await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = '../vendor/leaflet/leaflet.js'; s.onload = ok; s.onerror = fail; document.head.append(s); });
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../vendor/leaflet/leaflet.css'; document.head.append(css);
+    const st = document.createElement('style'); st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}'; document.head.append(st);
+    mountMap = createLeafletCourseMap({L: window.L, tiles: {url: 'data/no-tiles/{z}/{x}/{y}.png', attribution: 'preview · no tiles'}});
+  }
+  // ?engine=pr70: ONLY in a local checkout that also has PR #70 (routes/course-service.js). Its local
+  // timetable engine is used with an Edge budget of 0, so no external route request is sent.
+  let routes = null;
+  if (params.get('engine') === 'pr70') {
+    const svc = await import('../routes/course-service.js');
+    await Promise.all([(await import('../routes/fukuoka-subway.js')).loadSubway(), (await import('../routes/bus-gtfs.js')).loadBusGtfs()]);
+    routes = svc.createCourseRoutes({maxCalls: 0});
+  }
+  // The list is read through a function, like window.MUSUBU_EXPLORE.places on the live page, so a
+  // musubu:places-loaded event (connectHost) re-reads it: tests add/remove rows to check the counts.
+  const planner = mountCoursePlanner(root, {routes, places: () => snap.places, shops: window.MUSUBU_SHOPS || [], lang, snapshot: snap.taken || true, assetBase: '../',
+    testMode, provider: testMode && !routes ? mockProvider({}, {defaultMinutes: 20}) : null, production: !testMode, weather,
+    // Test mode only: a fixed TEST point stands in for the host page's map picker and for 현재 위치.
+    pickPoint: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830, name: 'TEST 地点'} : {lat: 36.2045, lng: 127.0890, name: 'TEST 위치'} : null,
+    locate: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830} : {lat: 36.2045, lng: 127.0890} : null,
+    // PHASE 04-B: option C is the final candidate; A/B stay for comparison (?hub=a|b, ?switch=1 shows the switch).
+    hub: ['a', 'b', 'c'].includes(params.get('hub')) ? params.get('hub') : 'c', designSwitch: params.get('switch') === '1',
+    // Approved resident places (the team's registrations) are course places, as on the live page (?residents=0 hides them).
+    includeUserPlaces: params.get('residents') !== '0',
+    // No ?region → Fukuoka (presentation); ?region=nonsan keeps Nonsan. ?jatheme=1: the site's Japanese palette.
+    region: ['nonsan', 'fukuoka'].includes(params.get('region')) ? params.get('region') : null, jaTheme: params.get('jatheme') === '1',
+    screen: params.get('screen') || undefined,
+    // No traveller course exists yet (no server table). Test mode shows TEST-labelled samples only.
+    communityCourses: testMode || params.get('community') === 'test' ? TEST_COURSES : [],
+    restoreDraft: params.get('fresh') !== '1', mountMap,
+    onLanguage: l => { document.documentElement.lang = l; const u = new URL(location.href); u.searchParams.set('lang', l); history.replaceState(null, '', u); }});
+  connectHost(planner);
+  window.MUSUBU_COURSE_PREVIEW = {planner, places: snap.places}; // dev preview only (browser checks)
+} catch (e) {
+  root.textContent = 'Preview failed to load.';
+  console.error(e);
+}
+</script>
+</body>
+</html>

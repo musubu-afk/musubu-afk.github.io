@@ -23,20 +23,33 @@ async function translateBody(text,sourceLanguage,targetLanguage){
   return result;
  }finally{model.destroy?.();}
 }
-function translationControls(row,kind,body,foot){
- const text=row.review_text,source=sourceLanguage(text,row.language),target=I.lang;
- if(!text||source===target||![source,target].every(l=>['ko','ja','en'].includes(l)))return;
- const key=JSON.stringify([kind,row.id,source,target]);
+// PHASE 07-A: one translation control for review bodies and community place text.
+// 1) The browser's on-device Translator API (Chrome desktop) when it exists — nothing leaves the device.
+// 2) Otherwise "원문 선택" selects the text for the device's own Translate menu (iOS/Android selection menu,
+//    Samsung Internet page translation), and "외부 번역" opens Google Translate in a new tab only after the
+//    person confirms that this one text will be sent there. Nothing is sent automatically, and no key,
+//    server or paid API is involved. Ratings, author, photos and dates are never touched.
+function externalTranslate(text,source,target){
+ const ok=window.confirm(label('이 글(후기 원문)만 Google 번역 새 탭으로 보냅니다. 개인정보가 있다면 보내지 마세요. 계속할까요?',
+  'この文章（原文）だけを新しいタブの Google 翻訳に送ります。個人情報が含まれる場合は送信しないでください。続けますか？',
+  'Only this text will be sent to Google Translate in a new tab. Do not continue if it contains personal information. Continue?'));
+ if(!ok)return false;
+ const url='https://translate.google.com/?sl='+encodeURIComponent(source)+'&tl='+encodeURIComponent(target==='ko'?'ko':target)+'&op=translate&text='+encodeURIComponent(text.slice(0,1500));
+ window.open(url,'_blank','noopener,noreferrer');return true;
+}
+function attachTranslation({text,source,target=I.lang,body,foot,key}){
+ if(!text||!source||source===target||![source,target].every(l=>['ko','ja','en'].includes(l)))return null;
  const note=make('small');note.setAttribute('role','status');
  const show=label('번역 보기','翻訳を見る','Translate');
+ const controls=make('div','review-translation');controls.dataset.source=source;controls.dataset.target=target;
  const select=button(label('원문 선택','原文を選択','Select original'),()=>{
   const selection=window.getSelection(),range=document.createRange();
   range.selectNodeContents(body);selection.removeAllRanges();selection.addRange(range);
-  note.textContent=label('기기 메뉴에서 번역이 가능하면 선택하세요. 외부 전송 여부를 먼저 확인하세요.',
-   '端末のメニューに翻訳があれば選択してください。外部送信の有無をご確認ください。',
-   'Use Translate in the device menu if available. Check whether text will be sent off device.');
+  note.textContent=label('선택한 글을 기기 메뉴의 ‘번역’으로 볼 수 있어요(지원 기기).','選択した文章を端末メニューの「翻訳」で表示できます（対応端末）。','Use “Translate” in your device menu for the selected text (where supported).');
  });
- select.hidden=true;select.className='review-select-original';
+ select.className='review-select-original';
+ const external=button(label('외부 번역','外部翻訳','Translate externally'),()=>{if(externalTranslate(text,source,target))note.textContent=label('Google 번역을 새 탭에서 열었어요.','Google 翻訳を新しいタブで開きました。','Opened Google Translate in a new tab.');});
+ external.className='review-translate-external';
  let translated=false;
  const toggle=button(show,async()=>{
   if(toggle.disabled)return;
@@ -51,27 +64,36 @@ function translationControls(row,kind,body,foot){
     entry={text,task:translateBody(text,source,target)};translations.set(key,entry);
    }
    const result=await entry.task;
-   if(I.lang!==target||row.review_text!==text||translations.get(key)!==entry){note.textContent='';return;}
-   select.hidden=true;body.textContent=result;body.lang=target;translated=true;
-   note.textContent=label('기계 번역','機械翻訳','Machine translation');
+   if(I.lang!==target||translations.get(key)!==entry){note.textContent='';return;}
+   body.textContent=result;body.lang=target;translated=true;
+   note.textContent=label('기기 내 기계 번역','端末内の機械翻訳','On-device machine translation');
    toggle.textContent=label('원문 보기','原文を見る','Show original');
   }catch{
    if(translations.get(key)===entry)translations.delete(key);
-   select.hidden=false;note.textContent=label('이 기기에서 번역할 수 없어 원문을 표시합니다.','翻訳できないため原文を表示しています。','Translation unavailable on this device. Showing original.');
+   toggle.remove();controls.append(select,external);
+   note.textContent=label('이 브라우저에서 번역하지 못했어요. 원문을 표시합니다.','このブラウザでは翻訳できませんでした。原文を表示しています。','Could not translate in this browser. Showing the original.');
   }finally{toggle.disabled=false;}
  });
- const controls=make('div','review-translation');controls.append(note);foot.append(controls,select);
- const unsupported=()=>{select.hidden=false;note.textContent=label('이 기기에서는 원문만 표시됩니다.','この端末では原文のみ表示します。','Only the original is available on this device.');};
+ controls.append(note);foot.append(controls);
+ const unsupported=()=>{
+  controls.append(select,external);
+  note.textContent=label('이 브라우저는 기기 내 번역을 지원하지 않아요.','このブラウザは端末内翻訳に対応していません。','This browser has no built-in translation.');
+ };
  const engine=window.Translator;
- if(!engine?.availability||!engine.create)return unsupported();
+ if(!engine?.availability||!engine.create){unsupported();return controls;}
  const pair=source+'-'+target;
- if(!capabilities.has(pair))capabilities.set(pair,Promise.resolve().then(()=>engine.availability({sourceLanguage:source,targetLanguage:target})));
+ if(!capabilities.has(pair))capabilities.set(pair,Promise.race([Promise.resolve().then(()=>engine.availability({sourceLanguage:source,targetLanguage:target})),new Promise((_,fail)=>setTimeout(()=>fail(new Error('availability timeout')),3000))]));
  capabilities.get(pair).then(status=>{
   if(!['available','downloadable','downloading'].includes(status))return unsupported();
-  if(status!=='available')note.textContent=label('번역 모델 다운로드가 필요합니다.','翻訳モデルのダウンロードが必要です。','Translation model download required.');
+  if(status!=='available')note.textContent=label('처음 한 번 번역 모델을 내려받아요.','初回のみ翻訳モデルをダウンロードします。','The translation model downloads once.');
   controls.prepend(toggle);
   if(status!=='available')capabilities.delete(pair);
  }).catch(()=>{capabilities.delete(pair);unsupported();});
+ return controls;
+}
+function translationControls(row,kind,body,foot){
+ const text=row.review_text;
+ return attachTranslation({text,source:sourceLanguage(text||'',row.language),body,foot,key:JSON.stringify([kind,row.id,sourceLanguage(text||'',row.language),I.lang])});
 }
 const key='musubu.review.credential.v1';
 let owners=null;
@@ -185,5 +207,5 @@ function list(host,rows,kind,scope){
  }
  toolbar.append(...choices);host.append(toolbar,track,empty,more);render();
 }
-window.MUSUBU_REVIEW_CARDS={changed,list};
+window.MUSUBU_REVIEW_CARDS={changed,list,attachTranslation,sourceLanguage};
 })();

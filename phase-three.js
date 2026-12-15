@@ -22,10 +22,11 @@ class Carousel {
    .observe(document.body,{attributes:true,attributeFilter:['open'],subtree:true});
  }
  hold(key,on){on?this.pauses.add(key):this.pauses.delete(key);this.update();}
+ advance(delta){this.move(delta);}
  update(){
-  const running=this.items.length>=this.autoMinimum()&&!this.motion.matches&&!document.hidden&&!this.root.hidden&&!this.pauses.size;
+  const running=(this.pages?this.pages():this.items.length)>=this.autoMinimum()&&!this.motion.matches&&!document.hidden&&!this.root.hidden&&!this.pauses.size;
   if(running){
-   if(!this.timer)this.timer=setTimeout(()=>{this.timer=null;this.move(1);},3000);
+   if(!this.timer)this.timer=setTimeout(()=>{this.timer=null;this.advance(1);},3000);
   }else{clearTimeout(this.timer);this.timer=null;}
  }
 }
@@ -37,7 +38,7 @@ class RecommendationCarousel extends Carousel {
   const header=el('div','ux-recommend-heading');root.prepend(header);header.append(root.querySelector('h2'));root.append(this.controls);
   this.viewport.tabIndex=0;this.viewport.setAttribute('role','group');
   this.viewport.setAttribute('aria-roledescription','carousel');
-  window.MUSUBU_SWIPE.bind(this.body,delta=>this.move(delta),{
+  window.MUSUBU_SWIPE.bind(this.body,delta=>this.advance(delta),{
    enabled:()=>this.canMove(),pause:on=>this.hold('touch',on)
   });
   root.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')this.hold('hover',true);});
@@ -53,7 +54,7 @@ class RecommendationCarousel extends Carousel {
    e.preventDefault();
    this.viewport.focus({preventScroll:true});
    this.hold('focus',true);
-   this.move(e.key==='Home'?-this.index:e.key==='End'?this.items.length-1-this.index:e.key==='ArrowRight'?1:-1);
+   if(e.key==='Home'||e.key==='End')this.goPage(e.key==='Home'?0:this.pages()-1);else this.advance(e.key==='ArrowRight'?1:-1);
   });
   new ResizeObserver(()=>this.update()).observe(this.viewport);
   new MutationObserver(()=>this.update()).observe(root,{attributes:true,attributeFilter:['hidden']});
@@ -61,13 +62,31 @@ class RecommendationCarousel extends Carousel {
  set(items){
   const key=p=>String(p.id||p.shop_id);
   const changed=this.items.map(key).join('|')!==items.map(key).join('|');
-  this.items=items;if(changed)this.index=0;
+  this.source=items;if(changed)this.index=0;
   this.root.hidden=!items.length;this.paint();
  }
- autoMinimum(){return matchMedia('(max-width:600px)').matches?2:3;}
- canMove(){return this.items.length>1&&!!this.viewport;}
+ // PHASE 07-A: a page is what one view shows (3 cards on a wide screen, 2 on a tablet, 1 on a phone) and the
+ // home recommendation keeps at most three pages, so it never draws one dot per place. Festival banners keep
+ // one banner per page and every banner (they are few and dated).
+ perPage(){if(this.root.classList.contains('ux-travel-carousel'))return 1;return matchMedia('(min-width:900px)').matches?3:matchMedia('(min-width:601px)').matches?2:1;}
+ maxPages(){return this.root.classList.contains('ux-travel-carousel')?Infinity:3;}
+ cap(){const all=this.source||[];return all.slice(0,Math.min(all.length,this.perPage()*this.maxPages()));}
+ pages(){return Math.ceil(this.items.length/this.perPage());}
+ page(){return Math.min(this.pages()-1,Math.floor(this.index/this.perPage()));}
+ // dir: +1/-1 when stepping (auto-rotation, arrows, swipe) so the last page wraps to the first; a dot moves straight to its page.
+ goPage(target,dir=0){
+  const n=this.items.length,size=this.perPage(),last=this.pages()-1;if(!n||last<1)return;
+  target=((target%(last+1))+last+1)%(last+1);const to=target*size;if(to===this.index)return;
+  const forward=(to-this.index+n)%n,backward=(this.index-to+n)%n;
+  const step=dir>0?forward:dir<0?-backward:to>this.index?forward:-backward;
+  this.move(step);this.index=to;this.update();
+ }
+ advance(delta){const d=delta>0?1:-1;this.goPage(this.page()+d,d);}
+ autoMinimum(){return matchMedia('(max-width:600px)').matches||this.perPage()>1?2:3;}
+ canMove(){return this.pages()>1&&!!this.viewport;}
  paint(){
   clearTimeout(this.transitionTimer);this.transitionTimer=null;
+  this.items=this.cap();if(this.index>=this.items.length||this.index%this.perPage())this.index=0;
   this.body.style.transition='none';this.body.style.transform='translateX(0)';
   const ordered=this.items.map((_,i)=>this.items[(this.index+i)%this.items.length]);
   this.body.replaceChildren(...ordered.map(this.draw));
@@ -80,8 +99,9 @@ class RecommendationCarousel extends Carousel {
   const movable=this.canMove();if(!movable){clearTimeout(this.timer);this.timer=null;}
   this.controls.hidden=!movable;
   this.viewport.setAttribute('aria-label',this.root.querySelector('h2').textContent);
-  if(this.dots.children.length!==this.items.length){this.dots.replaceChildren();this.items.forEach((item,i)=>{const dot=el('button','ux-slide-dot');dot.type='button';dot.onclick=()=>{this.move(i-this.index);};this.dots.append(dot);});}
-  [...this.dots.children].forEach((dot,i)=>{dot.setAttribute('aria-label',t('p3Slide',{current:i+1,total:this.items.length}));dot.setAttribute('aria-current',String(i===this.index));});
+  const pages=this.pages(),page=this.page();
+  if(this.dots.children.length!==pages){this.dots.replaceChildren();for(let i=0;i<pages;i++){const dot=el('button','ux-slide-dot');dot.type='button';dot.onclick=()=>this.goPage(i);this.dots.append(dot);}}
+  [...this.dots.children].forEach((dot,i)=>{dot.setAttribute('aria-label',t('p3Slide',{current:i+1,total:pages}));dot.setAttribute('aria-current',String(i===page));});
  }
  move(delta){
   if(!delta||!this.canMove())return;

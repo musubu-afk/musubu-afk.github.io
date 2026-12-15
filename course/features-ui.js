@@ -1,0 +1,552 @@
+// PHASE 03-C/04 screens: course home (design options A, B and C), walking course, random wheel,
+// my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
+// state; the timeline, map, cost and saving are the existing ones in interface.js (no second
+// implementation). All text via textContent.
+import {planWalk, walkEstimate, WALK} from './walk.js';
+import {rouletteItems, pickFresh, freshPool, landingAngle, ROULETTE_TYPES} from './roulette.js';
+import {communityList, resolveStops, toPlan, shareDraft, findCourses, COMMUNITY_SORTS} from './community.js';
+import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js';
+import {modesFor, TRIP_TYPES} from './recommendations.js';
+import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js';
+import {fitVisit, clock} from './constraints.js';
+import {metres} from './visit-adapter.js';
+import {exportJson} from './storage.js';
+
+export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
+export const DESIGNS = ['a', 'b', 'c'];
+// PHASE 04-B: the course menu, in this order on every screen size: 코스 (recommended + walking inside),
+// 사용자 추천, 돌림판, 나만의 여행코스. MENU_SCREEN is the screen each item opens.
+export const MENU = ['course', 'community', 'roulette', 'custom'];
+export const MENU_SCREEN = {course: 'recommend', community: 'community', roulette: 'roulette', custom: 'custom'};
+export const COURSE_KINDS = ['recommend', 'walk'];
+const menuOf = screen => COURSE_KINDS.includes(screen) ? 'course' : screen;
+// One line-icon set (24×24, 2px stroke, currentColor) instead of mixed emoji for the menu.
+const ICON_PATHS = {
+  course: ['M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z', 'M9 4v14', 'M15 6v14'],
+  community: ['M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z', 'M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5', 'M16.5 11a2.5 2.5 0 1 0 0-5', 'M17 14.6c2.4.3 4 2.1 4.6 5.4'],
+  roulette: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', 'M12 3v7', 'M12 14v7', 'M3 12h7', 'M14 12h7'],
+  custom: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z', 'M3 10h18', 'M8 3v4', 'M16 3v4', 'm9 15 2 2 4-4']
+};
+export function menuIcon(key) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  for (const [k, v] of Object.entries({viewBox: '0 0 24 24', width: '24', height: '24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false', class: 'cp-icon'})) svg.setAttribute(k, v);
+  for (const d of ICON_PATHS[key] || []) { const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); svg.append(path); }
+  return svg;
+}
+const ICON = {recommend: '🧭', walk: '🚶', roulette: '🎡', custom: '✏️', community: '🧳'};
+const MODE_ICON = {transit: '🚌', car: '🚗', walk: '🚶', bike: '🚲'};
+const THEME_ICON = {nature: '🌿', history: '🏯', photo: '📷', food: '🍜', family: '👪', friends: '🤝'};
+const HOME_THEMES = ['nature', 'history', 'photo', 'food'];
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const km = m => m == null ? '' : m < 1000 ? Math.round(m / 10) * 10 + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km';
+
+// ui: {h, L, state, ctx, root, nameOf, options, render, go, startPlan, openPlan, edit, store, chips, field, refSelect, imgOf,
+//   pickPoint, locate, canPick, canLocate, resolvePoint, resolveNames, setRegion, visited, money, duration, download}
+export function createFeatures(ui) {
+  const {h, L, state, options} = ui;
+  const region = () => state.form.region;
+  // Resident places are in the list only when the host enables them (options.includeUserPlaces); the
+  // toggle then lets the visitor leave them out.
+  const places = (withUser = true) => ui.ctx.candidates(region()).filter(p => withUser || p.origin !== 'user');
+  const userToggle = (on, set) => options.includeUserPlaces ? h('label', {class: 'cp-check'},
+    h('input', {type: 'checkbox', checked: on, onchange: e => set(e.target.checked)}), h('span', {text: L().userPlaces})) : null;
+  // A missing photo is never replaced by another place's photo: a themed placeholder says what it is.
+  const placeholder = (info, cls) => h('span', {class: cls + ' cp-photo-none cp-ph-' + (info?.themes?.[0] || 'none'), 'aria-hidden': 'true'},
+    h('span', {class: 'cp-ph-icon', text: THEME_ICON[info?.themes?.[0]] || '📍'}),
+    h('span', {class: 'cp-ph-name', text: ui.nameOf(info?.names) || ''}));
+  const photo = (info, cls = 'cp-photo') => {
+    const src = info && ui.imgOf(info);
+    return src ? h('img', {src, alt: '', loading: 'lazy', class: cls, onerror: e => e.target.replaceWith(placeholder(info, cls))}) : placeholder(info, cls);
+  };
+  // Fukuoka first (presentation in Japan); Nonsan stays one tap away and keeps all its data.
+  const regionChips = () => ui.chips(L().region, ['fukuoka', 'nonsan'], region(), v => ui.setRegion(v));
+  // Display order for home cards: places with a photo first (official before resident), newest resident
+  // registrations next. Only the order changes; every approved place stays in the list.
+  // A day-trip place outside the city (e.g. 由布院) comes after the city's own places.
+  const shown = () => places().map((p, k) => ({p, k})).sort((a, b) => (a.p.image ? 0 : 1) - (b.p.image ? 0 : 1)
+    || (a.p.outOfArea ? 1 : 0) - (b.p.outOfArea ? 1 : 0)
+    || (a.p.origin === 'official' ? 0 : 1) - (b.p.origin === 'official' ? 0 : 1)
+    || (Date.parse(b.p.createdAt || '') || 0) - (Date.parse(a.p.createdAt || '') || 0) || a.k - b.k).map(x => x.p);
+  // The banner shows a registered place of the region with its own photo (official first), never a stock image.
+  const heroPlace = () => shown().find(p => p.image) || null;
+  const outdoorTag = i => i.outdoor === true ? L().outdoor : i.outdoor === false ? L().indoor : L().indoorUnknown;
+
+  // ---------- home ----------
+  // Real counts only: registered places, wheel entries, saved courses and published traveller courses.
+  function homeStats() {
+    const list = places();
+    const themes = HOME_THEMES.map(t => [t, list.filter(p => (p.themes || []).includes(t)).length]).filter(([, n]) => n > 0);
+    return {n: list.length, wheel: rouletteItems(list).length, themes,
+      saved: ui.store.list().filter(e => !e.corrupted && e.region === region()).length,
+      community: communityList(options.communityCourses || [], {region: region()}).length};
+  }
+  const countOf = (k, st) => L().tileCount[k](k === 'roulette' ? st.wheel : k === 'custom' ? st.saved : k === 'community' ? st.community : st.n);
+  const metaOf = p => [p.origin === 'user' ? L().residentPick : null, (p.themes || []).slice(0, 2).map(t => L()[t] || t).join('·') || null,
+    p.outOfArea ? L().nearArea : null, typeof p.outdoor === 'boolean' ? outdoorTag(p) : null].filter(Boolean).join(' · ');
+  const themeChips = st => st.themes.length ? h('span', {class: 'cp-theme-chips'}, st.themes.map(([t, n]) =>
+    h('span', {class: 'cp-theme-chip', text: THEME_ICON[t] + ' ' + L().themeCount(L()[t], n)}))) : null;
+  function hub() {
+    const Lx = L(), design = DESIGNS.includes(state.hub) ? state.hub : 'a', st = homeStats();
+    const switcher = options.designSwitch ? h('div', {class: 'cp-design-row'},
+      h('div', {class: 'cp-design', role: 'group', 'aria-label': Lx.designLabel}, DESIGNS.map(v => h('button', {type: 'button', class: design === v ? 'on' : '',
+        'aria-pressed': String(design === v), text: Lx['design' + v.toUpperCase()], onclick: () => { state.hub = v; ui.render(); }}))),
+      h('small', {class: 'cp-design-note', text: Lx.designNote})) : null;
+    // The plan open in this page, else the last auto-saved draft.
+    const draft = state.plan || (options.restoreDraft === false ? null : ui.store.loadDraft());
+    const recent = ui.store.list().filter(e => !e.corrupted && e.region === region()).slice(0, 3);
+    const resume = [
+      draft ? h('button', {type: 'button', class: 'cp-resume', onclick: () => draft === state.plan ? ui.go(ui.planScreen(draft)) : ui.openPlan(draft)},
+        h('span', {class: 'cp-resume-icon', 'aria-hidden': 'true', text: '↺'}),
+        h('span', {class: 'cp-resume-text'}, h('b', {text: Lx.continueDraft}), h('small', {text: [draft.name || null, Lx[draft.region], draft.date].filter(Boolean).join(' · ')}))) : null,
+      recent.length ? h('section', {class: 'cp-recent', 'aria-label': Lx.recentCourses}, h('h3', {text: Lx.recentCourses}),
+        h('ul', {}, recent.map(e => h('li', {}, h('button', {type: 'button', onclick: () => { const p = ui.store.load(e.id); if (p) ui.openPlan(p); }},
+          h('b', {text: e.name || Lx.untitled}), h('small', {text: [e.date, e.days > 1 ? Lx.daysN(e.days) : null].filter(Boolean).join(' · ')})))))) : null];
+    const head = [switcher, h('div', {class: 'cp-hub-top'}, regionChips(), design === 'c' ? null : h('p', {class: 'cp-small', text: Lx.hubSub(Lx[region()], st.n)}))];
+    return design === 'b' ? hubB(head, resume, st) : design === 'c' ? hubC(head, resume, st) : hubA(head, resume, st);
+  }
+  // A · photo-led: a large photo of a registered place, feature cards with live counts, a photo strip.
+  function hubA(head, resume, st) {
+    const Lx = L(), hero = heroPlace(), F = Lx.feat;
+    return h('div', {class: 'cp-hub cp-hub-a', 'data-design': 'a'}, head,
+      h('button', {type: 'button', class: 'cp-hero', onclick: () => ui.go('recommend')},
+        hero ? photo(hero, 'cp-hero-img') : null,
+        h('span', {class: 'cp-hero-text'},
+          h('span', {class: 'cp-hero-kicker', text: ICON.recommend + ' ' + Lx.heroKicker(Lx[region()]) + ' · ' + F.recommend.title}),
+          h('span', {class: 'cp-hero-title', text: F.recommend.desc}),
+          themeChips(st),
+          h('span', {class: 'cp-hero-cta', text: F.recommend.cta + ' →'}),
+          hero ? h('span', {class: 'cp-hero-cap', text: '📷 ' + ui.nameOf(hero.names)}) : null)),
+      h('div', {class: 'cp-tiles'}, FEATURES.slice(1).map(k => h('button', {type: 'button', class: 'cp-tile cp-tile-' + k, onclick: () => ui.go(k)},
+        h('span', {class: 'cp-tile-icon', 'aria-hidden': 'true', text: ICON[k]}),
+        h('span', {class: 'cp-tile-title', text: F[k].title}), h('span', {class: 'cp-tile-desc', text: F[k].desc}),
+        h('span', {class: 'cp-count', text: countOf(k, st)})))),
+      resume, placeStrip());
+  }
+  // B · task-led: no decoration, one row per feature with what is available right now.
+  function hubB(head, resume, st) {
+    const Lx = L(), F = Lx.feat;
+    return h('div', {class: 'cp-hub cp-hub-b', 'data-design': 'b'}, head,
+      h('h2', {class: 'cp-hello', text: Lx.hubHello}), resume,
+      h('ul', {class: 'cp-feature-list'}, FEATURES.map((k, i) => h('li', {}, h('button', {type: 'button', class: 'cp-feature' + (i === 0 ? ' main' : ''), onclick: () => ui.go(k)},
+        h('span', {class: 'cp-feature-icon', 'aria-hidden': 'true', text: ICON[k]}),
+        h('span', {class: 'cp-feature-text'}, h('b', {text: F[k].title}), h('small', {text: F[k].desc})),
+        h('span', {class: 'cp-count', text: countOf(k, st)}),
+        h('span', {class: 'cp-chev', 'aria-hidden': 'true', text: '›'}))))),
+      placeList(st));
+  }
+  // C · final candidate (PHASE 04-B): a short photo banner of a registered place (information only, not a
+  // fifth feature), the four menu items in a 2×2 grid, then the region's places (scroll row + 전체 보기).
+  function hubC(head, resume, st) {
+    const Lx = L(), hero = heroPlace(), M = Lx.menu;
+    return h('div', {class: 'cp-hub cp-hub-c', 'data-design': 'c'}, head,
+      h('div', {class: 'cp-hub-c-top'},
+        h('section', {class: 'cp-banner', 'aria-label': Lx.hubHello},
+          hero ? photo(hero, 'cp-banner-img') : null,
+          h('div', {class: 'cp-banner-text'},
+            h('span', {class: 'cp-hero-kicker', text: Lx.heroKickerN(Lx[region()], st.n)}),
+            h('h2', {class: 'cp-banner-title', text: Lx.hubHello}), themeChips(st)),
+          hero ? h('span', {class: 'cp-hero-cap', text: Lx.photoOf(ui.nameOf(hero.names))}) : null),
+        h('nav', {class: 'cp-menu', 'aria-label': Lx.menuLabel}, MENU.map((k, i) => h('button', {type: 'button', class: 'cp-menu-btn cp-menu-' + k, 'data-menu': k,
+          onclick: () => ui.go(MENU_SCREEN[k])},
+          h('span', {class: 'cp-menu-icon'}, h('span', {class: 'cp-menu-n', 'aria-hidden': 'true', text: String(i + 1)}), menuIcon(k)),
+          h('span', {class: 'cp-menu-text'}, h('b', {text: M[k].title}), h('small', {text: M[k].desc})),
+          h('span', {class: 'cp-count', text: countOf(k, st)}))))),
+      h('div', {class: 'cp-hub-c-side'}, resume),
+      spots());
+  }
+  // The region's approved places: a swipe row on phones (a grid of six on wide screens) and 전체 보기.
+  function spots() {
+    const Lx = L(), list = shown(), all = !!state.allSpots;
+    if (!list.length) return null;
+    return h('section', {class: 'cp-spots' + (all ? ' all' : ''), 'aria-labelledby': 'cp-spots-h'},
+      h('div', {class: 'cp-spots-head'}, h('h3', {id: 'cp-spots-h', text: Lx.spotsTitle(Lx[region()])}),
+        list.length > 2 ? h('button', {type: 'button', class: 'cp-link', 'aria-expanded': String(all), text: all ? Lx.seeLess : Lx.seeAllN(list.length),
+          onclick: () => { state.allSpots = !all; ui.render(); }}) : null),
+      h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-card', onclick: () => openPlace(p)},
+        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), h('small', {text: metaOf(p)}))))));
+  }
+  const openPlace = p => options.onOpenPlace ? options.onOpenPlace(p.id) : openDetail(p.id);
+  function placeStrip() {
+    const Lx = L(), list = places();
+    if (!list.length) return null;
+    return h('section', {class: 'cp-strip', 'aria-label': Lx.placesStrip}, h('h3', {text: Lx.placesStrip}),
+      h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-strip-item', onclick: () => openPlace(p)},
+        photo(p, 'cp-strip-img'), h('span', {text: ui.nameOf(p.names)}))))));
+  }
+  function placeList(st) {
+    const Lx = L(), list = places();
+    if (!list.length) return null;
+    return h('details', {class: 'cp-more cp-place-list'}, h('summary', {text: Lx.allPlaces(st.n)}),
+      h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-row', onclick: () => openPlace(p)},
+        h('span', {class: 'cp-place-row-icon', 'aria-hidden': 'true', text: THEME_ICON[p.themes?.[0]] || '📍'}),
+        h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), h('small', {text: themeText(p)})),
+        h('span', {class: 'cp-chev', 'aria-hidden': 'true', text: '›'}))))));
+  }
+  function placeCards() {
+    const Lx = L(), list = places();
+    if (!list.length) return null;
+    return h('section', {class: 'cp-place-cards', 'aria-label': Lx.placesStrip}, h('h3', {text: Lx.placesStrip}),
+      h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-card', onclick: () => openPlace(p)},
+        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), h('small', {text: themeText(p)}))))));
+  }
+  const themeText = p => [(p.themes || []).map(t => L()[t] || t).join('·'), outdoorTag(p)].filter(Boolean).join(' · ');
+
+  // Screen title bar with a way back to the course home.
+  // 코스 (recommended / walking) is one menu item: its two kinds are a switch under the title.
+  const bar = key => {
+    const Lx = L(), m = menuOf(key);
+    return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
+      h('div', {class: 'cp-screen-title'},
+        h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
+        h('span', {class: 'cp-bar-icon'}, menuIcon(m)), h('h2', {text: Lx.menu[m]?.title || Lx.feat[key].title})),
+      m === 'course' ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
+        class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
+        h('b', {text: (k === 'walk' ? ICON.walk : ICON.recommend) + ' ' + Lx.feat[k].title}), h('small', {text: Lx.kindDesc[k]})))) : null);
+  };
+  const step = (n, title, ...kids) => h('fieldset', {class: 'cp-step'}, h('legend', {}, h('span', {class: 'cp-step-n', 'aria-hidden': 'true', text: String(n)}), h('span', {text: title})), kids);
+
+  // ---------- place detail (standalone; a host page passes onOpenPlace instead) ----------
+  function openDetail(id) { state.detail = id; ui.render(); }
+  function hoursLine(info, date) {
+    const Lx = L();
+    if (info.hours === 'always') return Lx.alwaysOpen;
+    if (info.hours === 'daylight') return Lx.daylight;
+    if (!info.schedule || !date) return Lx.issue.unknown;
+    const f = fitVisit(info.schedule, date, 0, 1);
+    if (['holiday', 'confirm', 'unknown'].includes(f.issue)) return Lx.issue[f.issue];
+    if (f.close == null) return Lx.issue.unknown;
+    return clock(f.start) + '–' + clock(f.close) + (f.lastEntry != null && f.lastEntry < f.close ? ' · ' + Lx.lastEntryAt(clock(f.lastEntry)) : '');
+  }
+  function detailDialog() {
+    const Lx = L(), p = state.detail ? ui.ctx.info(state.detail) : null;
+    if (!p) return null;
+    const date = state.plan?.region === p.region ? state.plan.date : state.form.date;
+    const close = () => { state.detail = null; ui.render(); };
+    const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : p.fee?.status === 'conflict' ? Lx.conflictFee : Lx.feeUnknownShort;
+    const other = [p.names.original, p.names.ja].filter(n => n && n !== ui.nameOf(p.names));
+    const intro = p.intro ? ui.nameOf(p.intro) : '';
+    const sources = (p.sources || []).filter(s => /^https:\/\//.test(s.url || '')).slice(0, 3);
+    const row = (k, v) => v ? h('div', {}, h('dt', {text: k}), h('dd', {text: v})) : null;
+    return h('div', {class: 'cp-overlay', onclick: e => { if (e.target === e.currentTarget) close(); }},
+      h('div', {class: 'cp-dialog cp-detail', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'cp-detail-h', onkeydown: e => { if (e.key === 'Escape') close(); }},
+        photo(p, 'cp-detail-img'),
+        h('div', {class: 'cp-dialog-head'}, h('h2', {id: 'cp-detail-h', text: ui.nameOf(p.names)}),
+          h('button', {type: 'button', class: 'cp-x', 'data-autofocus': '', 'aria-label': Lx.close, text: '×', onclick: close})),
+        other.length ? h('p', {class: 'cp-small', text: [...new Set(other)].join(' · ')}) : null,
+        h('p', {class: 'cp-tags'}, (p.themes || []).map(t => h('span', {class: 'cp-tag', text: (THEME_ICON[t] || '') + ' ' + (Lx[t] || t)})),
+          h('span', {class: 'cp-tag', text: outdoorTag(p)}), ui.visited.has(p.id) ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
+        h('section', {class: 'cp-detail-intro'}, h('h3', {text: Lx.intro}),
+          intro ? [h('p', {text: intro}), h('small', {class: 'cp-small', text: Lx.introBasis})]
+            : p.residentNote ? [h('p', {text: p.residentNote}), h('small', {class: 'cp-small', text: Lx.residentWords})]
+              : h('p', {class: 'cp-small', text: Lx.noIntro})),
+        h('dl', {class: 'cp-facts'},
+          row(Lx.visitDay + (date ? ' (' + date + ')' : ''), hoursLine(p, date)),
+          row(Lx.fee, fee),
+          row(Lx.stayL, ui.duration(p.stay.minutes) + ' · ' + (Lx.stayBasis[p.stay.basis] || '')),
+          row(Lx.address, p.address),
+          p.origin === 'user' ? row('', Lx.residentPlace) : null),
+        sources.length ? h('p', {class: 'cp-small'}, Lx.sourcesL + ': ', sources.map((s, k) => [k ? ' · ' : '',
+          h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label || new URL(s.url).host})])) : null,
+        h('div', {class: 'cp-win-btns'},
+          h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => { state.detail = null; addToMine(p.id); }}),
+          directionsButton(p))));
+  }
+  // Directions open in the host's existing directions screen; before integration the button says so.
+  const directionsButton = p => options.onDirections
+    ? h('button', {type: 'button', class: 'cp-ghost', text: L().directions, onclick: () => options.onDirections(p.id, {lat: p.point.lat, lng: p.point.lng, region: p.region})})
+    : h('button', {type: 'button', class: 'cp-ghost', disabled: true, title: L().directionsSoonNote, text: L().directionsSoon});
+
+  // ---------- walking course ----------
+  function walkForm() {
+    const Lx = L(), w = state.walk;
+    const point = ui.resolvePoint(w.from, w.points);
+    const make = () => {
+      const p = ui.resolvePoint(w.from, w.points);
+      if (!p) { state.error = Lx.walkNeedFrom; ui.render(); return; }
+      ui.ctx.refresh();
+      const res = planWalk(ui.ctx, {region: region(), date: w.date, start: w.start, from: w.from, point: p, points: w.points,
+        minutes: w.minutes, km: w.km, loop: w.loop, themes: w.themes, lang: state.lang, places: places(w.userPlaces)});
+      if (res.reason) { state.error = Lx.walkNone; ui.render(); return; }
+      state.error = null;
+      ui.startPlan(res.plan, {screen: 'walk', notice: Lx.walkPicked(res.ids.length)});
+    };
+    const locate = () => {
+      state.locating = true; state.error = null; ui.render();
+      ui.locate().then(p => {
+        state.locating = false;
+        if (!p) { state.error = Lx.locateFailed; ui.render(); return; }
+        w.points = {...w.points, here: {lat: p.lat, lng: p.lng, name: Lx.hereLabel}}; w.from = 'pt:here'; ui.render();
+      });
+    };
+    return h('section', {class: 'cp-card cp-form'},
+      ui.field(Lx.region, regionChips()),
+      step(1, Lx.stepWhere, h('div', {class: 'cp-inline cp-wrap'},
+        ui.refSelect(region(), Lx.none, w.from, v => { w.from = v; ui.render(); }, {points: w.points}),
+        ui.canPick() ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.walkFromMap, onclick: async () => {
+          const p = await ui.pickPoint(region()); if (p) { w.points = {...w.points, map: p}; w.from = 'pt:map'; ui.render(); } }}) : null,
+        ui.canLocate() ? h('button', {type: 'button', class: 'cp-ghost', disabled: state.locating ? true : null,
+          text: state.locating ? Lx.locating : '📍 ' + Lx.walkFromHere, onclick: locate}) : null),
+        ui.canLocate() ? h('small', {class: 'cp-hint', text: Lx.locateNote}) : null,
+        point ? h('p', {class: 'cp-small cp-ok', text: '✓ ' + (ui.nameOf(ui.resolveNames(w.from, w.points)) || '')}) : null),
+      step(2, Lx.stepHowLong,
+        ui.field(Lx.walkTime, ui.chips(Lx.walkTime, WALK.minutes, w.minutes, v => { w.minutes = v; ui.render(); }, {text: v => Lx.minutesN(v)})),
+        ui.field(Lx.walkDistance, ui.chips(Lx.walkDistance, WALK.km, w.km, v => { w.km = v; ui.render(); }, {text: v => Lx.kmN(v)}))),
+      step(3, Lx.stepTheme, ui.chips(Lx.walkTheme, WALK.themes, w.themes, v => { w.themes = w.themes.includes(v) ? w.themes.filter(x => x !== v) : [...w.themes, v]; ui.render(); }, {multi: true})),
+      h('details', {class: 'cp-more'}, h('summary', {text: Lx.moreConditions}),
+        h('div', {class: 'cp-row2'},
+          ui.field(Lx.date, h('input', {type: 'date', value: w.date, onchange: e => { w.date = e.target.value; }})),
+          ui.field(Lx.start, h('input', {type: 'time', value: w.start, onchange: e => { w.start = e.target.value; }}))),
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: w.loop, onchange: e => { w.loop = e.target.checked; }}), h('span', {text: Lx.walkLoop})),
+        userToggle(w.userPlaces, v => { w.userPlaces = v; })),
+      h('p', {class: 'cp-small', text: Lx.walkSelectNote}),
+      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: make, text: Lx.walkMake})));
+  }
+  // Above the summary of a walking plan: the order, each hop with its kind of distance, the totals.
+  // A straight line is always labelled as such; a walking distance only comes from an engine leg.
+  function walkCard() {
+    const Lx = L(), it = state.it;
+    if (!it) return null;
+    const est = walkEstimate(it);
+    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === state.plan.region);
+    const stops = it.days.flatMap(d => d.entries.filter(e => e.type === 'visit'));
+    const nearShops = new Set(stops.flatMap(e => shops.filter(s => e.info.point && metres(e.info.point, {lat: Number(s.latitude), lng: Number(s.longitude)}) <= 500).map(s => s.shop_id || s.id)));
+    const confirmedHops = est.hops.filter(x => x.basis === 'route').length;
+    return h('section', {class: 'cp-card cp-walk-card'},
+      h('h2', {text: ICON.walk + ' ' + Lx.walkSummary}),
+      est.confirmed ? h('p', {class: 'cp-walk-total', text: Lx.walkRouteOk(km(est.routeM), ui.duration(est.routeMin))})
+        : h('p', {class: 'cp-note', text: confirmedHops ? Lx.walkRoutePartial(confirmedHops, est.hops.length) : Lx.walkRouteUnknown}),
+      h('h3', {class: 'cp-walk-h', text: Lx.walkPlanTitle}),
+      h('ol', {class: 'cp-hops'}, est.hops.map((x, k) => h('li', {class: 'cp-hop cp-hop-' + x.basis},
+        h('span', {class: 'cp-dot', text: k < stops.length ? String(k + 1) : '↩'}),
+        h('span', {class: 'cp-hop-main'},
+          h('b', {text: k < stops.length ? x.to : Lx.walkBackHome}),
+          h('small', {text: x.basis === 'route' ? Lx.hopRoute(km(x.routeM), ui.duration(x.routeMin)) + (x.mock ? ' · ' + Lx.testLeg : '')
+            : x.straightM != null ? Lx.hopStraight(km(x.straightM)) : Lx.unknownShort}))))),
+      h('ul', {class: 'cp-walk-sum'},
+        h('li', {text: Lx.walkStays(ui.duration(est.stays))}),
+        est.confirmed ? h('li', {class: 'cp-ok', text: Lx.walkTotalOk(ui.duration(est.totalMin))})
+          : [h('li', {text: Lx.walkStraightTotal(km(est.straightM))}), h('li', {text: Lx.walkTotalUnknown})],
+        nearShops.size ? h('li', {text: Lx.walkMerchants(nearShops.size)}) : null),
+      h('button', {type: 'button', class: 'cp-link', text: '🗺 ' + Lx.walkPreviewMap, onclick: () => { state.tab = 'map'; ui.render(); ui.root.querySelector('.cp-panel-map')?.scrollIntoView?.({block: 'start'}); }}));
+  }
+
+  // ---------- random wheel ----------
+  function rouletteScreen() {
+    const Lx = L(), r = state.roulette;
+    const all = places(r.userPlaces);
+    const items = rouletteItems(all, {type: r.type, exclude: r.exclude, visited: ui.visited.list(), skipVisited: r.skipVisited});
+    const n = items.length, resting = n - freshPool(items, r.history).length;
+    const won = r.result && items.find(p => p.id === r.result) ? ui.ctx.info(r.result) : null;
+    const spin = () => {
+      if (n < 2 || r.spinning) return;
+      const k = pickFresh(items, r.history);
+      const target = landingAngle(k, n, {turns: reduceMotion() ? 0 : 5, from: r.rotation});
+      r.spinning = true; r.result = null;
+      const wheel = ui.root.querySelector('.cp-wheel-g');
+      const finish = () => {
+        r.spinning = false; r.rotation = target; r.result = items[k].id; r.history = [...r.history.filter(x => x !== items[k].id), items[k].id].slice(-10);
+        ui.render(); ui.root.querySelector('.cp-win h3')?.focus();
+      };
+      if (!wheel || reduceMotion()) { finish(); return; }
+      ui.root.querySelector('.cp-spin').textContent = Lx.spinning;
+      ui.root.querySelector('.cp-wheel-box')?.classList.add('spinning');
+      ui.root.querySelectorAll('.cp-seg.win').forEach(s => s.classList.remove('win'));
+      wheel.style.transition = 'transform 4.2s cubic-bezier(.12,.72,.16,1)';
+      requestAnimationFrame(() => { wheel.style.transform = `rotate(${target}deg)`; });
+      let done = false;
+      const end = () => { if (!done) { done = true; finish(); } };
+      wheel.addEventListener('transitionend', end, {once: true});
+      setTimeout(end, 4500);
+    };
+    const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } };
+    const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
+    return h('section', {class: 'cp-card cp-form cp-roulette'},
+      ui.field(Lx.region, regionChips()),
+      ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, ROULETTE_TYPES, r.type, v => { r.type = v; r.result = null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
+      h('div', {class: 'cp-inline cp-wrap'},
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
+        userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; ui.render(); })),
+      all.length ? h('details', {class: 'cp-more'}, h('summary', {text: Lx.rouletteExclude + (r.exclude.length ? ' · ' + r.exclude.length : '')}),
+        h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
+          h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; ui.render(); }}),
+          h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
+      n < 2 ? h('p', {class: 'cp-note', role: 'status', text: Lx.rouletteFew}) : h('div', {class: 'cp-wheel-wrap'},
+        wheelSvg(items, r.rotation, key, won?.id),
+        h('button', {type: 'button', class: 'cp-primary cp-spin', onclick: spin, disabled: r.spinning ? true : null, text: r.result ? Lx.spinAgain : Lx.spin}),
+        h('p', {class: 'cp-small', text: [Lx.inWheel(n), resting ? Lx.freshNote(resting) : null, Lx.spinHint].filter(Boolean).join(' · ')})),
+      h('div', {'aria-live': 'polite', class: 'cp-live'}, won ? winCard(won) : null),
+      history.length > 1 ? h('p', {class: 'cp-small cp-picked'}, Lx.picked + ': ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
+        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { r.history = []; ui.render(); }})) : null);
+  }
+  function wheelSvg(items, rotation, onKey, winId) {
+    const n = items.length, R = 140, C = 150, ns = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs, ...kids) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+    const pt = (a, r = R) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
+    const g = el('g', {class: 'cp-wheel-g'});
+    g.style.transform = `rotate(${rotation}deg)`; g.style.transformOrigin = '150px 150px';
+    items.forEach((p, k) => {
+      const a0 = k * 360 / n, a1 = (k + 1) * 360 / n, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+      const colour = k === n - 1 && k % 4 === 0 ? 2 : k % 4; // the last segment never repeats the first one's colour
+      g.append(el('path', {d: `M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
+      const mid = (a0 + a1) / 2, label = ui.nameOf(p.names);
+      // Radial label (reads from the hub outwards), so many short segments stay legible.
+      const left = mid > 180; // left half: turned the other way so the text is never upside down
+      const t = el('text', {x: left ? C - 26 : C + 26, y: C, class: 'cp-seg-text', 'text-anchor': left ? 'end' : 'start', 'dominant-baseline': 'middle',
+        transform: `rotate(${left ? mid + 90 : mid - 90} ${C} ${C})`});
+      t.textContent = (k + 1) + ' ' + (label.length > 8 ? label.slice(0, 7) + '…' : label);
+      g.append(t);
+    });
+    // Rim studs for a livelier wheel (decoration only).
+    const rim = el('g', {class: 'cp-wheel-rim', 'aria-hidden': 'true'}), studs = Math.max(12, n * 2);
+    for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 5); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
+    g.append(rim);
+    const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel + ': ' + items.map(p => ui.nameOf(p.names)).join(', ')},
+      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,2 L138,24 L162,24 Z', class: 'cp-pointer'}));
+    return h('div', {class: 'cp-wheel-box', tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
+  }
+  function winCard(p) {
+    const Lx = L(), visited = ui.visited.has(p.id);
+    const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
+    const intro = p.intro ? ui.nameOf(p.intro) : p.residentNote || '';
+    return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
+      h('div', {class: 'cp-win-body'},
+        h('h3', {tabindex: '-1', text: Lx.rouletteResult(ui.nameOf(p.names))}),
+        intro ? h('p', {class: 'cp-win-intro', text: intro}) : null,
+        h('p', {class: 'cp-tags'}, (p.themes || []).map(t => h('span', {class: 'cp-tag', text: Lx[t] || t})),
+          h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
+          visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
+        p.origin === 'user' ? h('p', {class: 'cp-small', text: Lx.residentPlace}) : null,
+        h('div', {class: 'cp-win-btns'},
+          h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => addToMine(p.id)}),
+          h('button', {type: 'button', class: 'cp-ghost', text: Lx.detail, onclick: () => openPlace(p)}),
+          directionsButton(p),
+          h('button', {type: 'button', class: 'cp-link', text: visited ? Lx.unmarkVisited : Lx.markVisited, onclick: () => { ui.visited.toggle(p.id); ui.render(); }}))));
+  }
+  // Adds to the visitor's own course: the open custom plan of this region, or a new one.
+  function addToMine(id) {
+    const p = state.plan;
+    if (p && p.kind === 'custom' && p.region === region()) {
+      try { ui.startPlan(p.items.some(i => i.placeId === id) ? p : addVisit(p, id, {index: endOfDay(p, 0)}), {screen: 'custom', editing: true, notice: L().addedToMine}); }
+      catch { ui.startPlan(p, {screen: 'custom', editing: true}); }
+    } else startCustom([id], {notice: L().addedToMine});
+  }
+  const endOfDay = (plan, d) => { let k = 0; for (let i = 0; i < plan.items.length; i++) if (plan.items[i].type === 'dayEnd') { if (k === d) return i; k++; } return plan.items.length; };
+
+  // ---------- my own course ----------
+  function customForm() {
+    const Lx = L(), c = state.custom;
+    return h('section', {class: 'cp-card cp-form'},
+      h('p', {class: 'cp-small', text: Lx.customHint}),
+      ui.field(Lx.region, regionChips()),
+      step(1, Lx.stepWhen, h('div', {class: 'cp-row2'},
+        ui.field(Lx.date, h('input', {type: 'date', value: c.date, onchange: e => { c.date = e.target.value; }})),
+        ui.field(Lx.daysCount, ui.chips(Lx.daysCount, [1, 2, 3], c.days, v => { c.days = v; ui.render(); }, {text: v => Lx.daysN ? (v === 1 ? Lx.day : Lx.daysN(v)) : String(v)})))),
+      step(2, Lx.stepHow, ui.chips(Lx.mode, modesFor(region()), modesFor(region()).includes(c.mode) ? c.mode : 'car', v => { c.mode = v; ui.render(); }, {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
+      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: Lx.makeEmpty})));
+  }
+  function startCustom(ids, {notice = null} = {}) {
+    const c = state.custom, mode = modesFor(region()).includes(c.mode) ? c.mode : 'car';
+    let plan = emptyPlan({region: region(), date: c.date, mode, lang: state.lang,
+      days: Array.from({length: c.days}, () => ({start: TRIP_TYPES.day.start, end: TRIP_TYPES.day.end}))});
+    plan.kind = 'custom';
+    for (let d = 1; d < c.days; d++) plan.items.push({uid: uid(), type: 'dayEnd'});
+    for (const id of ids) plan = addVisit(plan, id, {index: endOfDay(plan, 0)});
+    ui.startPlan(plan, {screen: 'custom', editing: true, notice});
+  }
+  // Place search (multilingual names) for any plan in edit mode: photo rows, add to the shown day.
+  // Real merchants (merchants.js rules: never demo shops) can be added as a meal or a break.
+  function searchPanel(day) {
+    const Lx = L(), plan = state.plan, q = (state.query || '').normalize('NFKC').toLowerCase().trim();
+    const match = names => !q || Object.values(names || {}).some(n => String(n).normalize('NFKC').toLowerCase().includes(q));
+    const inPlan = new Set(plan.items.filter(i => i.type === 'visit').map(i => i.placeId));
+    const usedShops = new Set(plan.items.map(i => i.shopId).filter(Boolean));
+    const isFood = p => p.origin === 'user' && ['meal', 'dessert'].includes(p.category);
+    const all = ui.ctx.candidates(plan.region).filter(p => match(p.names));
+    const list = all.filter(p => !isFood(p)), foods = all.filter(isFood);
+    const row = p => h('li', {}, photo(p, 'cp-res-img'),
+      h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), h('small', {text: metaOf(p)})),
+      h('span', {class: 'cp-res-btns'},
+        h('button', {type: 'button', class: 'cp-link', text: Lx.detail, onclick: () => openPlace(p)}),
+        inPlan.has(p.id) ? h('span', {class: 'cp-tag', text: Lx.inCourse})
+          : h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addToDay(day.index + 1), onclick: () => ui.edit(pl => addVisit(pl, p.id, {index: endOfDay(pl, day.index)}))})));
+    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === plan.region)
+      .map(s => ({id: s.shop_id || s.id, names: {ko: s.name, ja: s.translations?.ja?.name || '', en: s.translations?.en?.name || ''}, category: s.category}))
+      .filter(s => match(s.names)).slice(0, 6);
+    const input = h('input', {type: 'search', value: state.query || '', placeholder: Lx.searchPlaceholder, 'aria-label': Lx.searchPlaces,
+      oninput: e => { state.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-search input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
+    return h('section', {class: 'cp-search', 'aria-label': Lx.searchPlaces}, h('h3', {text: '🔎 ' + Lx.searchPlaces}), input,
+      list.length ? h('ul', {class: 'cp-results'}, list.slice(0, 12).map(row)) : foods.length ? null : h('p', {class: 'cp-small', text: Lx.noResults}),
+      foods.length ? [h('h4', {class: 'cp-search-sub', text: Lx.localFood}), h('p', {class: 'cp-small', text: Lx.localFoodNote}),
+        h('ul', {class: 'cp-results cp-local-food'}, foods.slice(0, 8).map(row))] : null,
+      shops.length ? [h('h4', {class: 'cp-search-sub', text: Lx.merchantsL}), h('ul', {class: 'cp-results'}, shops.map(s => h('li', {},
+        h('span', {class: 'cp-res-img cp-photo-none', 'aria-hidden': 'true', text: '🏪'}),
+        h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(s.names)}), h('small', {text: s.category || ''})),
+        h('span', {class: 'cp-res-btns'}, usedShops.has(s.id) ? h('span', {class: 'cp-tag', text: Lx.inCourse}) : [
+          !BREAK_CATEGORIES.includes(s.category) || MEAL_CATEGORIES.includes(s.category) ? h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addAsMeal, onclick: () => ui.edit(pl => addMeal(pl, {day: day.index, shopId: s.id}))}) : null,
+          BREAK_CATEGORIES.includes(s.category) ? h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addAsBreak, onclick: () => ui.edit(pl => addBreak(pl, {day: day.index, shopId: s.id}))}) : null]))))] : null);
+  }
+
+  // ---------- traveller courses ----------
+  function communityScreen() {
+    const Lx = L(), cm = state.community, all = communityList(options.communityCourses || [], {region: region()});
+    const list = findCourses(all, {query: cm.query, sort: cm.sort, ctx: ui.ctx});
+    const input = h('input', {type: 'search', value: cm.query, placeholder: Lx.searchCourses, 'aria-label': Lx.searchCourses,
+      oninput: e => { cm.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-cfind input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
+    return h('section', {class: 'cp-card cp-form'},
+      ui.field(Lx.region, regionChips()),
+      all.length ? h('div', {class: 'cp-cfind'}, input,
+        ui.chips(Lx.sortL, COMMUNITY_SORTS, cm.sort, v => { cm.sort = v; ui.render(); }, {text: v => Lx.sort[v]}),
+        h('p', {class: 'cp-small', text: Lx.courseCount(list.length)})) : null,
+      list.length ? h('ul', {class: 'cp-community'}, list.map(courseCard))
+        : all.length ? h('p', {class: 'cp-note', text: Lx.noResults})
+          // Before the shared-course table exists: an honest empty state, never sample posts as real ones.
+          : h('div', {class: 'cp-empty-card', role: 'status'}, h('span', {class: 'cp-empty-icon'}, menuIcon('community')),
+            h('h3', {text: Lx.communityEmptyTitle}), h('p', {text: Lx.communityEmptyBody}),
+            h('button', {type: 'button', class: 'cp-primary', text: Lx.communityGoCustom, onclick: () => ui.go('custom')})),
+      shareBox());
+  }
+  function courseCard(c) {
+    const Lx = L(), {ok, missing} = resolveStops(c, ui.ctx), open = state.openCourse === c.id;
+    const cover = ok.find(s => s.info.image)?.info;
+    return h('li', {class: 'cp-ccard' + (c.test ? ' test' : '')},
+      cover ? photo(cover, 'cp-ccard-img') : h('span', {class: 'cp-ccard-img cp-photo-none', 'aria-hidden': 'true', text: ICON.community}),
+      h('div', {class: 'cp-ccard-body'},
+        c.test ? h('p', {class: 'cp-test-badge', text: Lx.communityTest}) : null,
+        h('h3', {text: c.title}),
+        h('p', {class: 'cp-ccard-meta'}, [Lx[c.region], c.days > 1 ? Lx.daysN(c.days) : Lx.day, MODE_ICON[c.mode] + ' ' + Lx[c.mode], Lx.stopsN(ok.length)]
+          .map(t => h('span', {class: 'cp-tag', text: t}))),
+        c.purposes.length || (c.author && !c.test) ? h('p', {class: 'cp-small', text: [c.author && !c.test ? Lx.byAuthor(c.author.name) : null, ...c.purposes.map(p => Lx[p])].filter(Boolean).join(' · ')}) : null,
+        c.description ? h('p', {class: 'cp-ccard-desc', text: c.description}) : null,
+        ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
+        open ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
+          h('span', {text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
+        missing.length ? h('p', {class: 'cp-small bad', text: Lx.missingStops(missing.length)}) : null,
+        h('div', {class: 'cp-win-btns'},
+          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: open ? Lx.courseClose : Lx.courseOpen, onclick: () => { state.openCourse = open ? null : c.id; ui.render(); }}),
+          h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
+            const {plan, missing: gone} = toPlan(c, ui.ctx, {date: state.custom.date, lang: state.lang});
+            ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}))));
+  }
+  function shareBox() {
+    const Lx = L(), saved = ui.store.list().filter(e => !e.corrupted), s = state.share;
+    const plan = s.id ? ui.store.load(s.id) : null;
+    const draft = plan ? shareDraft(plan, {title: s.title || plan.name, description: s.desc}) : null;
+    return h('details', {class: 'cp-more cp-share', open: s.id ? true : null}, h('summary', {text: Lx.shareTitle}),
+      h('p', {class: 'cp-small', text: Lx.shareNote}),
+      saved.length ? [
+        ui.field(Lx.sharePick, h('select', {onchange: e => { s.id = e.target.value || null; ui.render(); }}, h('option', {value: '', text: Lx.none}),
+          saved.map(e => h('option', {value: e.id, selected: s.id === e.id, text: e.name || Lx.untitled})))),
+        plan ? [
+          ui.field(Lx.shareCourseTitle, h('input', {type: 'text', maxlength: 60, value: s.title || plan.name || '', onchange: e => { s.title = e.target.value; ui.render(); }})),
+          ui.field(Lx.shareDesc, h('textarea', {maxlength: 400, rows: 3, class: 'cp-textarea', onchange: e => { s.desc = e.target.value; ui.render(); }}, s.desc || '')),
+          draft ? h('div', {class: 'cp-share-preview', 'aria-label': Lx.sharePreviewL}, h('b', {text: Lx.sharePreviewL}), h('ul', {class: 'cp-community'}, courseCard({...draft, author: null}))) : null,
+          h('div', {class: 'cp-win-btns'},
+            h('button', {type: 'button', class: 'cp-ghost', text: Lx.shareExport, onclick: () => ui.download(JSON.stringify({format: 'musubu-shared-course', course: draft, plan: JSON.parse(exportJson(plan)).plan}, null, 2), (draft?.title || 'musubu-course') + '.json')}),
+            h('button', {type: 'button', class: 'cp-ghost', disabled: true, text: Lx.shareDisabled}))] : null]
+        : h('p', {class: 'cp-small', text: Lx.noSavedForShare}));
+  }
+
+  return {bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
+    detailDialog, openDetail, directionsButton, photo};
+}

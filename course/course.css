@@ -576,3 +576,4 @@
   .course-planner .cp-menu-btn{min-height:0}
 }
 .cp-empty-plan{display:grid;gap:8px;justify-items:start}
+.cp-lang-ja .cp-stats dd,.cp-lang-ja .cp-tag,.cp-lang-ja .cp-visit-head b{word-break:auto-phrase;overflow-wrap:anywhere}

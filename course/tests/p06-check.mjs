@@ -84,9 +84,9 @@ try {
   await p.evaluate(()=>{planner.setRegion('fukuoka');planner.setLanguage('ja')});
   await p.setViewportSize({width:390,height:950});
   await go('community');await shot('community-ja');
-  await go('roulette');await click('.cp-spin');
+  await go('roulette');await click('.cp-start-spin');
   await p.locator('.cp-win').waitFor();
-  await p.evaluate(()=>document.querySelector('.cp-wheel-wrap').scrollIntoView());
+  await p.evaluate(()=>document.querySelector('.cp-win').scrollIntoView());
   await shot('wheel-ja');
   await click('.cp-win .cp-ghost');
   await click('.cp-win .cp-win-btns button:nth-child(4)');
@@ -94,15 +94,15 @@ try {
   await go('recommend');
   await shot('wizard-ja');
   await click('.cp-step:first-of-type .cp-chips button:nth-child(2)');
-  await click('.cp-next');await click('.cp-step:nth-of-type(2) .cp-chips button');
-  await click('.cp-next');await click('.cp-actions .cp-ghost');
+  await click('.cp-step:nth-of-type(2) .cp-chips button');
+  await click('.cp-extras summary');await click('.cp-extras summary');
   assert.equal(await p.locator('.cp-step:nth-of-type(2) button.on').count(),1);
-  await click('.cp-next');await click('.cp-next');
-  assert.equal(await p.locator('.cp-setup').getAttribute('data-stage'),'4');
+  await click('.cp-extras summary');
+  assert.ok(await p.isVisible('.cp-extras input[type=date]'));
   // Stop all external route calls even if a host engine is available.
   await p.route(/^https:\/\/(?!.*\/storage\/v1\/object\/public\/place-photos\/)/,r=>r.abort());
   await click('.cp-setup .cp-primary');
-  await p.waitForSelector('.cp-summary[aria-busy=false] .cp-order');
+  await p.waitForSelector('.cp-show-result:has(.cp-summary[aria-busy=false]) .cp-visit');
   await p.setViewportSize({width:1360,height:1000});
   await p.evaluate(()=>scrollTo(0,0));await shot('result-ja');
   await click('.cp-bar .cp-link');

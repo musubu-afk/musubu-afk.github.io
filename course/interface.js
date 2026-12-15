@@ -95,7 +95,7 @@ export function mountCoursePlanner(root, options = {}) {
       if (!modesFor(patch.region).includes(state.form.mode)) state.form.mode = 'car';
       const today = todayIn(ZONES[patch.region]);
       Object.assign(state.walk, {date: today, from: null, points: {}});
-      Object.assign(state.roulette, {exclude: [], result: null, rotation: 0, history: []});
+      Object.assign(state.roulette, {phase:'choose', pool:null, exclude: [], result: null, rotation: 0, history: []});
       state.category=null; state.community.query = ''; state.detail = null;
       state.custom.date = today; state.openCourse = null; state.query = '';
       if (!modesFor(patch.region).includes(state.custom.mode)) state.custom.mode = 'car';
@@ -105,9 +105,11 @@ export function mountCoursePlanner(root, options = {}) {
   const go = screen => {
     if (!SCREENS.includes(screen)) return;
     state.controller && state.busy && planScreen(state.plan) !== screen && state.controller.abort();
-    Object.assign(state, {screen, error: null, preview: null});
+    Object.assign(state, {screen, error: null, preview: null, impact: null});
     if (state.plan && state.plan.region !== state.form.region) state.view = 'setup';
-    if (screen==='custom') state.view='setup';
+    if (screen==='custom'||screen==='recommend') state.view='setup';
+    if(screen==='roulette') Object.assign(state.roulette,{phase:'choose',result:null,pool:null});
+    if(screen==='community'){state.openCourse=null;state.community.confirm=false;state.community.map=null;}
     render();
     root.scrollIntoView?.({block: 'start'});
   };
@@ -159,6 +161,7 @@ export function mountCoursePlanner(root, options = {}) {
     const controller = new AbortController(), run = ++state.run;
     Object.assign(state, {controller, busy: true, progress: 0, preview: null});
     render();
+    if (reveal) root.scrollIntoView?.({block:"start"});
     if (options.ensureWeather) {
       try { await options.ensureWeather(plan.region); } catch { /* unknown weather */ }
     }
@@ -303,15 +306,20 @@ export function mountCoursePlanner(root, options = {}) {
       : screen === 'custom' ? (!hasPlan ? features.customForm() : conditionsBar())
         : !hasPlan || state.view === 'setup' ? setupCard() : conditionsBar();
     state.publicPins=null;
-    const body = screen === 'hub' ? features.hub() : screen === 'roulette' ? features.rouletteScreen()
+    const generating=hasPlan && state.busy && state.rec && !state.it;
+    const body = generating ? h('section',{class:'cp-generating','aria-busy':'true'},
+      features.guide('busy',Lx.loading),
+      h('div',{class:'cp-live',role:'status'},h('span',{class:'cp-spinner'}),h('span',{'data-progress':'',text:Lx.progress(state.progress)})),
+      h('button',{class:'cp-ghost',text:Lx.cancel,onclick:()=>state.controller?.abort()}))
+      : screen === 'hub' ? features.hub() : screen === 'roulette' ? features.rouletteScreen()
       : screen === 'community' ? features.communityScreen()
         : h('div', {class: 'cp-layout' + (hasPlan ? ' has-plan' : '')},
-          h('div', {class: 'cp-side'}, sideTop, hasPlan ? summaryCard() : null, hasPlan ? fixesCard() : null),
+          h('div', {class: 'cp-side'}, hasPlan ? null : sideTop, hasPlan ? summaryCard() : null, hasPlan ? fixesCard() : null),
           hasPlan ? h('div', {class: 'cp-main'}, tabBar(),
             h('div', {class: 'cp-panels'},
               h('section', {class: 'cp-panel cp-panel-plan' + (state.tab === 'plan' ? ' on' : ''), id: 'cp-p-plan', role: 'tabpanel', 'aria-labelledby': 'cp-t-plan'}, timeline()),
               h('section', {class: 'cp-panel cp-panel-map' + (state.tab === 'map' ? ' on' : ''), id: 'cp-p-map', role: 'tabpanel', 'aria-labelledby': 'cp-t-map'}, mapPanel()),
-              h('section', {class: 'cp-panel cp-panel-cost' + (state.tab === 'cost' ? ' on' : ''), id: 'cp-p-cost', role: 'tabpanel', 'aria-labelledby': 'cp-t-cost'}, costPanel()))) : null);
+              h('section', {class: 'cp-panel cp-panel-cost' + (state.tab === 'cost' ? ' on' : ''), id: 'cp-p-cost', role: 'tabpanel', 'aria-labelledby': 'cp-t-cost'}, costPanel()))) : null, hasPlan ? sideTop : null);
     root.replaceChildren(...[
       h('header', {class: 'cp-head'},
         h('div', {class: 'cp-head-l'}, h('span', {class: 'cp-brand', text: 'MUSUBU'}),
@@ -339,12 +347,6 @@ export function mountCoursePlanner(root, options = {}) {
   }
 
   // ---------- A. conditions ----------
-  function changeStage(stage) {
-    state.stage = stage;
-    state.error = null;
-    render();
-    root.querySelectorAll('.cp-setup .cp-step,.cp-setup .cp-more')[stage-1]?.scrollIntoView({block:'center'});
-  }
   function setupCard() {
     const f = state.form, Lx = L(), cands = ctx.candidates(f.region).filter(i=>!i.outOfArea);
     const stage = state.stage;
@@ -359,8 +361,6 @@ export function mountCoursePlanner(root, options = {}) {
     return h('section', {class: 'cp-card cp-setup', 'data-stage':stage, 'aria-labelledby': 'cp-setup-h'},
       features.guide('recommend'),
       h('h2', {id: 'cp-setup-h', class: 'cp-sr', text: Lx.conditions}),
-      field(Lx.region, chips(Lx.region, ['fukuoka', 'nonsan'], f.region, v => setForm({region: v})),
-        Lx.placesInRegion(cands.length)),
       features.step(1, Lx.period,
         chips(Lx.period, ['day','1n2d','2n3d','custom',30,60,120,'half'], f.short || f.tripType, v => {
           const short=typeof v==='number'?v:null;
@@ -370,25 +370,28 @@ export function mountCoursePlanner(root, options = {}) {
       features.step(2,Lx.purposes,chips(Lx.purposes,[...PURPOSES.slice(0,5),'all'],f.purposes.length?f.purposes:['all'],
         v=>setForm({purposes:v==='all'?[]:f.purposes.includes(v)?f.purposes.filter(x=>x!==v):[...f.purposes,v]}),{multi:true})),
       features.step(3,Lx.mode,chips(Lx.mode,['transit','walk','car','bike'].filter(m=>modesFor(f.region).includes(m)),f.mode,v=>setForm({mode:v}),{text:v=>MODE_ICON[v]+' '+Lx[v]})),
-      h('div',{class:'cp-row2'},
-        field(Lx.date,h('input',{type:'date',value:f.date,onchange:e=>{f.date=e.target.value;}})),
+      h('div',{class:'cp-more'},
+        h('div',{class:'cp-row2 cp-depart'},
+        field(Lx.origin,h('div',{class:'cp-inline cp-wrap'},refSelect(f.region,Lx.none,f.origin,v=>setForm({origin:v})),pickBtn('origin'),
+          canLocate()?h('button',{type:'button',class:'cp-link',disabled:state.locating,text:state.locating?Lx.locating:Lx.originHere,onclick:originHere}):null)),
+        h('div',{},
+        field(Lx.start,h('input',{type:'time',value:f.start||type.start,onchange:e=>setStart(e.target.value,f.date)})),
         h('button',{class:'cp-ghost',type:'button',text:Lx.now,onclick:()=>{
           const now=new Date(), start=new Intl.DateTimeFormat('en-GB',{timeZone:ZONES[f.region],hour:'2-digit',minute:'2-digit'}).format(now);
           setStart(start,todayIn(ZONES[f.region]));
-        }})),
-      h('div',{class:'cp-row2'},
-        field(Lx.start,h('input',{type:'time',value:f.start||type.start,onchange:e=>setStart(e.target.value,f.date)})),
+        }}))),
+        h('details',{class:'cp-extras',open:f.expanded||!!f.must.length,ontoggle:e=>{if(e.target.isConnected) f.expanded=e.target.open;}},
+        h('summary',{text:Lx.moreConditions}),
+      field(Lx.region, chips(Lx.region, ['fukuoka', 'nonsan'], f.region, v => setForm({region: v})),
+        Lx.placesInRegion(cands.length)),
+        h('div',{class:'cp-row2'},
+        field(Lx.date,h('input',{type:'date',value:f.date,onchange:e=>{f.date=e.target.value;}})),
         field(Lx.end,h('input',{type:'time',value:f.end||type.end,readonly:!!f.short,onchange:e=>{f.end=e.target.value;}}))),
-      h('div',{class:'cp-more'},
-        field(Lx.origin,h('div',{class:'cp-inline cp-wrap'},refSelect(f.region,Lx.none,f.origin,v=>setForm({origin:v})),pickBtn('origin'),
-          canLocate()?h('button',{type:'button',class:'cp-link',disabled:state.locating,text:state.locating?Lx.locating:Lx.originHere,onclick:originHere}):null)),
         h('input',{type:'search',placeholder:Lx.searchPlaces,'aria-label':Lx.searchPlaces,oninput:e=>{
-          const select=e.target.parentElement.querySelector('select');
+          const select=root.querySelector('.cp-depart select');
           for(const opt of select.options) opt.hidden=!!opt.value&&!opt.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());
           select.size=e.target.value?4:1;
         }}),
-        h('details',{class:'cp-extras',open:stage===4||f.expanded||!!f.must.length||!!f.origin,ontoggle:e=>{if(e.target.isConnected) f.expanded=e.target.open;}},
-        h('summary',{text:Lx.moreConditions}),
         chips(Lx.purposes,PURPOSES.slice(5),f.purposes,v=>setForm({purposes:f.purposes.includes(v)?f.purposes.filter(x=>x!==v):[...f.purposes,v]}),{multi:true}),
         field(Lx.courseStyle, chips(Lx.courseStyle, Object.keys(STYLES), f.style || 'balanced', v => setForm({style: v}), {text: v => Lx.style[v]})),
         field(Lx.destination, h('div', {class: 'cp-inline'}, refSelect(f.region, Lx.noneEnd, f.destination, v => { f.destination = v; render(); }, {allowReturn: true}), pickBtn('destination'))),
@@ -405,8 +408,6 @@ export function mountCoursePlanner(root, options = {}) {
             onchange: e => { f.entranceMax = e.target.value === '' ? null : Number(e.target.value); }}))),
         f.region === 'nonsan' ? h('p', {class: 'cp-hint', text: Lx.bikeOnly}) : null)),
       h('div', {class: 'cp-actions'},
-        stage > 1 ? h('button',{type:'button',class:'cp-ghost',text:'‹ '+Lx.steps[stage-2],onclick:()=>changeStage(stage-1)}) : null,
-        stage < 4 ? h('button',{type:'button',class:'cp-next',text:Lx.steps[stage]+'  ›',onclick:()=>changeStage(stage+1)}) : null,
         h('button', {type: 'button', class: 'cp-primary', onclick: create, text: Lx.create}),
         state.plan?.region === f.region && planScreen(state.plan) === 'recommend' ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
   }
@@ -418,7 +419,7 @@ export function mountCoursePlanner(root, options = {}) {
     const mine = p.kind === 'custom' ? null : h('button', {type: 'button', class: 'cp-link', text: '✏️ ' + Lx.editAsMine, onclick: asMine});
     if (p.kind === 'custom') return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
       p.from?.type === 'community' ? h('span', {class: 'cp-tag', text: L().feat.community.title}) : null,
-      h('button', {type: 'button', class: 'cp-link', text: '🔗 ' + Lx.shareThis, onclick: () => {
+      h('button', {type: 'button', class: 'cp-link', text: Lx.shareExport, onclick: () => {
         // Sharing starts from a saved course (the share box reads the saved copy).
         if (!store.load(p.id)) { state.notice = Lx.needSave; state.error = null; render(); root.querySelector('.cp-save-row input')?.focus(); return; }
         state.share = {id: p.id, title: p.name || '', desc: ''}; go('community'); }}));
@@ -450,8 +451,8 @@ export function mountCoursePlanner(root, options = {}) {
     const start = it ? (it.days[0].entries.find(e => e.start != null)?.start ?? null) : null;
     const name = h('input', {type: 'text', maxlength: 60, class: 'cp-name', 'aria-label': Lx.name, placeholder: Lx.namePlaceholder, value: plan.name || '', oninput:e=>{plan.name=e.target.value;}});
     return h('section', {class: 'cp-card cp-summary cp-s-' + status, 'aria-live': 'polite', 'aria-busy': String(state.busy)},
-      plan.kind === 'recommend' ? features.guide(state.busy?'busy':it?.aborted?'recommend':'won',state.busy?Lx.loading:it?.aborted?Lx.legReason.aborted:Lx.resultTitle) : null,
-      visits.length ? h('div',{class:'cp-cover'},
+
+      visits.length && !state.editing ? h('div',{class:'cp-cover'},
         cover ? h('img',{src:imgOf(cover.info),alt:'',onerror:e=>e.target.remove()}) : null,
         h('h2',{text:plan.name || Lx[plan.region]+' · '+(plan.kind==='walk'?Lx.walkSummary:plan.kind==='custom'?Lx.menu.custom.title:Lx.resultTitle)})) : null,
       h('div', {class: 'cp-status-row'},
@@ -459,46 +460,43 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {text: state.busy ? Lx.computing : Lx.status[status]})),
         state.busy ? h('span', {class: 'cp-small', 'data-progress': '', text: Lx.progress(state.progress)}) : null,
         state.busy ? h('button', {type: 'button', class: 'cp-link', text: Lx.cancel, onclick: () => state.controller?.abort()}) : null),
+      h('details',{class:'cp-breakdown',open:!!it?.conflicts?.length},h('summary',{text:Lx.detail}),
       h('p', {class: 'cp-status-help', text: state.busy ? '' : Lx.statusHelp[status]}),
       it && visits.length ? h('dl', {class: 'cp-stats'},
         stat(Lx.statPlaces, String(visits.length)),
         stat(Lx.statSpan, span == null ? Lx.unknownShort : duration(state.lang, span)),
         stat(Lx.statMove, move == null ? Lx.unknownShort : duration(state.lang, move)),
-        stat(Lx.statCost, b.complete ? Object.entries(b.totals).map(([c, v]) => money(v, c)).join(' + ')
+        stat(Lx.statCost, !b.complete&&!Object.values(b.totals).some(Boolean) ? Lx.unknownShort : b.complete ? Object.entries(b.totals).map(([c, v]) => money(v, c)).join(' + ')
           : Lx.atLeast(Object.entries(b.totals).map(([c, v]) => money(v, c)).join(' + ')))) : null,
       it && visits.length ? h('p',{class:'cp-small',text:Lx.stay+' · '+duration(state.lang,it.summary.stayMinutes)}):null,
-      it ? h('ol', {class: 'cp-order', 'aria-label': Lx.order}, it.days.flatMap((d, k) => [
-        it.days.length > 1 ? h('li', {class: 'cp-order-day', text: Lx.dayN(k + 1)}) : null,
-        ...d.entries.filter(e => e.type === 'visit').map(e => h('li', {class: e.issue && ['holiday', 'closed', 'lastEntry', 'closesDuring'].includes(e.issue) ? 'bad' : ''},
-          h('span', {class: 'cp-dot', text: String(visitNumber(e.uid))}),
-          imgOf(e.info) ? h('img',{class:'cp-thumb',src:imgOf(e.info),alt:'',onerror:ev=>ev.target.remove()}) : null,
-          h('span', {},h('b',{text:nameOf(e.info.names)}),h('small',{text:(e.start==null?Lx.unknownTime:at(e.start,k))+' · '+duration(state.lang,e.stay.minutes)}))))])) : null,
       it && start != null ? h('p', {class: 'cp-small', text: Lx.startEnd(at(start, 0), it.days.at(-1).finish == null ? Lx.unknownTime : at(it.days.at(-1).finish, it.days.length - 1))}) : null,
       pending ? h('p', {class: 'cp-note', text: Lx.engineNote}) : null,
       otherUnknown.length ? h('p', {class: 'cp-note', text: Lx.legsUnknown([...new Set(otherUnknown.map(r => Lx.legReason[r] || Lx.legReason.error))].join(', '))}) : null,
       state.rec?.short ? h('p', {class: 'cp-note', text: Lx.short(state.rec.short)}) : null,
+      ),
       it && !visits.length ? (plan.kind === 'custom'
         ? h('div', {class: 'cp-note cp-empty-plan'}, h('span', {text: Lx.emptyPlanHint}),
           h('button', {type: 'button', class: 'cp-primary', text: '🔎 ' + Lx.searchPlaces, onclick: () => {
             state.editing = true; state.tab = 'plan'; render(); const el = root.querySelector('.cp-search input'); el?.scrollIntoView?.({block: 'center'}); el?.focus(); }}))
         : h('p', {class: 'cp-note', text: Lx.noVisits})) : null,
-      visits.length ? h('div',{class:'cp-result-links'},['map','plan'].map(tab=>h('button',{type:'button',class:'cp-ghost',
+      plan.kind==='walk' && visits.length ? h('div',{class:'cp-result-links'},['map','plan'].map(tab=>h('button',{type:'button',class:'cp-ghost',
         text:tab==='map'?Lx.walkPreviewMap:Lx.editCourse,onclick:()=>{
           state.tab=tab; if(tab==='plan') state.editing=true;
           render(); root.querySelector('.cp-main')?.scrollIntoView({block:'start'});
         }}))) : null,
       plan.kind==='custom' && state.editing ? h('div',{class:'cp-plan-meta'},
+        field(Lx.name,name),
         field(Lx.notes,h('textarea',{class:'cp-textarea',maxlength:400,rows:2,oninput:e=>{plan.notes=e.target.value;}},plan.notes||'')),
         field(Lx.date,h('input',{type:'date',value:plan.date,onchange:e=>{if(e.target.value)edit(p=>({...p,date:e.target.value}));}})),
         field(Lx.origin,refSelect(plan.region,Lx.none,plan.origin,origin=>edit(p=>({...p,origin})),{points:plan.points})),
         chips(Lx.mode,modesFor(plan.region),plan.mode,mode=>edit(p=>({...p,mode})))) :
         plan.notes?h('p',{text:plan.notes}):null,
-      h('div', {class: 'cp-save-row'}, name,
+      h('div', {class: 'cp-save-row'}, plan.kind==='custom' && state.editing ? null : name,
         h('button', {type: 'button', text: Lx.save, onclick: () => {
           try { const mem = state.plan; state.plan = store.save({...mem, name: name.value});
             // The current-location start is not stored (storage.js); this session keeps using it.
             if (mem.points?.here) state.plan = {...state.plan, points: {...state.plan.points, here: mem.points.here}, origin: mem.origin, destination: mem.destination};
-            state.notice = Lx.savedOk; state.error = null; }
+            state.notice = Lx.savedOk; state.error = null; state.impact=null; }
           catch (e) { state.error = Lx.errors[e.message] || e.message; }
           render(); }})),
       h('p', {class: 'cp-small cp-autosave', text: [state.notice, state.savedAt ? Lx.autosaved(clock(state.savedAt.getHours() * 60 + state.savedAt.getMinutes())) : null].filter(Boolean).join(' · ')}));
@@ -519,7 +517,7 @@ export function mountCoursePlanner(root, options = {}) {
     const forIssue = c => fixes.filter(f => f.target === c || (f.target.type === c.type && f.target.day === c.day && (f.target.item === c.item || c.type === 'overrun')));
     const describe = c => [it.days.length > 1 ? Lx.dayN(c.day + 1) : null, c.place ? placeName(c.place) : null,
       (Lx.issue[c.type] || c.type) + (c.type === 'overrun' ? ' (' + duration(state.lang, c.minutes) + ')' : '')].filter(Boolean).join(' · ');
-    return h('section', {class: 'cp-card cp-fixes', 'aria-labelledby': 'cp-fix-h'}, h('h2', {id: 'cp-fix-h', text: Lx.conflicts + ' ' + issues.length}),
+    return h('details', {open: !!it.conflicts.length || !!state.preview, class: 'cp-card cp-fixes', 'aria-labelledby': 'cp-fix-h'}, h('summary', {id: 'cp-fix-h', text: Lx.conflicts + ' ' + issues.length}),
       h('ul', {class: 'cp-issue-list'}, issues.map(c => {
         const own = forIssue(c).slice(0, 4);
         return h('li', {class: c.hard ? 'hard' : 'soft'}, h('p', {}, h('span', {class: 'cp-issue-icon', 'aria-hidden': 'true', text: c.hard ? '!' : 'i'}), describe(c)),
@@ -661,7 +659,7 @@ export function mountCoursePlanner(root, options = {}) {
     if (known && leg.status !== 'verified') parts.push(Lx.legBasis[st] || '');
     return h('li', {class: 'cp-leg cp-leg-' + st + (known ? '' : ' unknown')},
       h('span', {class: 'cp-leg-icon', 'aria-hidden': 'true', text: MODE_ICON[state.plan.mode] || '→'}),
-      h('span', {class: 'cp-leg-text', text: parts.filter(Boolean).join(' · ')}),
+      h('span', {class: 'cp-leg-text', text: [Lx[state.plan.mode],...parts].filter(Boolean).join(' · ')}),
       leg.source?.mock ? h('em', {class: 'cp-mock', text: Lx.testData}) : null);
   }
   // Pointer capture keeps the handle usable on touch screens. Drop only on the current day's visits.
@@ -918,7 +916,7 @@ export function mountCoursePlanner(root, options = {}) {
     ctx.refresh();
     if (p.region !== state.form.region) setForm({region:p.region});
     const missing = missingPlaces(p, ctx);
-    Object.assign(state, {screen: planScreen(p), rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(), editing: p.kind === 'custom', impact: null,
+    Object.assign(state, {screen: planScreen(p), rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(), editing: false, impact: null,
       notice: missing.length ? L().missingOnLoad(missing.length) : null});
     update(p);
   }

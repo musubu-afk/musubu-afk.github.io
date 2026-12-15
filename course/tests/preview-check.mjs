@@ -17,13 +17,14 @@ const shotsFor = new Set(['390', '1280']);
 async function open(p, query) {
   await p.goto(base + '?fresh=1&screen=recommend&' + (/(^|&)region=/.test(query) ? '' : 'region=nonsan&') + query);
   await p.waitForSelector('.cp-setup');
+  await openMore(p);
 }
 async function create(p) {
   await p.click('.cp-setup .cp-primary');
-  await p.waitForSelector('.cp-summary .cp-stats');
+  await p.waitForSelector('.cp-summary .cp-stats',{state:'attached'});
   await p.waitForFunction(() => !document.querySelector('.cp-summary[aria-busy="true"]'));
 }
-const openMore = p => p.evaluate(() => document.querySelector('.cp-more')?.setAttribute('open', ''));
+const openMore = p => p.evaluate(() => document.querySelector('.cp-extras')?.setAttribute('open', ''));
 const overflow = p => p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 const status = p => p.textContent('.cp-status-chip');
 
@@ -38,7 +39,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   p.on('dialog', d => d.accept());
   const shot = async name => { if (out && shotsFor.has(label)) await p.screenshot({path: `${out}/${label}-${name}.png`, fullPage: true}); };
-  const showTab = async t => { if (width < 1024) await p.click('#cp-t-' + t); };
+  const showTab = async t => { await p.click('#cp-t-' + t); };
 
   // 1. Normal: test data, Nonsan, Monday, start from 논산역.
   await open(p, 'test=1&lang=ko');
@@ -48,7 +49,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   await p.selectOption('.cp-more select >> nth=0', 'st:Q623739');
   await create(p);
   check(`${label}: normal → timed schedule (conditional, test data)`, (await status(p)).includes('조건부'));
-  check(`${label}: summary shows stats and order`, (await p.locator('.cp-stats > div').count()) === 4 && (await p.locator('.cp-order li').count()) >= 2);
+  check(`${label}: summary shows stats and order`, (await p.locator('.cp-stats > div').count()) === 4 && (await p.locator('.cp-timeline .cp-visit').count()) >= 2);
   check(`${label}: no merchant section (demo shops only)`, (await p.locator('.cp-merchants').count()) === 0);
   await shot('1-normal');
   // Edit with impact notice
@@ -162,8 +163,8 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   check(`${label}: home B no overflow`, !(await overflow(p)));
   await shot('11-home-b');
   await p.click('.cp-feature >> nth=2');
-  await p.waitForSelector('.cp-wheel-box');
-  await p.focus('.cp-wheel-box'); await p.keyboard.press('Enter');
+  await p.waitForSelector('.cp-start-spin');
+  await p.focus('.cp-start-spin'); await p.keyboard.press('Enter');
   await p.waitForSelector('.cp-win h3');
   check(`${label}: wheel spins from the keyboard (reduced motion: no animation)`, /정해졌어요/.test(await p.textContent('.cp-win h3')));
   check(`${label}: wheel result is a registered place`, (await p.locator('.cp-win .cp-tag').count()) >= 2);
@@ -175,6 +176,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   check(`${label}: multilingual search (Japanese name in the Korean UI)`, (await p.locator('.cp-results li').count()) === 1);
   await shot('13-custom');
   await p.click('.cp-back');
+  await p.click('.cp-back');await p.click('.cp-back');
   await p.click('.cp-feature >> nth=4');
   await p.waitForSelector('.cp-ccard');
   check(`${label}: traveller courses show only TEST-labelled samples`, (await p.locator('.cp-ccard').count()) === (await p.locator('.cp-ccard .cp-test-badge').count()));

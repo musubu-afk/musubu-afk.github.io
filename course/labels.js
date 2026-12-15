@@ -644,3 +644,19 @@ for (const l of LANGS) {
     guide:{recommend,community,roulette,custom},themeName:{nature,food:dining,history:heritage}});
   a.travelMenu={...a.menu,course:{title:course,desc}};
 }
+
+Object.assign(labels.ko,{
+  welcomeRegion:r=>r+'에서 나만의 특별한 여행 일정을 만들어보세요!',travellers:'다른 여행자의 코스',
+  noShared:'실제 사용자 추천이 등록되면 이곳에서 볼 수 있어요.',browseShared:'사용자 추천 코스 둘러보기',
+  winner:'오늘의 추천 여행지예요!',chooseCategory:'추천 카테고리를 선택해주세요!',spinning:'지금 여행지를 선택하는 중…',
+  newTrip:'새 여행코스 만들기',independent:'선택한 코스를 복사한 후 일정과 장소를 자유롭게 수정할 수 있어요. 원본은 변경되지 않습니다.'});
+Object.assign(labels.ja,{
+  welcomeRegion:r=>r+'であなただけの特別な旅を計画しましょう！',travellers:'みんなの旅プラン',
+  noShared:'旅行者のおすすめが登録されると、ここに表示されます。',browseShared:'みんなのおすすめを見る',
+  winner:'今日のおすすめスポットです！',chooseCategory:'カテゴリーを選んでください',spinning:'行き先を選んでいます…',
+  newTrip:'新しい旅プランを作る',independent:'コピーした日程やスポットは自由に編集できます。元のプランは変更されません。'});
+Object.assign(labels.en,{
+  welcomeRegion:r=>'Plan your own special trip to '+r+'!',travellers:'Trips by other travellers',
+  noShared:'Shared itineraries will appear here.',browseShared:'Browse shared trips',
+  winner:'Your pick for today!',chooseCategory:'Choose a category',spinning:'Picking a destination…',
+  newTrip:'Create a new trip',independent:'Edit the dates and places in your copy. The original trip stays unchanged.'});

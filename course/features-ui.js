@@ -198,27 +198,50 @@ export function createFeatures(ui) {
     return h('button',{type:'button',class:'cp-profile',title,'aria-label':title,'aria-haspopup':'dialog',
       onclick:()=>document.querySelector('.coupon-account-button')?.click()},window.MUSUBU_ACCOUNT_PANEL.icon('user'));
   }
+  function art(key) {
+    return h('img',{class:'cp-art',alt:'',src:new URL('./art/'+key+'.webp',import.meta.url).href,
+      onerror:e=>e.currentTarget.replaceWith(illustration(key))});
+  }
   function guide(pose, text = L().guide[pose]) {
-    return h('div',{class:'cp-guide'},landscape(region()),h('strong',{text}),mumu(pose));
+    const key=pose==='recommend'?'course':pose;
+    return h('div',{class:'cp-guide cp-scene-'+pose},landscape(region()),
+      h('div',{},L().travelMenu[key]?h('h2',{},menuIcon(key),L().travelMenu[key].title):null,h('strong',{text})),mumu(pose));
+  }
+  function back() {
+    if(state.screen==='community' && state.openCourse) {
+      if(state.community.confirm)state.community.confirm=false;
+      else { state.openCourse=null; state.community.map=null; }
+    } else if(state.screen==='roulette' && state.roulette.phase!=='choose'){
+      state.roulette.spinId++;
+      Object.assign(state.roulette,{spinning:false,phase:'choose',pool:null,result:null});
+    } else if(state.screen==='custom' && state.view==='result'){
+      if(state.editing)state.editing=false;
+      else state.view='setup';
+    } else if(state.screen==='recommend' && state.view==='result'){
+      if(state.busy)state.controller?.abort();
+      state.view='setup';
+    } else return ui.go('hub');
+    ui.render(); ui.root.scrollIntoView({block:'start'});
   }
   function hubC(head, resume, st) {
     const l=L(), M=l.travelMenu;
     const preview = h('section',{class:'cp-peek'});
     function show(k) {
       const photos=shown().filter(p=>p.image).slice(0,3);
-      preview.replaceChildren(h('div',{},h('small',{text:'✦ '+l.previewTitle}),h('h3',{text:M[k].title}),
-        h('span',{text:l.guide[MENU_SCREEN[k]]})),
+      preview.replaceChildren(h('div',{},h('small',{text:'✦ '+l.previewTitle}),h('h3',{text:k==='community'?l.travellers:M[k].title}),
+        h('span',{text:k==='community'&&!st.community?l.noShared:l.guide[MENU_SCREEN[k]]})),
         h('div',{class:'cp-prints'},photos.map(p=>photo(p,'cp-print'))),
-        h('button',{type:'button',class:'cp-primary',text:M[k].title+'  →',onclick:()=>ui.go(MENU_SCREEN[k])}));
+        h('button',{type:'button',class:'cp-primary',text:(k==='community'?l.browseShared:M[k].title)+'  →',onclick:()=>ui.go(MENU_SCREEN[k])}));
     }
-    show('course');
+    show('community');
     return h('div',{class:'cp-hub cp-hub-c','data-design':'c'},head,
-      h('section',{class:'cp-guide cp-welcome'},landscape(region()),
-        h('div',{},h('h2',{text:l.title}),h('strong',{text:l.welcome}),
+      h('section',{class:'cp-guide cp-welcome cp-'+region()},landscape(region()),
+        h('div',{},h('h2',{},menuIcon('course'),l.title),h('strong',{text:l.welcomeRegion(l[region()])}),
+          h('button',{type:'button',class:'cp-region-pill',text:'⌖  '+l[region()]+'  ﹀',onclick:()=>ui.setRegion(region()==='fukuoka'?'nonsan':'fukuoka')}),
           h('small',{class:'cp-forecast',text:ui.forecastText()})),mumu()),
       h('nav',{class:'cp-menu','aria-label':l.menuLabel}, MENU.map((k,i)=>h('button',{type:'button',
         class:'cp-menu-btn cp-menu-'+k,'data-menu':k,onfocus:()=>show(k),onmouseenter:()=>show(k),
-        onclick:()=>ui.go(MENU_SCREEN[k])},illustration(k),
+        onclick:()=>ui.go(MENU_SCREEN[k])},art(k),
         h('span',{class:'cp-menu-text'},h('b',{text:M[k].title}),h('small',{text:M[k].desc})),
         h('span',{class:'cp-arr','aria-hidden':'true',text:'›'})))),
       preview,resume,suggestions(),spots());
@@ -286,7 +309,7 @@ export function createFeatures(ui) {
     const Lx = L(), m = menuOf(key);
     return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
       h('div', {class: 'cp-screen-title'},
-        h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
+        h('button', {type: 'button', class: 'cp-back', onclick: back, 'aria-label': Lx.previousStep}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
         h('h2', {text: Lx.title+' - '+Lx.travelMenu[m].title}), profile()),
       m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
@@ -466,7 +489,7 @@ export function createFeatures(ui) {
       const from=r.rotation, target=landingAngle(k,n,{turns:5,from});
       r.spinning=true;
       r.result=null;
-      panel.querySelector('.cp-live').replaceChildren();
+      panel.querySelector('.cp-live').hidden=false;
       panel.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
       panel.querySelectorAll('.cp-seg.win').forEach(el=>el.classList.remove('win'));
       panel.classList.add('spinning');
@@ -476,13 +499,13 @@ export function createFeatures(ui) {
         if(r.spinId!==spinId) return;
         r.spinning=false;
         const current=rouletteItems(places(r.userPlaces),{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
-        if(!current.some(p=>p.id===items[k].id))return redraw();
+        if(!current.some(p=>p.id===items[k].id)){r.phase='choose';return redraw();}
         r.rotation=target%360;
-        r.result=items[k].id;
+        r.phase='result';r.result=items[k].id;
         remember([...r.history.filter(x=>x!==r.result),r.result]);
         ui.render();
         ui.root.querySelector('.cp-win h3')?.focus({preventScroll:true});
-        ui.root.querySelector('.cp-win')?.scrollIntoView({block:'nearest',behavior:reduceMotion()?'instant':'smooth'});
+        ui.root.scrollIntoView({block:'start'});
       };
       if(reduceMotion()) return finish();
       let start=null;
@@ -493,15 +516,26 @@ export function createFeatures(ui) {
         const angle=from+(target-from)*(1-(1-progress)**3);
         wheel.style.transform='rotate('+angle+'deg)';
         if(progress<1) requestAnimationFrame(frame);
-        else requestAnimationFrame(finish);
+        else setTimeout(finish,350);
       }
       requestAnimationFrame(frame);
     };
     const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } };
     const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
-    return h('section', {class: 'cp-card cp-form cp-roulette'}, guide('roulette'),
-      ui.field(Lx.region, regionChips()),
-      ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; r.pool=null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
+    const record =
+      history.length > 0 ? h('p', {class: 'cp-small cp-picked'}, Lx.todayPicks + ' · ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
+        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { remember([]); redraw(); }})) : null;
+
+    const panel=(phase,...parts)=>h('section',{class:'cp-card cp-form cp-roulette wheel-'+phase},parts);
+    const choose=()=>{r.phase='choose';r.result=null;r.pool=null;ui.render();};
+    if(r.phase==='result' && won) return panel('result',guide('won',Lx.winner),
+      winCard(won,true,!!remaining.length),h('button',{class:'cp-ghost cp-choose',text:Lx.rouletteType,onclick:choose}),record);
+    if(r.phase!=='spin') {
+      r.phase='choose';
+      return panel('choose',guide('roulette'),
+        h('h3',{text:Lx.chooseCategory}),
+        ui.chips(Lx.rouletteType,WHEEL_FILTERS,r.type,v=>{r.type=v;r.pool=null;ui.render();},
+          {text:v=>({all:'▦',sights:'⛩',nature:'🌳',food:'🍴',cafe:'☕',shopping:'🛍',history:'🏯',photo:'📷'}[v]||'')+'  '+Lx[v]}),
       h('div', {class: 'cp-inline cp-wrap'},
         h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;r.pool=null;ui.render();}}), h('span',{text:Lx.recentOff})),
         h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; r.pool=null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
@@ -510,18 +544,24 @@ export function createFeatures(ui) {
         h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
           h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; r.pool=null; ui.render(); }}),
           h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
+        record,
+        h('p',{class:'cp-small',role:'status',text:n?Lx.pool+' · '+n+' / '+eligible.length:eligible.length?Lx.exhausted:Lx.noResults}),
+        h('button',{class:'cp-primary cp-start-spin',type:'button',disabled:!n,text:Lx.spin+'  →',onclick:()=>{
+          r.phase='spin';ui.render();ui.root.scrollIntoView({block:'start'});
+          ui.root.querySelector('.cp-spin')?.click();
+        }}));
+    }
+    return panel('spin',
       !n ? h('p',{class:'cp-note',role:'status',text:eligible.length?Lx.exhausted:Lx.noResults}) : h('div',{class:'cp-wheel-wrap'},
         h('div',{class:'cp-dial'},wheelSvg(items,r.rotation,key,won?.id),
-          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,'aria-label':Lx.spin,text:'SPIN'})),
+          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,'aria-label':Lx.spin},mumu('hub'),h('span',{text:'SPIN'}))),
         h('details',{class:'cp-pool'},h('summary',{text:Lx.pool+' · '+n+' / '+eligible.length}),
           h('ol',{},items.map(p=>h('li',{text:ui.nameOf(p.names)})))),
         h('div',{class:'cp-inline cp-wrap'},
           remaining.length>8?h('button',{class:'cp-ghost',type:'button',text:Lx.shuffle,onclick:()=>redraw()}):null,
           remaining.length?h('button',{class:'cp-primary cp-roll',type:'button',text:won?Lx.again:Lx.spin,onclick:spin})
             :h('p',{role:'status',text:Lx.exhausted}))),
-      h('div',{'aria-live':'polite',class:'cp-live'},won?winCard(won,true,!!remaining.length):null),
-      history.length > 0 ? h('p', {class: 'cp-small cp-picked'}, Lx.todayPicks + ' · ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
-        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { remember([]); redraw(); }})) : null);
+      h('div',{class:'cp-live',role:'status'},h('span',{class:'cp-spinner'}),Lx.spinning),record);
   }
   function wheelSvg(items, rotation, onKey, winId) {
     const n = items.length, R = 140, C = 150, ns = 'http://www.w3.org/2000/svg';
@@ -557,7 +597,7 @@ export function createFeatures(ui) {
     const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
     const intro = options.placeIntro?.(p.id) || (p.intro ? ui.nameOf(p.intro) : p.residentNote || '');
     const target=destinationPicker(p.id);
-    return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),drawn?mumu('won'):null,
+    return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
       h('div', {class: 'cp-win-body'},
         h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
         h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
@@ -568,7 +608,7 @@ export function createFeatures(ui) {
         ui.field(Lx.chooseTrip,target.select),
         h('div', {class: 'cp-win-btns'},
           drawn ? h('button',{type:'button',class:'cp-link',disabled:!again,text:Lx.again,onclick:()=>{
-            ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
+            state.roulette.phase='spin';state.roulette.pool=null;ui.render();
             ui.root.querySelector('.cp-spin')?.click();
           }}) : null,
           h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: target.add}),
@@ -614,17 +654,12 @@ export function createFeatures(ui) {
         first?photo(first,'cp-res-img'):illustration('custom'),
         h('span',{},h('b',{text:e.name||Lx.untitled}),h('small',{text:Lx.daysN(e.days)+' · '+Lx.stopsN(e.visits)+' · '+Lx.updated((e.updatedAt||e.savedAt||'').slice(0,10))})));
     });
-    return h('section', {class: 'cp-card cp-form'}, guide('custom'),
-      ui.field(Lx.region, regionChips()),
-      step(1, Lx.stepWhen, h('div', {class: 'cp-row2'},
-        ui.field(Lx.date, h('input', {type: 'date', value: c.date, onchange: e => { c.date = e.target.value; }})),
-        ui.field(Lx.daysCount, ui.chips(Lx.daysCount, [1, 2, 3], c.days, v => { c.days = v; ui.render(); }, {text: v => Lx.daysN ? (v === 1 ? Lx.day : Lx.daysN(v)) : String(v)})))),
-      step(2, Lx.stepHow, ui.chips(Lx.mode, modesFor(region()), modesFor(region()).includes(c.mode) ? c.mode : 'car', v => { c.mode = v; ui.render(); }, {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
-      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: '+ '+Lx.makeEmpty})),
-      h('button',{class:'cp-ghost',text:Lx.myCourses,onclick:()=>{state.dialog=true;ui.render();}}),
+    return h('section', {class: 'cp-card cp-form cp-library'}, guide('custom'),
+      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: '+  '+Lx.newTrip})),
+      h('button',{class:'cp-ghost',text:Lx.myCourses+' ('+saved.length+')',onclick:()=>{state.dialog=true;ui.render();}}),
       h('p',{class:'cp-small',text:Lx.storageNote}),
       draft?.region===region()?h('button',{class:'cp-link',text:Lx.continueDraft+' · '+(draft.name||draft.date),onclick:()=>ui.resume(draft)}):null,
-      cards);
+      cards.length?cards:h('p',{class:'cp-empty',text:Lx.noSaved}));
   }
   function startCustom(ids, {notice = null} = {}) {
     const c = state.custom, mode = modesFor(region()).includes(c.mode) ? c.mode : 'car';
@@ -675,14 +710,16 @@ export function createFeatures(ui) {
     const list = findCourses(all.filter(c => (!options.production || !c.test) && (!cm.days || c.days === cm.days)), {query: cm.query, sort: cm.sort, ctx: ui.ctx});
     const input = h('input', {type: 'search', value: cm.query, placeholder: Lx.searchCourses, 'aria-label': Lx.searchCourses,
       oninput: e => { cm.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-cfind input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
-    return h('section', {class: 'cp-card cp-form'}, guide('community'),
-      ui.field(Lx.region, regionChips()),
+    const active=list.find(c=>c.id===state.openCourse);
+    if(active) return h('section',{class:'cp-card cp-form cp-reader'+(cm.confirm?' cp-import':'')},
+      cm.confirm?guide('copy',Lx.copyPrompt):null,h('ul',{class:'cp-community'},courseCard(active)));
+    return h('section', {class: 'cp-card cp-form cp-explore'}, guide('community'),
       h('div', {class: 'cp-cfind'}, input,
         ui.chips(Lx.period,[0,1,2,3],cm.days||0,n=>{cm.days=n;ui.render();},{text:n=>[Lx.all,Lx.day,Lx['1n2d'],Lx['2n3d']][n]}),
-        ui.field(Lx.period, h('select', {onchange:e=>{cm.days=Number(e.target.value); ui.render();}},
+        h('details',{class:'cp-filter'},h('summary',{text:Lx.sortL}),ui.field(Lx.period, h('select', {onchange:e=>{cm.days=Number(e.target.value); ui.render();}},
           [0,1,2,3,4,5].map(n=>h('option',{value:String(n),selected:n===(cm.days||0),text:n ? Lx.daysN(n) : Lx.all})))),
         ui.chips(Lx.sortL, COMMUNITY_SORTS, cm.sort, v => { cm.sort = v; ui.render(); }, {text: v => Lx.sort[v]}),
-        h('p', {class: 'cp-small', text: Lx.courseCount(list.length)})),
+        h('p', {class: 'cp-small', text: Lx.courseCount(list.length)}))),
       list.length ? h('ul', {class: 'cp-community'}, list.map(courseCard))
         : all.length ? h('p', {class: 'cp-note', text: Lx.noResults})
           // Before the shared-course table exists: an honest empty state, never sample posts as real ones.
@@ -694,7 +731,8 @@ export function createFeatures(ui) {
   function courseCard(c) {
     const Lx = L(), {ok, missing} = resolveStops(c, ui.ctx), open = state.openCourse === c.id;
     const cover = ok.find(s => s.info.image)?.info;
-    const mapOpen=open && state.community.map===c.id;
+    const importing=open && state.community.confirm;
+    const mapOpen=open && !importing && state.community.map===c.id;
     if(mapOpen) state.publicPins=ok.map(({info,day},i)=>({kind:'visit',id:info.id,uid:info.id,day,
       label:String(i+1),name:ui.nameOf(info.names),image:ui.imgOf(info),point:info.point}));
     return h('li', {class: 'cp-ccard' + (c.test ? ' test' : '')},
@@ -707,20 +745,21 @@ export function createFeatures(ui) {
         c.purposes.length || (c.author && !c.test) ? h('p', {class: 'cp-small', text: [c.author && !c.test ? Lx.byAuthor(c.author.name) : null, ...c.purposes.map(p => Lx[p])].filter(Boolean).join(' · ')}) : null,
         c.description ? h('p', {class: 'cp-ccard-desc', text: c.description}) : null,
         ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
-        open ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
+        open && !importing ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
           h('button', {type:'button',class:'cp-link',onclick:()=>openPlace(s.info),text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
-        open && ok.length ? [
+        open && !importing && ok.length ? [
           h('button',{type:'button',class:'cp-link','aria-expanded':String(mapOpen),text:Lx.tab.map,onclick:()=>{state.community.map=mapOpen?null:c.id;ui.render();}}),
           mapOpen?h('div',{class:'cp-map-wrap'},ui.mapHost):null,
           c.status==='published'?h('button',{type:'button',class:'cp-link',text:Lx.shareExport,
             onclick:()=>ui.download(JSON.stringify(publicCopy(c,ui.ctx)), 'musubu-course.json')}):null] : null,
         missing.length ? h('p', {class: 'cp-small bad', text: Lx.missingStops(missing.length)}) : null,
-        h('div', {class: 'cp-win-btns'},
-          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: open ? Lx.courseClose : Lx.courseOpen, onclick: () => { state.openCourse = open ? null : c.id; ui.render(); }}),
-          h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
-            if(!confirm(Lx.copyPrompt))return;
+        importing?h('p',{class:'cp-safe',text:Lx.independent}):null,
+        c.status==='published'?h('div', {class: 'cp-win-btns'},
+          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: importing?Lx.cancel:open ? Lx.courseClose : Lx.courseOpen, onclick: () => { if(open)return back(); state.openCourse=c.id; state.community.confirm=false;ui.render();ui.root.scrollIntoView(); }}),
+          open?h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
+            if(!importing){state.community.confirm=true;ui.render();ui.root.scrollIntoView();return;}
             const {plan, missing: gone} = toPlan(c, ui.ctx, {date: state.custom.date, lang: state.lang});
-            ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}))));
+            ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}):null):null));
   }
   function shareBox() {
     const Lx = L(), saved = ui.store.list().filter(e => !e.corrupted), s = state.share;
@@ -745,46 +784,16 @@ export function createFeatures(ui) {
     detailDialog, openDetail, directionsButton, photo};
 }
 
-// Original vector artwork. All markup below is constant, with no host or user content.
-function mumu(pose = 'hello') {
-  const host = document.createElement('span');
-  host.className = 'cp-mumu pose-' + pose;
+// A locally rendered Blender sprite strip. The eye layer blinks independently.
+function mumu(pose='hello') {
+  const host=document.createElement('span');
+  host.className='cp-mumu pose-'+pose;
   host.setAttribute('aria-hidden','true');
-  const camera = pose === 'community';
-  const map = ['recommend','custom','hello'].includes(pose);
-  const joy = pose === 'won';
-  host.innerHTML = `<svg viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg">
-  <ellipse cx="129" cy="210" rx="83" ry="7" fill="#19542a" opacity=".16"/>
-  <g stroke="#201c13" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
-   <g fill="#ffb600" stroke="none"><path d="M38 85 9 75 13 66 40 80ZM45 70 24 48 33 41 50 66ZM57 59 49 35 58 34 63 58Z"/></g>
-   <g class="mu-body">
-    <rect x="61" y="116" rx="21" width="63" height="79" fill="#458b36"/>
-    <rect x="54" y="125" rx="13" width="60" height="33" fill="#a2d858"/>
-    <path fill="#fdf7e8" d="M89 131Q55 195 104 204Q151 215 171 191Q185 172 155 126Z"/>
-    <path fill="#f7dfb9" stroke="none" d="M86 181Q125 208 171 177Q163 209 114 202Q93 199 86 181"/>
-    <path fill="#18743b" d="M119 207Q116 184 92 191Q61 208 95 211ZM143 207Q148 186 170 193Q194 211 160 211Z"/>
-    <path fill="#a5da3c" d="M82 127Q123 148 164 122L175 142Q166 156 138 150L120 147L102 161L105 145L83 142Z"/>
-    <circle cx="122" cy="145" r="8" fill="#6bb933"/>
-    <g class="mu-face">
-     <path fill="#ffe19d" d="M62 73Q65 10 122 8Q182 7 189 77Z"/>
-     <path fill="#fff5d4" stroke="none" d="M72 58Q90 5 141 14Q105 17 100 55Z"/>
-     <path fill="#59b741" d="M65 48Q132 28 183 54L187 70H61Z"/>
-     <path fill="#ffde8d" d="M47 104C6 88 54 47 117 49C192 47 241 99 187 106Z"/>
-     <path d="M54 81Q78 49 148 61" fill="none" stroke="#fff1bf" stroke-width="8"/>
-     <path fill="#fff5e4" d="M56 99C57 37 181 38 188 96C194 158 48 159 56 99Z"/>
-     <ellipse cx="122" cy="105" rx="58" ry="31" stroke="none" fill="#fffefa"/>
-     <g fill="#ffcebe" stroke="none"><ellipse cx="84" cy="111" rx="11" ry="7"/><ellipse cx="162" cy="111" rx="11" ry="7"/></g>
-     <g class="mu-eyes" fill="#1d1b13">${joy ? '<path d="M87 101q8-12 15 0m42 0q7-12 15 0" fill="none"/>' : '<ellipse cx="96" cy="98" rx="4" ry="6"/><ellipse cx="150" cy="98" rx="4" ry="6"/>'}</g>
-     <path fill="#ff8675" stroke-width="3" d="${pose==='busy'?'M119 112a5 6 0 1 1 10 0a5 6 0 1 1-10 0':'M112 107Q123 111 134 107C133 128 115 128 112 107Z'}"/>
-     <path fill="#cfe646" stroke-width="3" d="M174 46C165 29 190 31 187 47C203 38 207 60 190 59C201 76 178 78 178 62C162 75 157 51 172 54C152 45 167 33 174 46Z"/>
-     <circle cx="180" cy="54" r="4" fill="white" stroke="none"/>
-    </g>
-    <g class="mu-arm" fill="#fff9ee"><path d="M93 154Q88 178 53 144Q33 143 34 124Q37 104 54 111Q66 105 68 124L92 141Z"/><path fill="#309647" d="M91 137 73 127Q73 143 58 149Q88 180 96 153Z"/></g>
-    ${map ? '<g transform="rotate(9 162 160)"><path fill="#fff" d="M123 144l24-12 23 8 25-12v49l-25 11-23-9-24 12Z"/><path fill="#c2e58a" stroke="none" d="M127 147l20-10 23 8 21-10v39l-21 9-23-9-20 10Z"/><path stroke="white" d="M146 138v35m24-27v35m-41-17 24-6 18 12 18-14"/><path fill="#ff5832" stroke="none" d="M158 167q-18-22 0-23q18 1 0 23"/><circle cx="158" cy="152" r="4" stroke="none" fill="white"/></g>' : ''}
-    ${camera || pose==='hello' ? '<g transform="translate(86 157)"><rect width="49" height="30" rx="6" fill="#354342"/><circle cx="23" cy="16" r="13" fill="white"/><circle cx="23" cy="16" r="8" fill="#5a98aa"/><circle cx="20" cy="13" r="3" fill="white" stroke="none"/></g>' : ''}
-    <ellipse fill="#fff9ee" cx="${map?185:155}" cy="164" rx="15" ry="12" transform="rotate(-28 ${map?185:155} 164)"/>
-   </g>
-  </g></svg>`;
+  for(const part of ['mu-arm','mu-eyes']){
+    const layer=document.createElement('span');
+    layer.className=part;
+    host.append(layer);
+  }
   return host;
 }
 

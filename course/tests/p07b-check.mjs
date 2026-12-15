@@ -16,9 +16,9 @@ try {
     await page.goto((process.env.COURSE_URL||'http://127.0.0.1:8770/')+'course/?lang=ko&fresh=1');
     await page.waitForSelector('.cp-welcome .mu-arm');
     const shot=async name=>out&&page.screenshot({path:out+'/'+width+'-'+name+'.png'});
-    const arm=()=>page.locator('.cp-welcome .mu-arm').evaluate(el=>getComputedStyle(el).transform);
+    const arm=()=>page.locator('.cp-welcome .mu-arm').evaluate(el=>getComputedStyle(el).backgroundPositionX);
     const start=await arm();
-    await page.waitForTimeout(165);
+    await page.waitForTimeout(520);
     assert.notEqual(start,await arm());
     await shot('home');
     for(const key of ['course','custom','community','roulette']){
@@ -29,18 +29,21 @@ try {
         assert.equal(await page.locator('.cp-setup .cp-step:visible').count(),3);
         await page.click('.cp-step .cp-chips button:nth-child(5)');
         await page.click('.cp-setup .cp-primary');
-        await page.waitForSelector('.cp-order');
+        await page.waitForSelector('.cp-visit');
+        await page.click('.cp-back');
+        await page.waitForSelector('.cp-setup');
         assert.equal(await page.evaluate(()=>MUSUBU_COURSE_PREVIEW.planner.state.plan.days[0].end),'09:30');
       }
       if(key!=='roulette') await page.click('.cp-back');
     }
     const seen=new Set();
     for(let run=0;run<2;run++){
-      await page.click(run?'.cp-roll':'.cp-spin');
+      await page.click(run?'.cp-win .cp-win-btns .cp-link':'.cp-start-spin');
       await page.evaluate(()=>{
         const planner=MUSUBU_COURSE_PREVIEW.planner;
         const wheel=document.querySelector('.cp-wheel-g');
         window.angles=[];
+        window.ids=[...document.querySelectorAll('.cp-seg')].map(e=>e.dataset.id);
         function sample(){
           angles.push([performance.now(),parseFloat(wheel.style.transform.slice(7)),getComputedStyle(wheel).transform]);
           if(wheel.isConnected)requestAnimationFrame(sample);
@@ -53,7 +56,7 @@ try {
       if(!run) {await page.waitForTimeout(720);await shot('moving');}
       await page.waitForSelector('.cp-win');
       const {angles,ids,result,rotation}=await page.evaluate(()=>({angles:window.angles,
-        ids:[...document.querySelectorAll('.cp-seg')].map(e=>e.dataset.id),
+        ids:window.ids,
         ...MUSUBU_COURSE_PREVIEW.planner.state.roulette}));
       assert.ok(angles.at(-1)[1]-angles[0][1]>1080);
       assert.ok(new Set(angles.map(a=>a[2])).size>20);

@@ -94,3 +94,9 @@ dialog .visit-access .visit-bike-line>button.journey-info::after{content:'';posi
 #placeDialog .p7-lang-note .review-translation{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 #placeDialog .p7-lang-note .review-translation small{flex-basis:100%;font-size:12px;color:#6b776f}
 @media (pointer:coarse){#placeDialog .p7-lang-toggle,#placeDialog .p7-lang-note .review-translation button{min-height:44px}}
+/* PHASE 07-A §8 — edit dialog: fields first, actions, then the short policy note */
+#wikiForm .wiki-actions{display:flex;gap:10px;margin-top:18px}
+#wikiForm .wiki-actions>button{flex:1 1 0;min-height:48px;margin:0}
+#wikiForm #cancelWiki{border:1px solid #c6cec8;border-radius:12px;background:#fff;color:#2b3a30;font:inherit;font-weight:700;cursor:pointer}
+#wikiForm .wiki-policy{margin:10px 0 0;color:#6b776f;font-size:12.5px;line-height:1.5}
+#wikiForm #wikiStatus:empty{display:none}

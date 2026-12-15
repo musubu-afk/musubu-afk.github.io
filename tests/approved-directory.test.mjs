@@ -45,3 +45,9 @@ test('single authorized content id, no GPS or user fields in provider requests, 
  assert.equal(p.reviewed,false);assert.equal(p.fee,'무료');assert.equal(p.hours,'10-18');
  assert.equal(await inspectExisting({...query,name:'other'},args),null);assert.equal(count,3);
 });
+test('directory ignores unreviewed attributes even on a reviewed row',()=>{
+ const [row]=approvedShops([{...shop,category_version:3,phone:'private',products:[{name:'private'}],
+   business_hours:'private',description:'private',external_url:'https://private.invalid/'}],[],[],regions);
+ assert.equal(row.category_version,3);
+ assert.equal(JSON.stringify(row).includes('private'),false);
+});

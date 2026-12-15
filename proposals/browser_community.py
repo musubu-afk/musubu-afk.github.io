@@ -6,11 +6,11 @@ from urllib.parse import urlsplit
 from shutil import which
 from playwright.sync_api import sync_playwright,expect
 site='https://musubu.test'
-place=dict(id='96403b1b-e074-412f-8f9a-eb3cc8864b97',name='Test',category='scenery',language='ko',latitude=36.18,longitude=127.15,region='nonsan',kind='resident',status='approved',is_example=False)
+place=dict(id='96403b1b-e074-412f-8f9a-eb3cc8864b97',name='Test',category='scenery',language='ko',latitude=36.18,longitude=127.15,region='nonsan',kind='resident',status='approved',category_version=0,is_example=False)
 def mock(r):
  u=urlsplit(r.request.url)
  if u.path=='/rest/v1/rpc/approved_shop_directory':
-  return r.fulfill(json=[dict(shop_id='test-01',name='Approved fixture',region='nonsan',address='Fixture',category='meal',latitude=36.19,longitude=127.15,status='approved',is_demo=False)])
+  return r.fulfill(json=[dict(shop_id='test-01',name='Approved fixture',region='nonsan',address='Fixture',category='meal',latitude=36.19,longitude=127.15,status='approved',category_version=0,is_demo=False)])
  if u.path=='/visit/official-facts.json':
   from datetime import datetime,timezone
   return r.fulfill(json=[dict(name='other',address='fixture',region='nonsan',latitude=36.18,longitude=127.15,hours='10-18',reviewed=True,url='https://example.invalid/',checked=datetime.now(timezone.utc).date().isoformat())])
@@ -38,7 +38,7 @@ with sync_playwright() as pw:
    A.policy=async()=>A.currentPolicy;
    window.result=[];A.google=(...args)=>result.push(args);
    window.panel=MUSUBU_ACCOUNT_PANEL.makePanel({balance:()=>100,hasHistory:()=>true});
-   A.db.rpc=async(n,args)=>({data:['edit_place_category','edit_shop_category'].includes(n)?true:[]});
+   A.db.rpc=async(n,args)=>({data:['edit_place_category','edit_shop_category'].includes(n)?Number.isSafeInteger(args.revision):[]});
    window.host=document.createElement('div');document.body.append(host);
    window.texts={ko:'멋진 공원',en:'Beautiful park',ja:'きれいな公園'};
    window.calls=[];

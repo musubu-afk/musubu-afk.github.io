@@ -60,3 +60,11 @@ F의 categoryEditing 및 visitInfoEnabled는 기본 비활성이다. [DB 적용�
 - 지도는 원형 사진 마커 MUSUBU_MAP_PREVIEW.markerContent(p,small,on)와 routeCard(p,href,dismiss)를 재사용한다. 출처 resident는 유형이 아니다. 관광지 및 주민 추천 상업 장소은 places.id, 별도 가맹점은 shops.shop_id를 사용한다. 실제 승인 상태가 누락된 임의 가맹점은 코스 후보에서 제외한다. 현재 shops.js 18건은 데모다.
 - 기존 account-auth.js의 MUSUBU_ACCOUNT.policy(), ensure(), google(mode,rewardId,expectedId)를 따른다. 인증은 사용자가 계정 패널에서 직접 시작한다. 자동 로그인·계정 이동이나 코스 조회만으로 게스트 계정을 만들지 않는다. 후기 UI는 MUSUBU_REVIEW_CARDS.list(host,rows,kind,scope)와 기존 사진 갤러리를 사용한다. 번역문을 review_text에 저장하거나 일정의 공식 사실로 사용하지 않는다.
 - 공식 프로필, 등록자 제공 정보, 시간표 추정, GPS 관측, 사용자 하차 확인을 서로 대체하지 않는다. DB 권한과 제출 정보 의존성은 [별도 승인 자료](proposals/PLAN.md)를 따른다.
+
+## PR #78 보안 검토 후 통합 조건
+
+운영 기준은 계속 RELEASE 02-F다. #78의 최초 SQL 일괄 설치안은 보류했다. [단계별 적용안](proposals/PLAN.md)의 A~E는 검증 후보이며 운영 인터페이스로 확정되지 않았다. categoryEditing, approvedShopDirectory, shopCategoryEditing, visitInfoEnabled, officialVisitFeed는 모두 꺼져 있다.
+
+- 승인된 places.id를 musubu:places-loaded 때 갱신한다. 주민 추천 상업 장소는 제휴·바우처 대상이 아니다. is_example·is_demo·is_test와 미승인 장소를 추천 및 일정에서 제외한다. 공개 가능한 실제 제휴 목록이 비어 있으면 빈 상태를 유지한다. 데모 대체 금지.
+- 향후 명단 승인 후에만 musubu:shops-loaded에서 directory가 true인 비데모 shop_id를 별도로 취급한다. 이름·주소·좌표·분류만 사용하며 임의의 연락처·운영시간·상품 정보는 추가하지 않는다. 서버의 장소 UUID 검증을 가맹점 ID로 대체하지 않는다. 기존 경로·날씨·GPS·방문정보 계약과 호출 예산은 위와 같다.
+- 분류 편집 시 expected와 revision을 함께 보내는 변경은 공통 편집기에서만 담당한다. 코스는 읽기만 수행한다. 추후 독립 개발 완료 후 최신 운영 main에서 인터페이스 검증, 별도 통합 승인과 배포 승인을 거친다.

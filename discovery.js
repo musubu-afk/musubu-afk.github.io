@@ -63,13 +63,13 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
  if(options.story||options.shopGallery||options.newListing){
   dist.hidden=!window.MUSUBU_LOCATION?.available(p);
   const unrated=metrics(p).count===0;
-  stat.hidden=!options.newListing&&unrated;
+  stat.hidden=unrated; // PHASE 07-A: no "아직 평가 없음" line; a place without reviews shows only its #category
   if(unrated)stat.classList.add('discovery-unrated');
   meta.hidden=dist.hidden&&stat.hidden;
   if(!stat.hidden)meta.append(stat);
   if(!stat.hidden&&!dist.hidden){const divider=el('span','story-meta-divider','|');divider.setAttribute('aria-hidden','true');meta.append(divider);}
   if(!dist.hidden)meta.append(dist);
- }else meta.append(stat,dist);
+ }else{if(metrics(p).count===0)stat.hidden=true;meta.append(stat,dist);}
  const title=el('strong','',v.name);
  text.append(title,cat,meta);
  const footer=el('span','discovery-card-footer');

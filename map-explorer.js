@@ -73,9 +73,12 @@ function fillCard(p,{save,card,cover,title,category,stats,reason,detail,route}){
  if(!cover.hidden&&cover.getAttribute('src')!==src)cover.src=src;
  cover.onerror=()=>{failedImages.add(src);cover.hidden=true;card.classList.add('m4-no-photo');};
  card.classList.toggle('m4-no-photo',cover.hidden);title.textContent=v.name;
- category.textContent=t(({meal:'category_meal',dessert:'category_dessert',stay:'category_stay',gift:'category_gift'})[p.category]||(p.category&&window.MUSUBU_LOCALES[I.lang]?.['mapCategory_'+p.category]?'mapCategory_'+p.category:D.listCategories().find(([id])=>id===D.group(p))?.[1]||'mapCategory_other'))+' · '+t(kind(p))+(p.is_example?' · '+t('mapExample'):p.is_demo?' · '+t('phaseDemoShop'):'');
- const metric=D.metrics(p);stats.textContent=metric.count?'★ '+metric.rating.toFixed(1)+' ('+metric.count+')':t('noStats');
- if(position)stats.textContent+=' · '+t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)});
+ // PHASE 07-A: #category │ ★ rating (count) — rating and divider only with reviews; no "no reviews yet" text.
+ const label=t(({meal:'category_meal',dessert:'category_dessert',stay:'category_stay',gift:'category_gift'})[p.category]||(p.category&&window.MUSUBU_LOCALES[I.lang]?.['mapCategory_'+p.category]?'mapCategory_'+p.category:D.listCategories().find(([id])=>id===D.group(p))?.[1]||'mapCategory_other'));
+ const tag=make('span','p5-tag',label),metric=D.metrics(p);category.replaceChildren(tag);
+ if(metric.count){const divider=make('span','m4-divider','│');divider.setAttribute('aria-hidden','true');category.append(divider,make('span','m4-rating','★ '+metric.rating.toFixed(1)+' ('+metric.count+')'));}
+ const extra=[p.is_example?t('mapExample'):p.is_demo?t('phaseDemoShop'):'',position?t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)}):''].filter(Boolean);
+ stats.textContent=extra.join(' · ');stats.hidden=!extra.length;
  reason.textContent=[v.description||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||(p.shop_id&&p.reference_photo?t('referencePhoto'):'')].filter(Boolean).join(' ');reason.hidden=!reason.textContent;
  detail.textContent=t(p.story_key?'m4Story':'mapDetails');route.textContent=t('p2Directions');
  if(p.shop_id||p.is_example||p.is_demo){route.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(p.latitude+','+p.longitude);route.target='_blank';}else{route.href='#musubu-directions';route.removeAttribute('target');}

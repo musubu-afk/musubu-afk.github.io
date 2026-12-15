@@ -65,8 +65,38 @@ html:lang(en) body[data-browse-view=home] .app .phase-navigation button{word-bre
 
 /* PHASE 05 §11: the copy and ⓘ icons sit right after their text on the same line (vertically centred);
    the visible gap is small, the touch target stays ≥44 px through an invisible extension. */
-dialog .visit-access .visit-copy-address{position:relative;margin-inline-start:5px;padding:2px;vertical-align:-5px}
-dialog .visit-access .visit-copy-address::after{content:'';position:absolute;inset:-8px}
-dialog .visit-bike-line{gap:4px 2px}
-dialog .visit-bike-line>button{position:relative;margin-inline-start:0}
-dialog .visit-bike-line>button::after{content:'';position:absolute;inset:-10px}
+/* PHASE 07-A: measured on the rendered page — the icon ink sits 3–4 px after the last glyph. No margin, padding or
+   fixed-width box before the icon; the 40 px touch target comes from an invisible ::after outside the layout. */
+dialog .visit-access .visit-copy-address,dialog .visit-access .visit-copy-address:is(button){position:relative;width:auto;height:auto;min-width:0;min-height:0;margin:0 0 0 0;padding:0;vertical-align:-5px;line-height:0}
+dialog .visit-access .visit-copy-address::after{content:'';position:absolute;inset:-10px}
+dialog .visit-access .visit-bike-line{gap:4px 1px}
+dialog .visit-access .visit-bike-line>button.journey-info{position:relative;width:auto;min-width:0;min-height:0;margin:0;padding:0;border-radius:50%}
+dialog .visit-access .visit-bike-line>button.journey-info::after{content:'';position:absolute;inset:-12px}
+
+/* PHASE 07-A: #category │ ★ 5.0 (1) — the category leads, the rating and its divider appear only with reviews. */
+#placeDialog .p2-meta,#shopDialog .p2-meta{justify-content:flex-start;align-items:center;gap:10px}
+#placeDialog .p2-meta .place-rating:not([hidden]),#shopDialog .p2-meta .place-rating:not([hidden]){display:inline-flex;align-items:baseline;gap:5px;flex:none;font-size:17px}
+#placeDialog .p2-meta .p2-chips:has(>span)~.place-rating:not([hidden]),#shopDialog .p2-meta .p2-chips:has(>span)~.place-rating:not([hidden]){border-inline-start:1px solid #c6cec8;padding-inline-start:10px}
+#shopDialog .place-rating-star{color:#af790a;font-size:1.15em}
+#shopDialog .place-rating-number{color:#202922}
+#shopDialog .place-rating-count{font-size:.86em;color:#57645c}
+@media(max-width:600px){#placeDialog .p2-meta .place-rating:not([hidden]),#shopDialog .p2-meta .place-rating:not([hidden]){font-size:16px}}
+.m4-copy .m4-category{display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px}
+.m4-copy .m4-category .p5-tag{color:#2f7d4f;font-weight:700}
+.m4-copy .m4-divider{color:#c6cec8}
+.m4-copy .m4-rating{color:#806021;font-weight:600}
+.m4-copy .m4-stats{color:#6b746e;font-size:.92em}
+/* PHASE 07-A §5 — language of the shown name and text */
+#placeDialog .p7-lang-note{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;color:#5d6b62;font-size:13px;line-height:1.45}
+#placeDialog .p7-lang-note[hidden]{display:none}
+#placeDialog .p7-lang-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+#placeDialog .p7-lang-toggle,#placeDialog .p7-lang-note .review-translation button{min-height:32px;padding:4px 10px;border:1px solid #c6cec8;border-radius:999px;background:#fff;color:#2f7d4f;font:inherit;font-size:13px;cursor:pointer}
+#placeDialog .p7-lang-note .review-translation{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+#placeDialog .p7-lang-note .review-translation small{flex-basis:100%;font-size:12px;color:#6b776f}
+@media (pointer:coarse){#placeDialog .p7-lang-toggle,#placeDialog .p7-lang-note .review-translation button{min-height:44px}}
+/* PHASE 07-A §8 — edit dialog: fields first, actions, then the short policy note */
+#wikiForm .wiki-actions{display:flex;gap:10px;margin-top:18px}
+#wikiForm .wiki-actions>button{flex:1 1 0;min-height:48px;margin:0}
+#wikiForm #cancelWiki{border:1px solid #c6cec8;border-radius:12px;background:#fff;color:#2b3a30;font:inherit;font-weight:700;cursor:pointer}
+#wikiForm .wiki-policy{margin:10px 0 0;color:#6b776f;font-size:12.5px;line-height:1.5}
+#wikiForm #wikiStatus:empty{display:none}

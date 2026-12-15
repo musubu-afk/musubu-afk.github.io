@@ -126,10 +126,77 @@ export const sites = {
   }
 };
 
+// PHASE 07-A — approved resident places (kind !== 'official'), keyed by their own row IDs.
+// Only facts found on the operator's page or an official tourism page, each with its source and check date.
+// Cafés and restaurants have no admission: fee.kind 'order' says the cost is what you order.
+// A chain branch is used only when the row names it; otherwise the entry says why nothing is shown.
+// `sameAs` reuses an official entry for the same place (its parking data too). course/ reads `sites` only.
+const checked = '2026-12-15';
+const ordered = {kind:'order'}, bought = {kind:'purchase'}, varies = {kind:'varies'};
+export const community = {
+  // 오호리공원 (resident row) = official 大濠公園.
+  '94380cb2-9874-4524-b5c5-b719cb13ebfa': {sameAs:'ceb3134d-f2f8-4203-b3ac-4df8a935edd0'},
+  // 후쿠오카 성터 — grounds are free (events excepted); the grounds publish no opening hours, so only the halls have times.
+  '0c42e25e-819e-413b-8459-33ddea9d4964': {
+    name:'福岡城跡', schedule:{mode:'confirm'},
+    scope:words('성터 부지는 개방시간 공식 표기 없음 · 성 안 시설은 아래 시설별 시간','城跡の敷地は開放時間の公式表記なし・城内施設は下記の施設別時間','No official opening hours for the castle grounds; hall hours are listed below'),
+    fee:{currency:'JPY',amount:0,note:words('이벤트 기간 제외','イベント期間中を除く','except during events')},
+    facilities:[
+      words('후쿠오카성 무카시 탐방관: 09:00–17:00 · 12/29–1/3 휴관 · 무료','福岡城むかし探訪館：9:00〜17:00・12/29〜1/3休館・無料','Fukuoka Castle Mukashi Tanbokan: 9:00–17:00 · closed 29 Dec–3 Jan · free'),
+      words('고로칸 유적 전시관: 09:00–17:00(입관 16:30까지) · 12/29–1/3 휴관 · 무료 · 전시 리뉴얼로 3월 하순까지 휴관','鴻臚館跡展示館：9:00〜17:00（入館16:30まで）・12/29〜1/3休館・無料・展示リニューアルのため3月下旬まで休館','Korokan Ruins Exhibition Hall: 9:00–17:00 (last entry 16:30) · closed 29 Dec–3 Jan · free · closed for renewal until late March'),
+      words('시오미야구라: 10:00–16:00 · 월요일 휴관(공휴일이면 다음 평일) · 1층만 공개','潮見櫓：10時〜16時・月曜休館（祝日の場合は翌平日）・公開は一階のみ','Shiomi Yagura turret: 10:00–16:00 · closed Mondays (next weekday if a holiday) · ground floor only')
+    ],
+    sources:[source('https://fukuokajyo.com/about',['fee'],checked),
+      source('https://fukuokajyo.com/facility/mukashi-tanboukan/',['facilities'],checked),
+      source('https://fukuokajyo.com/facility/kourokan-ato-tenjikan/',['facilities'],checked),
+      source('https://fukuokajyo.com/restored-shiomiyagura',['facilities'],checked)]
+  },
+  'fbe0054d-c6cb-42fc-8fef-ccec94b1aeca': {
+    name:'スターバックス コーヒー 福岡大濠公園店', schedule:{mode:'scheduled', rules:[{open:'07:00',close:'21:00'}]},
+    closureNote:words('부정기 휴무','不定休','Irregular closing days'), fee:ordered,
+    address:'福岡市中央区大濠公園1-8',
+    sources:[source('https://store.starbucks.co.jp/detail-962/',['schedule','address'],checked)]
+  },
+  '62b84ee7-5274-4188-ab5d-d5943f4fceb7': {
+    name:'ポケモンセンターフクオカ', schedule:{mode:'scheduled', rules:[{open:'10:00',close:'21:00'}]},
+    closureNote:words('정기 휴무 표기 없음 · 시간 변경·임시 휴업은 공식 공지 확인','定休日の表記なし・営業時間の変更や臨時休業は公式のお知らせを確認','No regular closing day listed; check official notices for changes'), fee:bought,
+    address:'福岡市博多区博多駅中央街9-1 博多マルイ 2F',
+    sources:[source('https://shop.pokemon.co.jp/ja/shop/pokemoncenter-fukuoka/',['schedule','address'],checked)]
+  },
+  'b7a5732b-ad82-4cba-8585-36a4eebcb756': {
+    name:'美松コーヒー本店', schedule:{mode:'scheduled', closedWeekdays:[1], rules:[{open:'10:00',close:'22:00'}]}, fee:ordered,
+    address:'福岡県福岡市東区香椎駅前1-14-19 浜男ビル 1F',
+    sources:[source('https://www.crossroadfukuoka.jp/en/vegetarian-muslim/16801',['schedule','address'],checked)]
+  },
+  'b83d5804-a0b9-4632-b2b9-86804b996a6c': {
+    name:'博多駅', schedule:{mode:'varies'}, fee:varies,
+    note:words('역과 역 안 상업시설은 시설마다 운영시간이 달라요. 이용할 시설의 공식 안내를 확인해 주세요.','駅と駅ビルの商業施設は、施設ごとに営業時間が異なります。利用する施設の公式案内をご確認ください。','Station and shopping facilities each have their own hours. Check the facility you plan to use.'),
+    sources:[source('https://www.jrhakatacity.com/',['schedule'],checked)]
+  },
+  // Student dormitory: no visitor policy published, so it is not presented as a place to visit.
+  'a0819a73-da19-4409-91b0-e0cb853ee2fe': {
+    name:'九州産業大学 立花寮', restricted:true,
+    note:words('규슈산업대학(九州産業大学) 학생 기숙사(立花寮)입니다. 일반 방문 안내가 공개되어 있지 않아 운영시간과 요금을 표시하지 않아요. 외부에서 보는 것만 권해요.','九州産業大学の学生寮（立花寮）です。一般の見学案内は公開されていないため、営業時間・料金は表示しません。外から眺めるだけにしてください。','A Kyushu Sangyo University student dormitory (Tachibana-ryo). No visitor policy is published, so no hours or fees are shown. Please view it from outside only.'),
+    sources:[source('https://www.kyusan-u.ac.jp/campus/life/ryou/',['restricted'],checked)]
+  },
+  // Chain rows that do not name a branch: no hours from another branch.
+  'e52f94c9-6f37-4873-96d7-b47dc01986c9': {unidentified:true, fee:ordered,
+    note:words('체인 매장으로, 등록 정보만으로 지점을 특정할 수 없어 운영시간을 표시하지 않아요.','チェーン店のため、登録内容だけでは店舗を特定できず、営業時間は表示していません。','A chain café: the listing does not identify the branch, so no hours are shown.')},
+  '73c792f6-8c34-4d69-9349-f9bef42413a6': {unidentified:true, fee:ordered,
+    note:words('등록 주소와 일치하는 매장이 공식 매장 목록에 없어 운영시간을 표시하지 않아요.','登録住所と一致する店舗が公式の店舗一覧になく、営業時間は表示していません。','No store on the official list matches the registered address, so no hours are shown.'),
+    sources:[source('https://ikkousha.com/store',['unidentified'],checked)]},
+  'd681ab9c-2adf-481b-a2b2-6c33a7fa7685': {unidentified:true, fee:ordered,
+    note:words('공식 정보로 가게를 확인하지 못해 운영시간을 표시하지 않아요.','公式情報で店舗を確認できず、営業時間は表示していません。','The shop could not be confirmed from official information, so no hours are shown.')},
+  // Konyang University campus building (Nonsan).
+  'fc41a01a-e5c2-4bc6-a7cc-86ccfeb8b286': {restricted:true,
+    note:words('건양대학교 캠퍼스 건물입니다. 일반 방문 가능 여부와 운영시간은 공식 안내로 확인되지 않았어요.','建陽大学のキャンパス内の建物です。一般の方が入れるか、利用時間は公式案内で確認できていません。','A Konyang University campus building. Public access and hours are not confirmed by an official notice.')}
+};
+
 export function visitProfile(place) {
-  const official = place.kind === 'official' && !place.is_example && sites[place.id];
+  const own = !place.is_example && (place.kind === 'official' ? sites[place.id] : community[place.id]);
+  const shared = own?.sameAs ? {...sites[own.sameAs], ...own} : own;
+  const parkingInfo=shared?parkingProfile(own.sameAs||place.id):null;
   const zones = {nonsan:'Asia/Seoul', fukuoka:'Asia/Tokyo'};
-  const parkingInfo=official?parkingProfile(place.id):null;
-  return {name:place.name, ...(official || {}), ...(parkingInfo?{parkingInfo,parkingLots:parkingInfo.lots||[],sources:[...(official.sources||[]),...parkingInfo.sources]}:{}), id:place.id, region:place.region, timezone:zones[place.region],
+  return {name:place.name, ...(shared || {}), ...(parkingInfo?{parkingInfo,parkingLots:parkingInfo.lots||[],sources:[...(shared.sources||[]),...parkingInfo.sources]}:{}), id:place.id, region:place.region, timezone:zones[place.region],
     latitude:place.latitude, longitude:place.longitude};
 }

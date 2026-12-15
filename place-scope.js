@@ -4,19 +4,42 @@
  // §13 Out of the Fukuoka presentation scope: kept in the database (reviews, story, audio), not listed,
  // mapped or recommended. Matched by id AND region so no other row can be hidden by mistake.
  const hidden=[{id:'15450b80-c5a8-404f-9a23-3fd57acedae0',region:'fukuoka'}];
- // §12 Local names for resident rows that were registered in Korean only. Only names that are the place's
- // own official name (operator / city / store page) are listed; the original name and text are never
- // replaced, and a row that already has a translation keeps it. Rows not listed stay in their original language.
+ // PHASE 05 §12 / PHASE 07-A §5 — display translations for approved rows, kept in memory only.
+ // name: [text, basis]  basis 'official' = the operator's / city's own name (source in the comment);
+ //                      'translation' / 'transliteration' = MUSUBU wording, shown with a small note.
+ // reason / tip: MUSUBU translations of the writer's own text, keeping its meaning and tone.
+ // The original name and text are never replaced, and a row that already has a translation keeps it.
+ const O='official',T='translation',R='transliteration';
  const local={
   // Same place as the official 大濠公園 entry (visit/catalog.js).
-  '94380cb2-9874-4524-b5c5-b719cb13ebfa':{ja:'大濠公園',en:'Ohori Park'},
+  '94380cb2-9874-4524-b5c5-b719cb13ebfa':{ja:{name:['大濠公園',O],reason:'散歩しやすく、休める場所がたくさんあります。'},en:{name:['Ohori Park',O],reason:'Great for a walk, with lots of places to rest.'}},
   // JR Kyushu station name (routes/transit-names.js uses the same).
-  'b83d5804-a0b9-4632-b2b9-86804b996a6c':{ja:'博多駅',en:'Hakata Station'},
-  // Fukuoka City's name for the national historic site.
-  '0c42e25e-819e-413b-8459-33ddea9d4964':{ja:'福岡城跡',en:'Fukuoka Castle Ruins'},
-  // The store's own names (Pokémon Center official store list; Starbucks Japan store page).
-  '62b84ee7-5274-4188-ab5d-d5943f4fceb7':{ja:'ポケモンセンターフクオカ',en:'Pokémon Center Fukuoka'},
-  'fbe0054d-c6cb-42fc-8fef-ccec94b1aeca':{ja:'スターバックス コーヒー 福岡大濠公園店',en:'Starbucks Coffee Fukuoka Ohori Park'}
+  'b83d5804-a0b9-4632-b2b9-86804b996a6c':{ja:{name:['博多駅',O],reason:'駅としてだけでなく福岡市の中心地で、さまざまなショッピングや食事の施設もそろっています。'},en:{name:['Hakata Station',O],reason:'More than a station — it is the heart of Fukuoka City, with plenty of shopping and dining.'}},
+  // Fukuoka City's name for the national historic site (fukuokajyo.com).
+  '0c42e25e-819e-413b-8459-33ddea9d4964':{ja:{name:['福岡城跡',O],reason:'福岡の歴史を感じられます。'},en:{name:['Fukuoka Castle Ruins',O],reason:'A place to feel the history of Fukuoka.'}},
+  // The stores' own names (Pokémon Center official store page; Starbucks Japan store page detail-962).
+  '62b84ee7-5274-4188-ab5d-d5943f4fceb7':{ja:{name:['ポケモンセンターフクオカ',O],reason:'ポケモンが好きなら、観光の途中に立ち寄るのがおすすめです。'},en:{name:['Pokémon Center Fukuoka',O],reason:'If you like Pokémon, it is a great stop during your sightseeing.'}},
+  'fbe0054d-c6cb-42fc-8fef-ccec94b1aeca':{ja:{name:['スターバックス コーヒー 福岡大濠公園店',O],reason:'散歩しながら飲むコーヒーを買えます。'},en:{name:['Starbucks Coffee Fukuoka Ohori Park',O],reason:'You can pick up a coffee to drink on your walk.'}},
+  // 美松コーヒー本店 — VISIT FUKUOKA (Fukuoka Prefecture official guide) lists “Mimatsu Coffee | 美松コーヒー本店”.
+  'b7a5732b-ad82-4cba-8585-36a4eebcb756':{ja:{name:['美松コーヒー本店',O],reason:'自家焙煎で、コーヒーがおいしいです。'},en:{name:['Mimatsu Coffee (main store)',O],reason:'They roast their own beans, so the coffee is delicious.'}},
+  // Sign on the registered photo and Kyushu Sangyo University's dormitory page: 九州産業大学 立花寮 (no English name published).
+  'a0819a73-da19-4409-91b0-e0cb853ee2fe':{ja:{name:['九州産業大学 立花寮',O],reason:'暖房が暖かく、お湯もよく出て、ご飯がおいしいです。'},en:{name:['Kyushu Sangyo University Tachibana Dormitory',T],reason:'The heating is warm, there is plenty of hot water, and the meals are good.'}},
+  // 星乃珈琲店 is the chain's Japanese name (hoshinocoffee.com); the row itself is written HOSHINO COFFEE.
+  'e52f94c9-6f37-4873-96d7-b47dc01986c9':{ja:{name:['星乃珈琲店',O],reason:'星乃珈琲店、雰囲気のいいカフェ。'},en:{name:['Hoshino Coffee',O],reason:'Hoshino Coffee — a café with a nice atmosphere.'}},
+  // Written in Japanese by its author. 博多一幸舎 is the chain's name (ikkousha.com); ko/en are MUSUBU readings.
+  '73c792f6-8c34-4d69-9349-f9bef42413a6':{ko:{name:['하카타 잇코샤',R],reason:'회전율이 좋아서 부담 없이 맛있는 돈코츠 라멘을 먹을 수 있어요. 돈코츠 라멘 말고도 시오 돈코츠 라멘이나 한입 교자 같은 단품 메뉴도 많아요🍜'},en:{name:['Hakata Ikkousha',R],reason:'Quick turnover, so you can casually enjoy a tasty tonkotsu ramen. Besides tonkotsu there are plenty of extras such as salt tonkotsu ramen and bite-size gyoza 🍜'}},
+  // The row is named only “이자카야” (izakaya): a common noun, translated as such; the shop itself is unidentified.
+  'd681ab9c-2adf-481b-a2b2-6c33a7fa7685':{ja:{name:['居酒屋',T],reason:'史上最高においしいお店です。絶対また行きます！！'},en:{name:['Izakaya',T],reason:'The best food spot ever — I am definitely going back!!'}},
+  // Konyang University (건양대학교) campus building; no Japanese or English building name is published.
+  'fc41a01a-e5c2-4bc6-a7cc-86ccfeb8b286':{ja:{name:['建陽大学 キョンサンハックァン講堂',R],reason:'ピザとハンバーガーがおいしかったです。',tip:'ほかの人に取られる前に、早めに取りに行きましょう。'},en:{name:['Konyang University Gyeongsang Hall Auditorium',R],reason:'The pizza and burgers were great.',tip:'Grab yours quickly before everyone else does.'}},
+  // Nonsan official sites: the Japanese text already exists in the database; English is MUSUBU's translation of it
+  // (names in Revised Romanization, as used by the Korea Tourism Organization).
+  'ff718453-06a2-494b-930c-23d4b6a68e6a':{en:{name:['Tomb of King Gyeon Hwon',T],reason:'Said to be the tomb of Gyeon Hwon, founder of Later Baekje. Legend has it that he was buried here, following his last wish to rest where he could see his beloved Wansan (today’s Jeonju).'}},
+  '2887ef08-b1a8-4ac4-94fc-c4e742d22337':{en:{name:['Sunshine Land',T],reason:'Home to the filming sets of the drama “Mr. Sunshine”, recreating the streets of Hanseong in the Korean Empire of the early 1900s. The 1950 Studio, recreating streets just after the Korean War, is here too.'}},
+  'eabd6699-3528-42f6-865a-fb583cab7a2e':{en:{name:['Onbit Natural Recreation Forest',T],reason:'An exotic recreation forest where metasequoia woods, a lake and European-style villas come together. Known as a filming location of the drama “Our Beloved Summer”, it has become a popular K-drama spot.'}},
+  '312e55ba-196c-4bc1-ad86-5f5bc5328cf3':{en:{name:['Gwanchoksa Temple',T],reason:'Founded under King Gwangjong of Goryeo, Gwanchoksa is home to Korea’s largest stone Buddha, known as “Eunjin Mireuk”. Designated a Treasure in 1963, it became a National Treasure in 2018.'}},
+  'd6d73807-2a85-43d4-b148-72ad484f0d36':{en:{name:['Gaetaesa Temple',T],reason:'Built by Wang Geon, founder of Goryeo, to mark the defeat of Later Baekje and the unification of the Later Three Kingdoms. Its name carries the wish to end war and open an age of peace.'}},
+  'ae611a9c-ec22-4fd6-8d3d-5e89fe473b58':{en:{name:['Ssanggyesa Temple (Nonsan)',T],reason:'A temple at the foot of Bulmyeongsan in the Daedunsan range. Its main hall, Daeungjeon, is a designated Treasure, famous for its ornate flower-lattice doors.'}}
  };
  const isHidden=p=>!!p&&hidden.some(h=>h.id===p.id&&h.region===p.region);
  // The Yufuin festival banner (travel-banners.js) stays in the data; the Fukuoka home page does not show it.
@@ -25,13 +48,25 @@
  function apply(rows){
   const kept=(Array.isArray(rows)?rows:[]).filter(p=>!isHidden(p));
   for(const p of kept){
-   const names=local[p.id];if(!names)continue;
+   const langs=local[p.id];if(!langs)continue;
    const t=p.translations&&typeof p.translations==='object'?p.translations:{};
-   const add={};
-   for(const [l,name] of Object.entries(names))if(l!==p.language&&!t[l]?.name)add[l]={...(t[l]||{}),name};
-   if(Object.keys(add).length)p.translations={...t,...add};
+   const next={...t};let changed=false;
+   for(const [l,fields] of Object.entries(langs)){
+    if(l===p.language)continue;
+    const row={...(t[l]||{})},basis={...(row.musubu_basis||{})};
+    for(const [key,value] of Object.entries(fields)){
+     if(row[key])continue; // an existing translation always wins
+     const [text,b]=Array.isArray(value)?value:[value,T];
+     row[key]=text;basis[key]=b;changed=true;
+    }
+    if(Object.keys(basis).length)row.musubu_basis=basis;
+    next[l]=row;
+   }
+   if(changed)p.translations=next;
   }
   return kept;
  }
- window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden,showBanner});
+ // What a translated field rests on, for the small note under a title or description.
+ const basis=(p,lang,key)=>p?.translations?.[lang]?.musubu_basis?.[key]||null;
+ window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden,showBanner,basis});
 })();

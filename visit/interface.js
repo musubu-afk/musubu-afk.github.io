@@ -1,11 +1,11 @@
-import {visitProfile} from './catalog.js?v=u23';
+import {visitProfile,community} from './catalog.js?v=p07a';
 import {parkingSummary,parkingFacts} from './parking.js?v=u23';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
-import {translator} from './labels.js?v=tf1';
+import {translator} from './labels.js?v=p07a';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=p05a';
-import {openViewer} from '../routes/viewer.js?v=p05a';
+import {mountRoutes} from '../routes/interface.js?v=p07a';
+import {openViewer} from '../routes/viewer.js?v=p07a';
 import {labels as routeLabels} from '../routes/labels.js?v=tf1';
 import {charichari,bikeParking,cityBicycleParking,metresText} from '../routes/bike.js?v=u23';
 import {verifiedPortNear,loadBikePorts,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
@@ -227,22 +227,34 @@ function skyLabel(t,h) {
 }
 function drawHours(state,now) {
   const {p,t,lang,info,heading,tip}=state, date=now.slice(0,10);
-  const day=scheduleDay(p.schedule,date,state.data?.days.find(d=>d.date===date));
+  // PHASE 07-A: 'varies' = each facility keeps its own hours (e.g. a station building); restricted / unidentified
+  // entries show their note instead of hours or fees.
+  const day=p.restricted||p.unidentified?{state:p.restricted?'restricted':'unidentified',periods:[]}:
+    p.schedule?.mode==='varies'?{state:'varies',periods:[]}:scheduleDay(p.schedule,date,state.data?.days.find(d=>d.date===date));
   const status=operatingState(day,now.slice(11));
   heading.textContent=t(status);
   heading.dataset.open=String(status==='open'||status==='always');
   const list=el('dl');
+  if(p.restricted||p.unidentified){
+    if(info.firstElementChild) info.firstElementChild.replaceWith(list);
+    else{info.append(list);if(p.note)info.append(el('p',p.note[lang],'visit-note'));}
+    if(p.unidentified&&p.fee?.kind)row(list,t('cost'),t('fee_'+p.fee.kind));
+    tip.hidden=true;return;
+  }
   const intervals=day.periods.map(r=>r.open+'–'+r.close).join(' / ');
   const daylight=p.schedule?.mode==='daylight';
   row(list,t('today'),daylight?[t('daylight'),intervals].filter(Boolean).join(' · '):day.state==='scheduled'?intervals:t(day.state));
-  if(p.schedule?.closedWeekdays) {
+  if(p.closureNote) row(list,t('closure'),p.closureNote[lang]);
+  else if(p.schedule?.closedWeekdays) {
     const weekdays=p.schedule.closedWeekdays.map(i=>new Intl.DateTimeFormat(lang,{weekday:'long',timeZone:'UTC'}).format(Date.UTC(2023,0,1+i)));
     row(list,t('closure'),weekdays.join(' · ')||t('noClosure'));
   }
   const entries=day.periods.map(r=>r.lastEntry).filter(Boolean);
   row(list,t('entry'),entries.join(' / '));
   const money=amount=>new Intl.NumberFormat(lang,{style:'currency',currency:p.fee.currency,maximumFractionDigits:0}).format(amount);
-  row(list,t('fee'),p.fee ? (p.fee.amount===0?t('free'):money(p.fee.amount)) : t('confirm'));
+  // An admission amount only when one is published; cafés, shops and stations state what the cost depends on.
+  if(p.fee?.kind) row(list,t('cost'),t('fee_'+p.fee.kind));
+  else row(list,t('fee'),p.fee&&Number.isFinite(p.fee.amount) ? (p.fee.amount===0?t('free'):money(p.fee.amount))+(p.fee.note?' ('+p.fee.note[lang]+')':'') : t('confirm'));
   if(info.firstElementChild) info.firstElementChild.replaceWith(list);
   else {
     info.append(list);
@@ -250,6 +262,11 @@ function drawHours(state,now) {
       const extra=disclosure(t('feeDetails')),fees=el('dl');
       for(const f of p.fee.extras) row(fees,f.label[lang],money(f.amount));
       extra.box.append(fees);info.append(extra.box);
+    }
+    if(p.facilities?.length) {
+      const inside=disclosure(t('facilities')),items=el('ul',null,'visit-facilities');
+      for(const f of p.facilities) items.append(el('li',f[lang]));
+      inside.box.append(items);info.append(inside.box);
     }
     if(p.note)info.append(el('p',p.note[lang],'visit-note'));
   }
@@ -319,7 +336,7 @@ function show(place) {
   if(carrying)keepRoute();
   unmount();
   if(place.is_example || place.is_demo)return;
-  if(window.MUSUBU_PHASE_THREE_MODEL.business(place)){
+  if(window.MUSUBU_PHASE_THREE_MODEL.business(place)&&!community[place.id]){
     const model=window.MUSUBU_PHASE_THREE_MODEL;
     if(!model.publicPlace(place)||model.testPlace(place))return;
     const root=el('section',null,'visit-info');
@@ -330,7 +347,7 @@ function show(place) {
   if(!p.timezone)return;
   const t=translator(lang), root=el('section',null,'visit-info');
   const hours=el('section',null,'visit-hours'), header=el('div',null,'visit-head');
-  const title=el('h3');title.append(icon('hours'),document.createTextNode(t('hours')));
+  const title=el('h3');title.append(icon('hours'),document.createTextNode(t(p.restricted||p.unidentified?'visitInfo':p.fee?.kind?'hoursCost':'hours')));
   const heading=el('span',null,'visit-state');
   header.append(title,heading);hours.append(header);
   if(p.scope)hours.append(el('small',p.scope[lang],'visit-scope'));

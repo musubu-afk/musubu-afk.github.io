@@ -235,10 +235,10 @@ class Detail {
   if(!this.p)return;
   const rows=stats.filter(r=>r.place_id===this.p.id),raw=this.shop?A.summary(this.p.shop_id):rows.length?t('stats',{rating:(rows.reduce((n,r)=>n+Number(r.rating),0)/rows.length).toFixed(1),count:rows.length}):this.preview.querySelector('.review-preview-stats').textContent;
   this.rating.title=raw;
-  if(this.shop)this.rating.textContent=U.stats(raw);
-  else{
+  // PHASE 07-A: places and shops share one line — #category first, then │ ★ rating (count) only when there are reviews.
+  {
    const values=String(raw).match(/\d+(?:\.\d+)?/g)||[];
-   this.rating.hidden=values.length<2||Number(values[1])<=0||(!rows.length&&this.preview.hidden);
+   this.rating.hidden=values.length<2||Number(values[1])<=0||(!this.shop&&!rows.length&&this.preview.hidden);
    this.rating.className='place-rating';
    const star=make('span','place-rating-star','★');star.setAttribute('aria-hidden','true');
    this.rating.replaceChildren(star,make('strong','place-rating-number',values[0]),make('span','place-rating-count',values[1]?'('+values[1]+')':''));
@@ -282,10 +282,49 @@ class Detail {
   };
   this.hero.src=heroSrc;
  }else this.hero.removeAttribute('src');
- this.chips.replaceChildren(...(this.shop||p.category?[make('span','',t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();/* PHASE 05: category only as a hashtag; the fictional-shop and example notices stay in the text below. */this.chips.querySelectorAll('span').forEach(x=>x.classList.add('p5-tag'));if(this.shop&&this.chips.parentNode!==this.meta)this.meta.insertBefore(this.chips,this.dist);
+ this.chips.replaceChildren(...(this.shop||p.category?[make('span','',t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();/* PHASE 05: category only as a hashtag; the fictional-shop and example notices stay in the text below. */this.chips.querySelectorAll('span').forEach(x=>x.classList.add('p5-tag'));if(this.meta.firstChild!==this.chips)this.meta.prepend(this.chips);
  const raw=window.MUSUBU_LOCATION.label(p);this.dist.replaceChildren(U.icon('pin'),document.createTextNode(U.distance(raw)));this.dist.title=raw;this.dist.setAttribute('aria-label',raw);
  const story=p.story_key&&$('story-'+p.story_key);this.intro.textContent=this.shop?v.description:[story?.querySelector('p')?.textContent||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||''].filter(Boolean).join('\n');
- this.emptyTitle.textContent=t('recentReviews');this.empty.textContent=t('p2NoReviews');if(this.shop)this.renderShopTabs(p,v);this.syncHeart();this.updateStats();
+ this.renderLangNote(p,v,story);this.emptyTitle.textContent=t('recentReviews');this.empty.textContent=t('p2NoReviews');if(this.shop)this.renderShopTabs(p,v);this.syncHeart();this.updateStats();
+ }
+ // PHASE 07-A §5 — say what language the name and text are shown in, and how they were made.
+ // Official names need no note. MUSUBU translations / readings are marked and the writer's original stays one tap away.
+ // Text with no translation is shown as written, with on-device translation (or, after consent, an external one).
+ renderLangNote(p,v,story){
+  if(!this.langNote){this.langNote=make('div','p7-lang-note');this.langNote.setAttribute('aria-live','polite');}
+  if(this.intro.nextSibling!==this.langNote)this.intro.after(this.langNote);
+  this.langNote.replaceChildren();this.langNote.hidden=true;this.intro.removeAttribute('lang');
+  // A wiki edit (community.js) replaces the text and carries its own language; MUSUBU translations then no longer apply.
+  const wiki=p.wiki||null,written=wiki?.language||p.language;
+  const lang=I.lang,src=['ko','ja','en'].includes(written)?written:'ko';
+  if(this.shop||story||lang===src)return;
+  const L=(ko,ja,en)=>({ko,ja,en})[lang]||ko;
+  const S=window.MUSUBU_PLACE_SCOPE,nameBasis=wiki?null:S?.basis?.(p,lang,'name'),reasonBasis=wiki?null:S?.basis?.(p,lang,'reason');
+  const srcName={ko:L('한국어','韓国語','Korean'),ja:L('일본어','日本語','Japanese'),en:L('영어','英語','English')}[src];
+  const lines=[];
+  if(nameBasis==='translation'||nameBasis==='transliteration'){
+   lines.push(make('span','p7-lang-name',(nameBasis==='transliteration'?L('발음 표기','読み方の表記','Romanised reading'):L('MUSUBU 번역 이름','MUSUBU による訳名','Name translated by MUSUBU'))+' · '+L('공식 명칭 아님','公式名称ではありません','not an official name')+' · '+L('원래 이름','元の名前','Original name')+': '+p.name));
+  }
+  const original=(wiki?wiki.reason:p.reason)||'';
+  if(original&&v.reason===original){
+   // Nothing translated: show the writer's text as is and offer translation.
+   this.intro.lang=src;
+   const row=make('span','p7-lang-original',L(`작성자가 쓴 원문(${srcName})으로 표시합니다.`,`投稿者の原文（${srcName}）のまま表示しています。`,`Shown as written by the contributor (${srcName}).`));
+   lines.push(row);
+   this.langNote.append(...lines);this.langNote.hidden=false;
+   window.MUSUBU_REVIEW_CARDS?.attachTranslation?.({text:original,source:src,target:lang,body:this.intro,foot:this.langNote,key:JSON.stringify(['place',p.id,src,lang])});
+   return;
+  }
+  if(original&&reasonBasis==='translation'&&v.reason){
+   const shown=this.intro.textContent;let raw=false;
+   const note=make('span','p7-lang-original',L('MUSUBU 번역','MUSUBU による翻訳','Translated by MUSUBU'));
+   const toggle=make('button','p7-lang-toggle',L('원문 보기','原文を見る','Show original'));toggle.type='button';
+   toggle.onclick=()=>{raw=!raw;this.intro.textContent=raw?original:shown;if(raw)this.intro.lang=src;else this.intro.removeAttribute('lang');toggle.textContent=raw?L('번역 보기','翻訳を見る','Show translation'):L('원문 보기','原文を見る','Show original');toggle.setAttribute('aria-pressed',String(raw));};
+   toggle.setAttribute('aria-pressed','false');
+   const row=make('span','p7-lang-row');row.append(note,toggle);lines.push(row);
+  }
+  if(!lines.length)return;
+  this.langNote.append(...lines);this.langNote.hidden=false;
  }
  renderPlacePhotos(pics,hero){
   this.placePhotos=[...new Set([hero,...pics].filter(Boolean))];

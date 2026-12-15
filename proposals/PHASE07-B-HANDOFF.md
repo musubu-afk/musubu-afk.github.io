@@ -1,0 +1,8 @@
+# MUSUBU PHASE 07-B 여행 코스
+
+`codex/course-phase07b` 기준 main 34fd2e7402986a0bc29184e29c57387fd35e418f. Claude의 claude/phase07a-home PR #84는 기준에 이미 병합됨. PR #53 및 Claude 브랜치 수정 금지. 운영 병합·배포·DB/RLS/Storage/Auth/Edge/플래그 변경 승인 없음. 공개 코스 공급자 미연결. 계정과 별개로 기기 로컬 일정 유지.
+
+## 진행 기록 (아래 최신 항목 우선)
+
+- 초기 점검 완료. 승인 시안의 무무와 4개 카드 → 한 화면 추천 → 돌림판 → 편집기 및 공유 → 검증 순으로 작업. 후기 제외. 공통 index.html은 #84 변경과 겹치므로 캐시 변경 보류. 최종 통합 시 course/integration/main.js?v=p06a만 p07b로 변경할 것.
+- 실행은 저장소 루트에서 python3 -m http.server 8770 --bind 127.0.0.1 후 /course/ 또는 /?view=course. node --test course/tests/*.test.mjs 및 node course/tests/integration-main.mjs, CHROMIUM=/usr/bin/chromium node course/tests/p06-check.mjs. 아직 미검증. 전체 변경 파일은 git diff --name-only origin/main...HEAD 참조.

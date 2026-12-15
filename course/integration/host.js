@@ -1,3 +1,4 @@
+import {community} from '../../visit/catalog.js?v=p07a';
 // PHASE 04: how the main page (after RELEASE 02-F) hands its existing services to the course planner.
 // Nothing here is connected yet: the page calls createHostOptions() once Astra's hand-over confirms the
 // interfaces below. Every input is optional; a missing service leaves that part "unknown", never faked.
@@ -25,7 +26,7 @@ const onlyNames = t => t && typeof t === 'object' ? Object.fromEntries(Object.en
 
 // PHASE 04-C (live page). Rows the course may use: approved, a valid id and position, never an example, demo or test row.
 export function liveRows(rows) {
-  return (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.id === 'string' && r.id && r.status === 'approved' &&
+  return (Array.isArray(rows) ? rows : []).filter(r => r && !r.is_private && r.visibility !== 'private' && !r.restricted && !community[r.id]?.restricted && !/(?:^|\s)(?:TEST|DEMO|테스트|예시|デモ|テスト)(?:\s|$)/iu.test(r.name||'') && typeof r.id === 'string' && r.id && r.status === 'approved' &&
     !r.is_example && !r.is_demo && !r.is_test && !r.hidden && r.is_active !== false && !r.deleted_at && ['nonsan', 'fukuoka'].includes(r.region) &&
     coord(r.latitude, 90) && coord(r.longitude, 180));
 }

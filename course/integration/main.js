@@ -8,7 +8,7 @@
 //   location routes/location.js geoOptions + fix(), only when the visitor presses 현재 위치
 // No snapshot, no test data, no merchants (none are approved), no community posts, no DB writes.
 import {mountCoursePlanner} from '../interface.js?v=p07b';
-import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p06a';
+import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p07b';
 import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p06a';
 import {fromVisitForecast, weatherLookup} from '../weather.js';
 import {labels} from '../labels.js?v=p07b';

@@ -41,7 +41,7 @@ function currentReview(r){return {...r,...(reviewEdits.find(e=>e.review_id===r.i
 function openEditor(type,row,versionContent=null){
  if(!row)return;editorTarget={type,row,previous:type==='place'?edits.get(row.id)?.[0]?.id||null:reviewEdits.find(e=>e.review_id===row.id)?.id||null};
  const v=versionContent||(type==='place'?X.view(row):currentReview(row));$('wikiForm').reset();I.clear($('wikiStatus'));
- $('wikiPlaceFields').hidden=type!=='place';$('wikiRatingField').hidden=type==='place';$('wikiName').required=type==='place';$('wikiName').value=v.name||'';$('wikiAddress').value=v.address||'';$('wikiPinColor').value=v.pin_color||(row.kind==='official'?'blue':row.kind==='walk'?'orange':'green');$('wikiTip').value=v.tip||'';$('wikiRating').value=String(v.rating||5);
+ $('wikiPlaceFields').hidden=type!=='place';$('wikiRatingField').hidden=type==='place';$('wikiName').required=type==='place';$('wikiName').value=v.name||'';$('wikiAddress').value=(v.addressPartial?v.address_original:v.address)||'';$('wikiPinColor').value=v.pin_color||(row.kind==='official'?'blue':row.kind==='walk'?'orange':'green');$('wikiTip').value=v.tip||'';$('wikiRating').value=String(v.rating||5);
  $('wikiText').minLength=type==='place'?10:2;$('wikiText').maxLength=type==='place'?1200:1000;
  let content=v.reason||v.review_text||'';
  if(type==='place'&&row.story_key&&!row.wiki&&!versionContent){const paragraph=$('story-'+row.story_key)?.querySelector(':scope > p');if(paragraph)content=paragraph.textContent;}

@@ -7,11 +7,11 @@
 //   weather  visit/weather.js forecast() for the region centre (Asia/Tokyo, Asia/Seoul), once per region
 //   location routes/location.js geoOptions + fix(), only when the visitor presses 현재 위치
 // No snapshot, no test data, no merchants (none are approved), no community posts, no DB writes.
-import {mountCoursePlanner} from '../interface.js';
-import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js';
-import {LEAFLET_COURSE_CSS} from './leaflet-map.js';
+import {mountCoursePlanner} from '../interface.js?v=p06a';
+import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p06a';
+import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p06a';
 import {fromVisitForecast, weatherLookup} from '../weather.js';
-import {labels} from '../labels.js';
+import {labels} from '../labels.js?v=p06a';
 import {createCourseRoutes} from '../../routes/course-service.js';
 import {geoOptions, fix} from '../../routes/location.js';
 import {forecast} from '../../visit/weather.js';
@@ -29,7 +29,7 @@ let planner = null, root = null, entered = false, loading = false;
 function css() {
   if (doc.querySelector('link[data-course-css]')) return;
   const link = doc.createElement('link');
-  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=c04', import.meta.url).href; link.dataset.courseCss = '';
+  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p06a', import.meta.url).href; link.dataset.courseCss = '';
   const st = doc.createElement('style');
   st.dataset.courseCss = '';
   st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}' +
@@ -43,16 +43,16 @@ function css() {
 // page and leaves the day "unknown".
 const weatherBy = {}, asked = {};
 function askWeather(r) {
-  if (!r || asked[r]) return;
+  if (!REGIONS.includes(r)) return;
+  if (asked[r]) return asked[r];
   const c = window.MUSUBU_MAP_CONFIG?.regions?.[r];
   if (!c || !finite(c.latitude, 90) || !finite(c.longitude, 180)) return;
-  asked[r] = true;
-  forecast({latitude: c.latitude, longitude: c.longitude, timezone: ZONE[r]})
+  return asked[r] = forecast({latitude: c.latitude, longitude: c.longitude, timezone: ZONE[r]})
     .then(f => { weatherBy[r] = weatherLookup(fromVisitForecast(f)); })
-    .catch(() => { weatherBy[r] = null; });
+    .catch(() => { weatherBy[r] = null; })
+    .then(() => planner?.refreshWeather(r));
 }
-const weather = date => {
-  const r = planner?.state?.form?.region || region();
+const weather = (date, r = planner?.state?.form?.region || region()) => {
   askWeather(r);
   return weatherBy[r]?.(date) || null;
 };
@@ -78,6 +78,15 @@ function mount() {
     shops: [], // no approved merchant list exists; demo shops never become stops
     routes: createCourseRoutes({account: window.MUSUBU_ACCOUNT, maxCalls: 6}),
     weather,
+    // Use the same classification and translated labels as discovery.js.
+    categoryLabel(id) {
+      const row = latest(id);
+      if (!row || !window.MUSUBU_DISCOVERY?.group) return null;
+      const group = window.MUSUBU_DISCOVERY.group(row);
+      const key = {history:'phaseHistory', nature:'phaseNature', walk:'phaseWalk', local:'phaseExperience',
+        meal:'phaseMeal', dessert:'phaseDessert', gift:'phaseGift', stay:'phaseStay'}[group] || 'mapCategory_other';
+      return I()?.t?.(key);
+    },
     geolocation: navigator.geolocation || null,
     geo: {options: geoOptions, fix},
     map: window.L && window.MUSUBU_MAP_CONFIG?.tileUrl ? {L: window.L, tiles: {url: window.MUSUBU_MAP_CONFIG.tileUrl,
@@ -91,15 +100,10 @@ function mount() {
     },
     lang: lang(), region: r, restoreDraft: true
   });
-  planner = mountCoursePlanner(root, options);
+  planner = mountCoursePlanner(root, {...options, ensureWeather:askWeather});
   connectHost(planner);
-  const formWeather = () => askWeather(planner?.state?.form?.region || region());
-  formWeather();
-  // The course's own region chips: ask the newly chosen region once (cached per page).
-  root.addEventListener('click', () => queueMicrotask(formWeather));
   // Names come from the page language: re-read them after the planner switched its labels.
   doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());
-  doc.addEventListener('musubu:regionchange', () => queueMicrotask(formWeather));
 }
 
 // Re-entry: one load() so a place approved or withdrawn since the last visit shows; the planner follows

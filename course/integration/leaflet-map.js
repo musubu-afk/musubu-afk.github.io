@@ -31,10 +31,19 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
   if (!L) throw new Error('Leaflet (L) is required');
   return function mountMap(container) {
     let own = null, layer = null, last = null;
+    // A hidden mobile panel may become visible just by widening the viewport.
+    // Leaflet needs an initial view before its own resize listener can help.
+    let pendingFit = null;
+    const resize = typeof ResizeObserver === 'function' && !map ? new ResizeObserver(() => {
+      if (!own || !container.clientWidth || !container.clientHeight) return;
+      own.invalidateSize?.();
+      pendingFit?.();
+    }) : null;
     const target = () => {
       if (map) return map;
       if (!own) {
         if (!tiles?.url) throw new Error('tiles.url is required when no map object is passed');
+        resize?.observe(container);
         own = L.map(container, {zoomControl: true, attributionControl: true});
         L.tileLayer(tiles.url, {maxZoom: tiles.maxZoom || 19, attribution: tiles.attribution || ''}).addTo(own);
       }
@@ -94,16 +103,21 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
         const key = pins.map(p => p.kind + p.point?.lat + ',' + p.point?.lng).join('|');
         const shown = !own || !('clientWidth' in container) || (container.clientWidth > 0 && container.clientHeight > 0);
         if (own && shown) own.invalidateSize?.();
-        if (key && key !== last && markers.length && shown) {
-          const pts = pins.filter(p => Number.isFinite(p.point?.lat)).map(p => [p.point.lat, p.point.lng]);
-          pts.length === 1 ? m.setView(pts[0], Math.max(m.getZoom?.() || 0, 14)) : m.fitBounds(pts, {padding: fitPadding});
-        }
-        if (shown) last = key;
-        if (selected) { const p = pins.find(x => x.uid === selected); if (p && m.getBounds && !m.getBounds().contains([p.point.lat, p.point.lng])) m.panTo([p.point.lat, p.point.lng]); }
+        pendingFit = () => {
+          pendingFit = null;
+          if (key && key !== last && markers.length) {
+            const pts = pins.filter(p => Number.isFinite(p.point?.lat)).map(p => [p.point.lat, p.point.lng]);
+            pts.length === 1 ? m.setView(pts[0], Math.max(m.getZoom?.() || 0, 14)) : m.fitBounds(pts, {padding: fitPadding});
+          }
+          last = key;
+          const stop = selected && pins.find(x => x.uid === selected);
+          if (stop && m.getBounds && !m.getBounds().contains([stop.point.lat, stop.point.lng])) m.panTo([stop.point.lat, stop.point.lng]);
+        };
+        if (shown) pendingFit();
         // The panel may have just become visible; re-measure once (skipped if destroyed meanwhile).
         if (own) { const mine = own; setTimeout(() => { if (own === mine) mine.invalidateSize?.(); }, 0); }
       },
-      destroy() { layer?.remove(); layer = null; own?.remove(); own = null; }
+      destroy() { resize?.disconnect(); pendingFit = null; layer?.remove(); layer = null; own?.remove(); own = null; }
     };
   };
 }

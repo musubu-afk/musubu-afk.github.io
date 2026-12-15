@@ -1,8 +1,8 @@
 // Planner: user conditions → a plan (inputs only). Times are computed by itinerary.js.
-import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js';
+import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js?v=p06a';
 import {orderStops, splitDays} from './optimizer.js';
-import {emptyPlan, uid, itemsByDay} from './itinerary.js';
-import {buildRegistry} from './places.js';
+import {emptyPlan, uid, itemsByDay} from './itinerary.js?v=p06a';
+import {buildRegistry} from './places.js?v=p06a';
 import {solarTimes} from './solar.js';
 import {parseClock, isDate, DAY, ZONES, addDays, dayState} from './constraints.js';
 import {anchors} from './data/anchors.js';
@@ -78,7 +78,7 @@ export function createPlan(input, ctx) {
   const count = targetCount(o.tripType, o.intensity, nDays);
   const span = (parseClock(end) > parseClock(start) ? parseClock(end) : parseClock(end) + DAY) - parseClock(start);
   const rec = recommend(ctx.candidates(o.region), {date: o.date, days: nDays, purposes: o.purposes, must: o.must,
-    exclude: o.exclude, origin: originPoint, count, weather: ctx.weather, style: o.style, entranceMax: o.entranceMax,
+    exclude: o.exclude, origin: originPoint, count, weather: date => ctx.weather?.(date, o.region), style: o.style, entranceMax: o.entranceMax,
     capacityMinutes: Math.round(span * 0.6 * nDays)});
   // Must-visits that are not regular candidates (e.g. a user place) are still honoured if they exist.
   for (const id of o.must) if (!rec.selected.some(s => s.id === id)) { const i = ctx.info(id); if (i?.point) rec.selected.push(i); }

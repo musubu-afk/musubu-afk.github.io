@@ -156,7 +156,7 @@ export async function computeItinerary(plan, ctx, adapter, {signal = null, onPro
     const win = dayWindow(plan.days[d].start, plan.days[d].end, d);
     const dateD = toLocal(date, d * DAY).date;
     const day = {index: d, date: dateD, start: win.start, end: win.end, entries: [], known: true, finish: null, overrun: null,
-      weather: ctx.weather?.(dateD) || null, startPoint: null, endLeg: null, endTarget: null};
+      weather: ctx.weather?.(dateD, plan.region) || null, startPoint: null, endLeg: null, endTarget: null};
     let cursor = win.start;
     // Day 1 starts at the origin; later days at the lodging. Without lodging the starting point of a
     // later day is unknown: it is assumed to be the previous day's last place (shown as an assumption)
@@ -203,14 +203,19 @@ export async function computeItinerary(plan, ctx, adapter, {signal = null, onPro
         if (!info.point) { warnings.push({type: 'noLocation', day: d, item: it.uid, place: info.id}); if (prev) { cursor = null; day.known = false; } }
         else leg = await legTo(target, it);
         const stay = Number.isFinite(it.stay) ? {minutes: it.stay, basis: it.stayBasis === 'walk' ? 'walk' : 'user'} : info.stay;
-        const entry = {uid: it.uid, type: 'visit', placeId: info.id, info, stay, leg, arrive: cursor, start: null, end: null, wait: 0, issue: null};
+        const entry = {uid: it.uid, type: 'visit', requested:it.visitAt || null, placeId: info.id, info, stay, leg, arrive: cursor, start: null, end: null, wait: 0, issue: null};
         const solarOn = dt => info.point && ctx.solar ? ctx.solar(dt, info.point, plan.region) : null;
         let solar = solarOn(dateD);
         if (cursor != null) {
+          const requested = parseClock(it.visitAt);
+          const overnight = win.end > (d+1)*DAY && requested < win.start - d*DAY;
+          const desired = requested == null ? null : (d + Number(overnight)) * DAY + requested;
+          if (desired != null) cursor = Math.max(cursor, desired);
           const arriveDate = toLocal(date, cursor).date;
           if (arriveDate !== dateD) solar = solarOn(arriveDate); // after midnight
           const fit = fitVisit(info.schedule, date, cursor, stay.minutes, solar);
           Object.assign(entry, {start: fit.start, end: fit.end, wait: fit.wait, issue: fit.issue, close: fit.close ?? null, lastEntry: fit.lastEntry ?? null});
+          if (desired != null && fit.start > desired) conflicts.push({type:'lateVisit',day:d,item:it.uid,place:info.id});
           cursor = fit.end;
         } else {
           // Time unknown: still check whole-day closures so a holiday is never hidden.

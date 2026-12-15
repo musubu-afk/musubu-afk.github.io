@@ -11,7 +11,7 @@ export const TRIP_TYPES = {
   custom: {days: 1, start: '09:00', end: '18:00'}
 };
 export const INTENSITY = {relaxed: {day: 2, half: 1}, normal: {day: 3, half: 2}, packed: {day: 4, half: 3}};
-export const PURPOSES = ['nature', 'history', 'photo', 'food', 'family', 'friends'];
+export const PURPOSES = ['nature', 'history', 'food', 'cafe', 'shopping', 'photo', 'family', 'friends'];
 export const MODES = ['transit', 'car', 'walk', 'bike'];
 // Bike routing exists only in Fukuoka (routes: ORS cycling, Fukuoka only).
 export const modesFor = region => region === 'fukuoka' ? MODES : MODES.filter(m => m !== 'bike');
@@ -39,7 +39,7 @@ export const STYLES = {
   indoor: {indoor: true}
 };
 // Purposes that filter (a place must match one); the others only boost the score.
-export const FILTER_PURPOSES = ['nature', 'history', 'photo', 'food'];
+export const FILTER_PURPOSES = ['nature', 'history', 'photo', 'food', 'cafe', 'shopping'];
 
 // infos: VisitInfo[] of the region. Returns {selected, ranked, short, excludedCount}. ranked keeps every
 // candidate with its score, reasons and an exclusion reason. weather: date → summary|null (course/weather.js).
@@ -58,7 +58,10 @@ export function recommend(infos, {date, days = 1, purposes = [], must = [], excl
   const ranked = infos.map(info => {
     const reasons = [], isMust = must.includes(info.id);
     let score = 0, excluded = null;
-    const match = info.themes.filter(t => filters.includes(t)), boost = info.themes.filter(t => boosts.includes(t));
+    const themes = [...info.themes];
+    if (info.category === 'dessert') themes.push('cafe');
+    if (info.category === 'gift') themes.push('shopping');
+    const match = themes.filter(t => filters.includes(t)), boost = info.themes.filter(t => boosts.includes(t));
     if (filters.length && !match.length) excluded = info.themeBasis === 'none' ? 'purposeUnknown' : 'purposeMismatch';
     if (match.length) { score += 3 * match.length; reasons.push('purpose:' + match.join(',')); }
     if (boost.length) { score += 1.5 * boost.length; reasons.push('purpose:' + boost.join(',')); }

@@ -10,13 +10,13 @@
 //   map         {L, map, tiles} for integration/leaflet-map.js (photo markers and preview cards opt-in)
 //   account     {signedIn: boolean} — informational only; publishing stays off until its table and RLS exist
 //   open        {place(id), directions(request), shop(id, kind)} host screens
-import {createLeafletCourseMap} from './leaflet-map.js';
+import {createLeafletCourseMap} from './leaflet-map.js?v=p06a';
 
 // Only the fields the course reads. author_id, visitor ids and any other account field are dropped here.
 export const PLACE_FIELDS = ['id', 'region', 'kind', 'category', 'is_example', 'status', 'story_key', 'name', 'translations',
   'latitude', 'longitude', 'image_url', 'reason', 'address', 'created_at'];
 export function coursePlaces(rows) {
-  return (Array.isArray(rows) ? rows : []).filter(r => r && (!r.status || r.status === 'approved'))
+  return (Array.isArray(rows) ? rows : []).filter(r => r && !r.is_demo && !r.is_test && (!r.status || r.status === 'approved'))
     .map(r => Object.fromEntries(PLACE_FIELDS.filter(k => r[k] !== undefined).map(k => [k, k === 'translations' ? onlyNames(r[k]) : r[k]])));
 }
 // Translations: names (and a resident's own reason in another language, if the page has it) only.
@@ -26,7 +26,7 @@ const onlyNames = t => t && typeof t === 'object' ? Object.fromEntries(Object.en
 // PHASE 04-C (live page). Rows the course may use: approved, a valid id and position, never an example, demo or test row.
 export function liveRows(rows) {
   return (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.id === 'string' && r.id && r.status === 'approved' &&
-    !r.is_example && !r.is_demo && !r.is_test && !r.deleted_at && ['nonsan', 'fukuoka'].includes(r.region) &&
+    !r.is_example && !r.is_demo && !r.is_test && !r.hidden && r.is_active !== false && !r.deleted_at && ['nonsan', 'fukuoka'].includes(r.region) &&
     coord(r.latitude, 90) && coord(r.longitude, 180));
 }
 const coord = (v, max) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= max;

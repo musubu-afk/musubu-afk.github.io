@@ -10,7 +10,7 @@ export function eligibility(row) {
   if (!row || !row.id) return 'invalid';
   if (row.status && (HIDDEN_STATUS.includes(row.status) || row.status !== 'approved')) return 'notApproved';
   if (row.deleted_at || row.is_active === false || row.hidden === true) return 'inactive';
-  if (row.is_example) return 'example';
+  if (row.is_example || row.is_demo || row.is_test) return 'example';
   if (!['official', 'resident'].includes(row.kind)) return 'kind';
   if (!['nonsan', 'fukuoka'].includes(row.region)) return 'region';
   return 'ok';

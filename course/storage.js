@@ -1,8 +1,8 @@
 // Saved courses in this browser only (localStorage, own namespace). Only the plan (inputs and
 // edits) is stored — never route-provider responses, times or fares, which are recomputed.
-import {PLAN_VERSION, uid} from './itinerary.js';
+import {PLAN_VERSION, uid} from './itinerary.js?v=p06a';
 import {isDate, parseClock} from './constraints.js';
-import {validCode} from './reasons.js';
+import {validCode} from './reasons.js?v=p06a';
 // PHASE 04: recommendation reasons kept with the plan, fixed codes only (reasons.js).
 const whyOf = w => { if (!w || typeof w !== 'object') return undefined; const o = {};
   for (const [k, v] of Object.entries(w).slice(0, 40)) if (/^[\w-]{8,64}$/.test(k) && Array.isArray(v)) o[k] = v.filter(validCode).slice(0, 12);
@@ -39,7 +39,9 @@ export function sanitizePlan(input) {
   const items = (Array.isArray(input.items) ? input.items : []).slice(0, MAX_ITEMS).map(it => {
     const id = typeof it?.uid === 'string' && it.uid.length <= 40 ? it.uid : uid();
     if (it?.type === 'visit' && typeof it.placeId === 'string' && /^[\w-]{8,64}$/.test(it.placeId)) {
-      const o = {uid: id, type: 'visit', placeId: it.placeId}; const s = int(it.stay, 5, 720); if (s != null && it.stay != null) { o.stay = s; if (it.stayBasis === 'walk') o.stayBasis = 'walk'; } return o;
+      const o = {uid: id, type: 'visit', placeId: it.placeId};
+      if (parseClock(it.visitAt) != null) o.visitAt = it.visitAt;
+      const s = int(it.stay, 5, 720); if (s != null && it.stay != null) { o.stay = s; if (it.stayBasis === 'walk') o.stayBasis = 'walk'; } return o;
     }
     if (it?.type === 'meal' || it?.type === 'break') {
       const o = {uid: id, type: it.type, minutes: int(it.minutes, 5, 720) ?? 30};

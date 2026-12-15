@@ -167,7 +167,7 @@
 .cp-stepper{display:inline-flex;align-items:center;gap:4px}
 .cp-stepper input{width:72px;text-align:center}
 .cp-stepper button{min-width:44px;padding:4px}
-.cp-tools{display:flex;gap:6px}
+.cp-tools{display:flex;flex-wrap:wrap;gap:6px}
 .cp-tools button{min-width:44px;padding:6px 10px}
 .cp-amount{width:140px}
 .cp-pause{display:flex;gap:10px;align-items:flex-start;padding:6px 0 6px 8px}
@@ -577,3 +577,123 @@
 }
 .cp-empty-plan{display:grid;gap:8px;justify-items:start}
 .cp-lang-ja .cp-stats dd,.cp-lang-ja .cp-tag,.cp-lang-ja .cp-visit-head b{word-break:auto-phrase;overflow-wrap:anywhere}
+
+/* PHASE 06 · photo banner and illustrated destinations */
+.course-planner{--cp-green:#155e40;--cp-green2:#24734d;--cp-line:#dce9e2;--cp-radius:16px;background:#f6faf8}
+.course-planner .cp-head{background:white;color:var(--cp-text);padding:8px 14px;border-radius:0}
+.cp-head .cp-brand{color:var(--cp-green);font-size:15px}
+.course-planner .cp-head .cp-ghost,.course-planner .cp-langs button{border-color:var(--cp-line);color:var(--cp-green);background:white}
+.course-planner .cp-langs button.on,.course-planner .cp-next,.course-planner .cp-primary{background:linear-gradient(120deg,#287b52,#115538);color:white;font-weight:750}
+.course-planner .cp-hub-c{padding-top:4px;gap:12px;grid-template-columns:minmax(0,1fr)}
+.cp-hub-c .cp-hub-top{margin:0}
+.cp-hub-c .cp-theme-chips{display:none}
+.course-planner .cp-hub-c .cp-banner{min-height:clamp(155px,42vw,226px);border-radius:17px}
+.course-planner .cp-hub-c .cp-banner-text{padding:18px;background:linear-gradient(165deg,#00180e00 20%,#031b1aab 80%,#061b17cc)}
+.course-planner .cp-hub-c .cp-hero-kicker{justify-self:start;border-radius:20px;background:#125836ed;padding:3px 10px;font-weight:700}
+.course-planner .cp-banner-title{color:white;max-width:22em}
+.cp-forecast{font-size:12px;color:white}
+.course-planner .cp-menu-btn{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(122deg,#ffffff85,var(--cp-ic-bg)),var(--cp-ic-bg);padding:12px;gap:4px;border:1px solid #163e3010;box-shadow:0 3px 7px #1735230b}
+.cp-menu-btn .cp-art{width:43%;position:absolute;right:0;bottom:0;z-index:-1;filter:drop-shadow(0 4px 3px #25416520)}
+.cp-menu-btn .cp-menu-icon{width:26px;height:26px;background:none}
+.cp-menu-btn .cp-menu-n{left:25px;top:1px}
+.cp-menu-btn .cp-menu-text small{width:65%;color:#34473e}
+.cp-menu-btn .cp-count{max-width:65%;background:#ffffffac;color:var(--cp-ic);padding:2px 5px;font-size:11px}
+.cp-menu-text b{letter-spacing:-.04em}
+.cp-menu-course{--cp-ic-bg:#def3da}
+.cp-menu-community{--cp-ic-bg:#dfeaff}
+.cp-menu-roulette{--cp-ic-bg:#ffedd0}
+.cp-menu-custom{--cp-ic-bg:#ebdefd}
+.cp-suggestions{min-width:0}
+.cp-trip-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px 0}
+.course-planner .cp-trip-card{position:relative;min-width:0;text-align:left;display:grid;align-content:start;padding:0 0 10px;overflow:hidden;border-radius:14px;background:white;border:1px solid var(--cp-line);box-shadow:0 2px 4px #103d3010}
+.cp-trip-image{width:100%;height:clamp(90px,17vw,178px);object-fit:cover}
+.cp-trip-card > span:not(.cp-trip-image){position:absolute;right:6px;top:6px;background:#fffffff0;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700}
+.cp-trip-card b,.cp-trip-card small{padding:6px 10px 0}
+.cp-trip-card small{color:var(--cp-sub);font-size:12px}
+@media(max-width:599px){
+  .cp-trip-row{gap:6px}
+  .cp-trip-card b,.cp-trip-card small{font-size:12px;padding:6px}
+  .cp-trip-card small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:0}
+}
+@media(min-width:900px){
+  .cp-menu-text b{font-size:18px}
+  .cp-menu-btn .cp-menu-text small{font-size:13px;width:60%}
+  .cp-menu-btn .cp-art{width:41%;right:0}
+  .cp-menu-btn .cp-menu-icon{width:32px;height:32px}
+}
+/* Step navigation */
+.cp-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:6px 0 20px;position:relative;isolation:isolate}
+.cp-progress:before{content:'';position:absolute;background:#b6d2c5;height:1px;top:13px;left:10%;right:10%;z-index:-1}
+.course-planner .cp-progress button{display:grid;align-content:start;justify-items:center;gap:6px;padding:0 2px;background:none;opacity:1;font-size:12px;color:var(--cp-sub);line-height:1.3}
+.cp-progress b{display:grid;place-items:center;border-radius:50%;border:1px solid #adc9bb;background:white;width:26px;height:26px}
+.cp-progress .done b{background:var(--cp-green);color:white}
+.course-planner .cp-progress [aria-current]{color:var(--cp-green);font-weight:900}
+.course-planner .cp-setup .cp-step{display:none;border:0;padding:0;margin:10px 0}
+.course-planner .cp-setup[data-stage="1"] .cp-step:nth-of-type(1),
+.course-planner .cp-setup[data-stage="2"] .cp-step:nth-of-type(2),
+.course-planner .cp-setup[data-stage="3"] .cp-step:nth-of-type(3){display:grid}
+.cp-setup .cp-step-n{width:auto;padding:0 9px;border-radius:20px;display:flex;gap:4px}
+.cp-setup .cp-step-n:before{content:'STEP';font-size:11px}
+.cp-setup .cp-step .cp-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.cp-setup .cp-step:first-of-type .cp-chips{grid-template-columns:repeat(6,minmax(0,1fr))}
+.cp-setup .cp-step:first-of-type .cp-chips button{grid-column:span 2}
+.cp-setup .cp-step:first-of-type .cp-chips button:nth-child(n+4){grid-column:span 3}
+.course-planner .cp-setup .cp-step button{border-radius:12px;position:relative;padding:12px 4px;font-size:14px;box-shadow:0 2px 7px #193c2610}
+.cp-setup .cp-step:first-of-type button:nth-child(-n+3):before{content:'▣';display:block;font-size:26px;margin-bottom:8px}
+.cp-setup .cp-step:first-of-type button:is(:nth-child(2),:nth-child(3)):before{content:'☾'}
+.course-planner .cp-setup .cp-step button.on{background:#eff9ee;color:var(--cp-green);border:1px solid;box-shadow:inset 0 0 0 1px var(--cp-green)}
+.cp-setup .cp-step button.on:after{content:'✓';position:absolute;top:-5px;right:-3px;background:var(--cp-green);color:white;border-radius:50%;font-size:11px;width:17px;height:17px}
+.cp-setup .cp-actions button{flex:1 0 auto}
+.course-planner .cp-setup:has(.cp-next) .cp-primary{background:none;color:var(--cp-green);font-size:13px;flex-basis:100%}
+.cp-cover{position:relative;display:grid;isolation:isolate;align-items:end;min-height:118px;border-radius:12px;overflow:hidden;background:var(--cp-green);margin-bottom:12px}
+.cp-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.cp-card .cp-cover h2{padding:40px 12px 12px;background:linear-gradient(transparent,#031e1abf);margin:0;color:white}
+.cp-summary .cp-order{display:grid;gap:0}
+.cp-summary .cp-order li{gap:9px;padding:7px 0;border-bottom:1px solid var(--cp-line)}
+.cp-summary .cp-order li:before{display:none}
+.cp-summary .cp-order small{display:block;color:var(--cp-sub);font-weight:500}
+.cp-result-links{display:flex;gap:6px;margin:10px 0}
+.cp-result-links button{flex:1}
+.cp-visit:has(.cp-grip){position:relative}
+.course-planner .cp-grip{position:absolute;right:1px;top:1px;padding:0;width:40px;background:transparent;cursor:grab;touch-action:none;color:var(--cp-green)}
+.cp-grip+.cp-visit-head{padding-right:35px;gap:6px}
+.cp-grip+.cp-visit-head .cp-chev{display:none}
+.cp-drop .cp-visit-head{outline:3px solid var(--cp-green2)}
+.cp-days{max-width:100%;flex-wrap:wrap}
+.cp-cfind{display:grid;gap:8px}
+.cp-empty-card .cp-empty-icon{width:110px;height:auto;background:none}
+.cp-empty-icon .cp-art{width:100%}
+/* Wheel */
+.cp-dial{position:relative;width:min(100%,330px);aspect-ratio:1}
+.cp-dial .cp-wheel-box{width:100%;background:#155639;box-shadow:0 0 0 5px #c4e2ce,0 12px 20px #133a2426}
+.cp-dial .cp-seg-0{fill:#ffdb87}.cp-dial .cp-seg-1{fill:#ffb5a9}.cp-dial .cp-seg-2{fill:#accafa}
+.cp-dial .cp-seg-3{fill:#a4dfb3}.cp-dial .cp-seg-4{fill:#d6b5fa}.cp-dial .cp-seg-5{fill:#ff9d9f}
+.cp-dial .cp-seg-text{fill:#263b34;stroke:none;font-size:11px;font-weight:700}
+.cp-dial .cp-pointer{fill:white;stroke:#165c42;stroke-width:2}
+.course-planner .cp-dial .cp-spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32%;aspect-ratio:1;min-width:0;border-radius:50%;padding:5px;background:white;color:var(--cp-green);font-size:14px;box-shadow:0 4px 10px #173c3450;opacity:1}
+.cp-dial .cp-spin:before{content:'▶';display:block}
+.cp-wheel-wrap .cp-small{margin-top:12px}
+@media(max-width:420px){
+ .cp-grip+.cp-visit-head .cp-thumb{width:38px;height:38px}
+ .cp-progress span{font-size:11px}
+ .cp-dial .cp-spin{line-height:1.15}
+}
+/* The embedded page already supplies the MUSUBU heading. Keep the saved list beside the region. */
+#courseScreen.course-planner[data-screen=hub]{position:relative}
+#courseScreen.course-planner[data-screen=hub] .cp-head{position:absolute;right:12px;top:10px;z-index:1}
+#courseScreen .cp-hub-c .cp-hub-top{padding-right:116px}
+#courseScreen .cp-hub-c .cp-hub-top button{padding-inline:10px}
+#courseScreen .cp-head .cp-ghost{font-size:13px;padding-inline:10px}
+#courseScreen .cp-menu-text b{line-height:1.25}
+.course-planner .cp-tools button{white-space:nowrap}
+.course-planner .cp-summary .cp-order li{min-width:0}
+.cp-summary .cp-order .cp-thumb{flex:none}
+.cp-summary .cp-order li>span:last-child{min-width:0}
+.cp-show-result .cp-panel-map .cp-map{border-radius:12px}
+@media(min-width:1024px){
+ .course-planner .cp-panel-map .cp-map{height:clamp(320px,42vh,510px)}
+}
+/* Match the shared PHASE 05 category treatment in the embedded and standalone views. */
+.course-planner .cp-place-meta{display:flex;flex-wrap:wrap;gap:3px 8px}
+.course-planner .cp-category{background:none;border:0;padding:0;color:var(--musubu-primary,#2f6b4f);font-size:12px;font-weight:600}
+.course-planner .cp-category::before{content:'#'}

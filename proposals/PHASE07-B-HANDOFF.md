@@ -9,3 +9,4 @@
 - 신규 무무 SVG 모듈 course/mumu.js를 .github/release/runtime.txt에 추가하는 독립 패치. #84 변경 목록과 겹치지 않음. 패키징 검증 예정.
 - b8e09be554343bbdc0bd383c79cb165a02a2019e 이후 메인·프로필·테마·미리보기 및 3언어 문구 적용. course/{features-ui,interface,labels}.js, course.css, index.html, integration/main.js. 실제 계정은 기존 바우처 계정 버튼이 있을 때만 연결. 추천 및 돌림판 작업 예정.
 - e93e8576bb7823c9352ccd84f0bd0f8d7710ab84 이후 추천 조건 한 화면, 짧은 시간·지금 출발, 추가 조건, 동일 조건 대안, 기존 일정표·복사, 공통 restricted 필터 반영. p06-check 통과(36조합 및 API 모의). 실제 경로 미확인 시 시간 보장 불가. 다음은 돌림판.
+- db7c6c6b0d6608468c7f3e5639c1aa9571d83209 이후 course/features-ui.js·interface.js 및 p07b-check.mjs. rAF 4.2초, 최대 8개 후보, 일별 지역 기록과 제외, 고정 포인터, 당첨·상세·길찾기. 320/1280 회전 실측. 미리보기에서도 제한 장소 제외하도록 liveRows 적용. 이전 메뉴 API는 보존하고 travelMenu 사용.

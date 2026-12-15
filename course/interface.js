@@ -272,6 +272,7 @@ export function mountCoursePlanner(root, options = {}) {
 
   // ---------- render ----------
   function render() {
+    if (state.roulette.spinning && state.screen==='roulette') return;
     if (state.roulette.spinning) {
       state.roulette.spinId++;
       state.roulette.spinning = false;

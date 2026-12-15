@@ -4,7 +4,7 @@ import {mumu, landscape} from './mumu.js?v=p07b';
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
 // implementation). All text via textContent.
 import {planWalk, walkEstimate, WALK} from './walk.js?v=p06a';
-import {rouletteItems, pickFresh, freshPool, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p06a';
+import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p06a';
 import {communityList, resolveStops, toPlan, shareDraft, findCourses, COMMUNITY_SORTS} from './community.js?v=p06a';
 import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p06a';
 import {modesFor, TRIP_TYPES} from './recommendations.js?v=p06a';
@@ -203,7 +203,7 @@ export function createFeatures(ui) {
     return h('div',{class:'cp-guide'},landscape(region()),h('strong',{text}),mumu(pose));
   }
   function hubC(head, resume, st) {
-    const l=L(), M=l.menu;
+    const l=L(), M=l.travelMenu;
     const preview = h('section',{class:'cp-peek'});
     function show(k) {
       const photos=shown().filter(p=>p.image).slice(0,3);
@@ -288,7 +288,7 @@ export function createFeatures(ui) {
     return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
       h('div', {class: 'cp-screen-title'},
         h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
-        h('h2', {text: Lx.title+' - '+Lx.menu[m].title}), profile()),
+        h('h2', {text: Lx.title+' - '+Lx.travelMenu[m].title}), profile()),
       m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
         h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
@@ -423,38 +423,76 @@ export function createFeatures(ui) {
   function rouletteScreen() {
     const Lx = L(), r = state.roulette;
     const all = places(r.userPlaces);
-    const items = rouletteItems(all, {type: r.type, exclude: r.exclude, visited: ui.visited.list(), skipVisited: r.skipVisited});
-    const recent = r.skipRecent === false ? [] : r.history;
-    const n = items.length, resting = n - freshPool(items, recent).length;
-    const won = r.result && items.find(p => p.id === r.result) ? ui.ctx.info(r.result) : null;
+    const day = new Intl.DateTimeFormat('en-CA',{timeZone:region()==='fukuoka'?'Asia/Tokyo':'Asia/Seoul'}).format(new Date());
+    const historyKey='musubu.course.picks.'+region();
+    if(r.historyKey!==historyKey || r.day!==day) {
+      Object.assign(r,{day,historyKey,history:[],pool:null,result:null});
+      try {
+        const saved=JSON.parse(localStorage.getItem(historyKey));
+        if(saved?.day===day && Array.isArray(saved.ids)) r.history=saved.ids.filter(id=>typeof id==='string');
+      } catch { /* session only */ }
+    }
+    function remember(ids) {
+      r.history=ids;
+      try { localStorage.setItem(historyKey,JSON.stringify({day,ids})); } catch { /* session only */ }
+    }
+    const eligible = rouletteItems(all,{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
+    const remaining=eligible.filter(p=>r.skipRecent===false || !r.history.includes(p.id));
+    const signature=JSON.stringify([r.type,r.skipRecent,eligible.map(p=>p.id)]);
+    if(signature!==r.signature || !r.pool) {
+      r.signature=signature;
+      r.result=null;
+      const bag=remaining.slice();
+      r.pool=[];
+      while(bag.length && r.pool.length<8) r.pool.push(bag.splice(pickIndex(bag.length),1)[0].id);
+      r.rotation=0;
+    }
+    const items=r.pool.map(id=>eligible.find(p=>p.id===id));
+    const n=items.length, won=r.result && ui.ctx.info(r.result);
+    function redraw(auto=false) {
+      r.pool=null;
+      ui.render();
+      if(auto) ui.root.querySelector('.cp-spin')?.click();
+    }
     const spin = () => {
-      if (n < 2 || r.spinning) return;
-      const k = pickFresh(items, recent);
-      const spinId = r.spinId = (r.spinId || 0) + 1;
-      const target = landingAngle(k, n, {turns: reduceMotion() ? 0 : 5, from: r.rotation});
-      r.spinning = true; r.result = null;
-      const wheel = ui.root.querySelector('.cp-wheel-g');
-      const finish = () => {
-        if (r.spinId !== spinId) return;
-        if (!wheel?.isConnected || !ui.ctx.info(items[k].id) || !ui.root.classList.contains('course-planner')) {
-          r.spinning = false;
-          if (state.screen === 'roulette' && ui.root.isConnected) ui.render();
-          return;
-        }
-        r.spinning = false; r.rotation = target; r.result = items[k].id; r.history = [...r.history.filter(x => x !== items[k].id), items[k].id].slice(-10);
-        ui.render(); ui.root.querySelector('.cp-win h3')?.focus();
+      if (!n || r.spinning) return;
+      if(won && r.skipRecent!==false) return redraw(true);
+      const k=pickIndex(n);
+      const spinId=r.spinId=(r.spinId||0)+1;
+      const wheel=ui.root.querySelector('.cp-wheel-g');
+      const panel=ui.root.querySelector('.cp-roulette');
+      const from=r.rotation, target=landingAngle(k,n,{turns:5,from});
+      r.spinning=true;
+      r.result=null;
+      panel.querySelector('.cp-live').replaceChildren();
+      panel.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
+      panel.querySelectorAll('.cp-seg.win').forEach(el=>el.classList.remove('win'));
+      panel.classList.add('spinning');
+      panel.querySelector('.cp-wheel-box').setAttribute('aria-busy','true');
+      wheel.closest('.cp-dial').scrollIntoView({block:'center',behavior:'instant'});
+      const finish=()=>{
+        if(r.spinId!==spinId) return;
+        r.spinning=false;
+        if(!ui.ctx.info(items[k].id)) return redraw();
+        r.rotation=target%360;
+        r.result=items[k].id;
+        remember([...r.history.filter(x=>x!==r.result),r.result]);
+        ui.render();
+        ui.root.querySelector('.cp-win h3')?.focus({preventScroll:true});
+        ui.root.querySelector('.cp-win')?.scrollIntoView({block:'nearest',behavior:reduceMotion()?'instant':'smooth'});
       };
-      if (!wheel || reduceMotion()) { finish(); return; }
-      ui.root.querySelector('.cp-spin').disabled = true;
-      ui.root.querySelector('.cp-wheel-box').setAttribute('aria-busy','true');
-      ui.root.querySelector('.cp-wheel-box')?.classList.add('spinning');
-      ui.root.querySelectorAll('.cp-seg.win').forEach(s => s.classList.remove('win'));
-      wheel.style.transition = 'transform 4.2s cubic-bezier(.12,.72,.16,1)';
-      requestAnimationFrame(() => { wheel.style.transform = `rotate(${target}deg)`; });
-      let done = false;
-      const end = () => { if (!done) { done = true; finish(); } };
-      wheel.addEventListener('transitionend', end, {once: true});
-      setTimeout(end, 4500);
+      if(reduceMotion()) return finish();
+      let start=null;
+      function frame(t) {
+        if(r.spinId!==spinId || !wheel.isConnected) return;
+        start??=t;
+        const progress=Math.min(1,(t-start)/4200);
+        const angle=from+(target-from)*(1-(1-progress)**3);
+        wheel.style.transform='rotate('+angle+'deg)';
+        if(progress<1) requestAnimationFrame(frame);
+        else requestAnimationFrame(finish);
+      }
+      requestAnimationFrame(frame);
     };
     const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } };
     const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
@@ -469,13 +507,17 @@ export function createFeatures(ui) {
         h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
           h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; ui.render(); }}),
           h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
-      n < 2 ? [h('p', {class: 'cp-note', role: 'status', text: Lx.rouletteFew}), n===1 ? winCard(items[0],false) : null] : h('div', {class: 'cp-wheel-wrap'},
-        h('div',{class:'cp-dial'},wheelSvg(items, r.rotation, key, won?.id),
-        h('button', {type: 'button', class: 'cp-primary cp-spin', onclick: spin, disabled: r.spinning ? true : null, text: r.result ? Lx.again : Lx.spinNow})),
-        h('p', {class: 'cp-small', text: [Lx.inWheel(n), resting ? Lx.freshNote(resting) : null, Lx.spinHint].filter(Boolean).join(' · ')})),
-      h('div', {'aria-live': 'polite', class: 'cp-live'}, won ? winCard(won) : null),
-      history.length > 1 ? h('p', {class: 'cp-small cp-picked'}, Lx.picked + ': ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
-        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { r.history = []; ui.render(); }})) : null);
+      !n ? h('p',{class:'cp-note',role:'status',text:eligible.length?Lx.exhausted:Lx.noResults}) : h('div',{class:'cp-wheel-wrap'},
+        h('div',{class:'cp-dial'},wheelSvg(items,r.rotation,key,won?.id),
+          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,text:'SPIN'})),
+        h('p',{class:'cp-small',text:Lx.pool+' · '+n+' / '+eligible.length}),
+        h('div',{class:'cp-inline cp-wrap'},
+          remaining.length>8?h('button',{class:'cp-ghost',type:'button',text:Lx.shuffle,onclick:()=>redraw()}):null,
+          remaining.length?h('button',{class:'cp-primary cp-roll',type:'button',text:won?Lx.again:Lx.spin,onclick:spin})
+            :h('p',{role:'status',text:Lx.exhausted}))),
+      h('div',{'aria-live':'polite',class:'cp-live'},won?winCard(won,true,!!remaining.length):null),
+      history.length > 0 ? h('p', {class: 'cp-small cp-picked'}, Lx.todayPicks + ' · ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
+        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { remember([]); redraw(); }})) : null);
   }
   function wheelSvg(items, rotation, onKey, winId) {
     const n = items.length, R = 140, C = 150, ns = 'http://www.w3.org/2000/svg';
@@ -486,7 +528,7 @@ export function createFeatures(ui) {
     items.forEach((p, k) => {
       const a0 = k * 360 / n, a1 = (k + 1) * 360 / n, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
       const colour = k === n - 1 && k % 6 === 0 ? 2 : k % 6; // the last segment never repeats the first one's colour
-      g.append(el('path', {d: `M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
+      g.append(el('path', {'data-id':p.id,d:n===1?'M150 10a140 140 0 1 1 0 280a140 140 0 1 1 0 -280':`M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
       const mid = (a0 + a1) / 2, label = ui.nameOf(p.names);
       // Radial label (reads from the hub outwards), so many short segments stay legible.
       const left = mid > 180; // left half: turned the other way so the text is never upside down
@@ -506,19 +548,20 @@ export function createFeatures(ui) {
       g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,24 L138,2 L162,2 Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }
-  function winCard(p, drawn = true) {
+  function winCard(p, drawn = true, again = true) {
     const Lx = L(), visited = ui.visited.has(p.id);
     const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
     const intro = p.intro ? ui.nameOf(p.intro) : p.residentNote || '';
-    return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
+    return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),drawn?mumu('won'):null,
       h('div', {class: 'cp-win-body'},
         h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
         h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
+        h('small',{text:hoursLine(p,state.roulette.day)}),
         h('p', {class: 'cp-tags'}, categoryTag(p),
           h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
           visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
         h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
+          drawn ? h('button',{type:'button',class:'cp-link',disabled:!again,text:Lx.again,onclick:()=>{
             ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
             ui.root.querySelector('.cp-spin')?.click();
           }}) : null,

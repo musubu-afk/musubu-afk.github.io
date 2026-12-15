@@ -756,3 +756,24 @@
 .cp-setup .cp-more select[size]{height:auto}
 .course-planner .cp-setup .cp-actions .cp-next{background:white;color:var(--cp-green);border:1px solid var(--cp-line)}
 @media(max-width:440px){.course-planner .cp-layout:not(.has-plan){padding:6px 0}.course-planner .cp-setup{padding:10px}.cp-setup .cp-guide{min-height:100px}}
+.cp-roulette .cp-dial{width:min(96%,380px);margin:12px auto}
+.cp-roulette .cp-dial .cp-pointer{fill:#ffbd0a;stroke:#ce7802;animation:none}
+.cp-roulette .cp-dial .cp-wheel-box{background:#006d28}
+.cp-dial .cp-wheel-rim circle{fill:#fff5aa}
+.cp-roulette .cp-dial .cp-seg-0{fill:#dff8ad}.cp-roulette .cp-dial .cp-seg-1{fill:#fff2c0}.cp-roulette .cp-dial .cp-seg-2{fill:#ffd3e0}
+.cp-roulette .cp-dial .cp-seg-3{fill:#e8d5ff}.cp-roulette .cp-dial .cp-seg-4{fill:#c5eaff}.cp-roulette .cp-dial .cp-seg-5{fill:#a0f2eb}
+.cp-roulette.spinning .cp-wheel-box{pointer-events:none}
+.cp-roulette.spinning .cp-spin:before{content:'✦';animation:cp-hop .5s infinite}
+.cp-roulette .cp-win{position:relative;padding-top:30px}
+.cp-win .cp-mumu{z-index:1;width:80px;height:75px;top:-4px;left:0}
+.cp-roulette .cp-win:before{content:'✧  ✦  ✧';position:absolute;top:0;left:80px;color:#e58c00;font-size:22px}
+.cp-roulette .cp-wheel-wrap .cp-small{margin:0;text-align:center}
+.cp-guide strong{text-wrap:balance}
+.cp-guide:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#effaffee,transparent 63%);pointer-events:none;z-index:-1}
+.cp-guide .cp-hills{z-index:-2}
+.cp-guide .cp-mumu{z-index:-1}
+.cp-setup .cp-step:first-of-type button:nth-child(-n+3):before{content:none!important}
+#courseScreen.course-planner[data-screen=hub] .cp-head{position:absolute;top:12px;right:22px}
+#courseScreen .cp-hub-c .cp-hub-top{padding-right:150px;min-height:44px}
+#courseScreen .cp-hub-c .cp-hub-top button{padding-inline:6px;font-size:13px}
+@media(max-width:370px){#courseScreen.course-planner[data-screen=hub] .cp-head{position:static}#courseScreen .cp-hub-c .cp-hub-top{padding:0}}

@@ -642,6 +642,5 @@ for (const l of LANGS) {
   const a=labels[l], [title,course,desc,recommend,community,roulette,custom,discover,nature,dining,heritage,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated]=travelCopy[l];
   Object.assign(a,{title,discover,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated,
     guide:{recommend,community,roulette,custom},themeName:{nature,food:dining,history:heritage}});
-  Object.assign(a.menu.course,{title:course,desc});
-  a.feat.recommend.title=course;
+  a.travelMenu={...a.menu,course:{title:course,desc}};
 }

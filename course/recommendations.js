@@ -1,7 +1,7 @@
 // Candidate scoring and selection. Straight-line distance is used ONLY to rank and shortlist
 // candidates; it never becomes a travel time.
-import {dayState, addDays} from './constraints.js';
-import {metres} from './visit-adapter.js';
+import {dayState, addDays} from './constraints.js?v=p07f';
+import {metres} from './visit-adapter.js?v=p07f';
 
 export const TRIP_TYPES = {
   half: {days: 1, start: '09:00', end: '13:00'},

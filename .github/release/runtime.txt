@@ -115,6 +115,12 @@ content-locales.js
 coupon-locales.js
 coupons.css
 coupons.js
+course/art/community.webp
+course/art/course.webp
+course/art/custom.webp
+course/art/lake.webp
+course/art/mumu.webp
+course/art/roulette.webp
 course/budget.js
 course/community.js
 course/constraints.js

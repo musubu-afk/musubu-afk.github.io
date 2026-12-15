@@ -3,8 +3,8 @@
 // A course only references registered place ids; it never carries place data of its own, so a deleted
 // or hidden place simply drops out when the course is imported. No fake "user" course is ever shown:
 // a sample must carry test: true and is labelled as TEST DATA.
-import {emptyPlan, addVisit, uid} from './itinerary.js?v=p06a';
-import {MODES, PURPOSES} from './recommendations.js?v=p06a';
+import {emptyPlan, addVisit, uid} from './itinerary.js?v=p07f';
+import {MODES, PURPOSES} from './recommendations.js?v=p07f';
 
 export const COMMUNITY_VERSION = 1;
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '';

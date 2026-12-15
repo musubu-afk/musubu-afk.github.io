@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>MUSUBU 여행 코스 · 개발 미리보기</title>
-<link rel="stylesheet" href="course.css?v=p07b">
+<link rel="stylesheet" href="course.css?v=p07f">
 <style>body{margin:0;background:#f3f7f5}</style>
 </head>
 <body>
@@ -15,11 +15,11 @@
 <script type="module">
 // Standalone preview. No Supabase keys: places come from a dated snapshot. No route engine is
 // connected, so travel times stay unknown unless ?test=1 (fake TEST DATA, clearly marked).
-import {mountCoursePlanner} from './interface.js?v=p07b';
-import {connectHost, liveRows} from './integration/host.js?v=p07b';
+import {mountCoursePlanner} from './interface.js?v=p07f';
+import {connectHost, liveRows} from './integration/host.js?v=p07f';
 import {mockProvider} from './route-adapter.js';
 import {fromVisitForecast, weatherLookup} from './weather.js';
-import {createLeafletCourseMap, LEAFLET_COURSE_CSS} from './integration/leaflet-map.js?v=p06a';
+import {createLeafletCourseMap, LEAFLET_COURSE_CSS} from './integration/leaflet-map.js?v=p07f';
 const params = new URLSearchParams(location.search);
 const pick = v => ['ko', 'ja', 'en'].includes(v) ? v : null;
 let lang = pick(params.get('lang'));

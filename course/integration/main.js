@@ -7,11 +7,11 @@
 //   weather  visit/weather.js forecast() for the region centre (Asia/Tokyo, Asia/Seoul), once per region
 //   location routes/location.js geoOptions + fix(), only when the visitor presses 현재 위치
 // No snapshot, no test data, no merchants (none are approved), no community posts, no DB writes.
-import {mountCoursePlanner} from '../interface.js?v=p07b';
-import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p07b';
-import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p06a';
-import {fromVisitForecast, weatherLookup} from '../weather.js';
-import {labels} from '../labels.js?v=p07b';
+import {mountCoursePlanner} from '../interface.js?v=p07f';
+import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p07f';
+import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p07f';
+import {fromVisitForecast, weatherLookup} from '../weather.js?v=p07f';
+import {labels} from '../labels.js?v=p07f';
 import {createCourseRoutes} from '../../routes/course-service.js';
 import {geoOptions, fix} from '../../routes/location.js';
 import {forecast} from '../../visit/weather.js';
@@ -29,7 +29,7 @@ let planner = null, root = null, entered = false, loading = false;
 function css() {
   if (doc.querySelector('link[data-course-css]')) return;
   const link = doc.createElement('link');
-  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p07b', import.meta.url).href; link.dataset.courseCss = '';
+  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p07f', import.meta.url).href; link.dataset.courseCss = '';
   const st = doc.createElement('style');
   st.dataset.courseCss = '';
   st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}' +

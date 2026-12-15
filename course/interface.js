@@ -3,22 +3,22 @@
 //
 // Layout: A conditions (core first, details folded) → B result summary (status, stats, order, issues)
 // → tabs 일정 / 지도 / 비용 (all shown side by side on wide screens) → C editing with an impact notice.
-import {labels, duration, LANGS} from './labels.js?v=p07b';
-import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p07b';
+import {labels, duration, LANGS} from './labels.js?v=p07f';
+import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p07f';
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
-  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p06a';
-import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js';
-import {createFeatures} from './features-ui.js?v=p07b';
-import {createVisitedStore} from './roulette.js?v=p06a';
-import {routeLines} from './integration/leaflet-map.js?v=p06a';
-import {computeBudget, formatMoney} from './budget.js';
-import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p07b';
-import {merchantsNear} from './merchants.js';
-import {suggestFixes, previewFix} from './fixes.js?v=p06a';
-import {weatherAdvice} from './weather.js';
-import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js?v=p06a';
-import {ZONES, parseClock, clock, toLocal, DAY} from './constraints.js';
-import {explainSelection, packReasons, unpackReasons} from './reasons.js?v=p06a';
+  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p07f';
+import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js?v=p07f';
+import {createFeatures} from './features-ui.js?v=p07f';
+import {createVisitedStore} from './roulette.js?v=p07f';
+import {routeLines} from './integration/leaflet-map.js?v=p07f';
+import {computeBudget, formatMoney} from './budget.js?v=p07f';
+import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p07f';
+import {merchantsNear} from './merchants.js?v=p07f';
+import {suggestFixes, previewFix} from './fixes.js?v=p07f';
+import {weatherAdvice} from './weather.js?v=p07f';
+import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js?v=p07f';
+import {ZONES, parseClock, clock, toLocal, DAY} from './constraints.js?v=p07f';
+import {explainSelection, packReasons, unpackReasons} from './reasons.js?v=p07f';
 
 const LOCALE = {ko: 'ko-KR', ja: 'ja-JP', en: 'en-US'};
 const MODE_ICON = {transit: '🚌', car: '🚗', walk: '🚶', bike: '🚲'};
@@ -267,8 +267,9 @@ export function mountCoursePlanner(root, options = {}) {
     return w && Number.isFinite(w.tempMin) && Number.isFinite(w.tempMax)
       ? 'Open-Meteo · ' + w.tempMin + '–' + w.tempMax + ' °C' : L().weatherUnknown;
   }
-  function suggest(theme) {
-    Object.assign(state.form,{short:null,purposes:theme==='food'?['food','cafe']:[theme],tripType:'day',days:null,start:null,end:null});
+  // purposes: a theme with a single registered place also asks for nature spots, so the result is a course, not one stop.
+  function suggest(theme, purposes = null) {
+    Object.assign(state.form,{short:null,purposes:purposes ? purposes : theme==='food'?['food','cafe']:[theme],tripType:'day',days:null,start:null,end:null});
     go('recommend');
   }
   const features = createFeatures({h, L, suggest, forecastText, state, ctx, root, mapHost, options, nameOf, render: () => render(), go, startPlan, planScreen,
@@ -414,7 +415,9 @@ export function mountCoursePlanner(root, options = {}) {
       o.style && o.style !== 'balanced' ? Lx.style[o.style] : null].filter(Boolean);
     if (p.kind === 'walk' && o.walk) bits.push(Lx.minutesN(o.walk.minutes), Lx.kmN(o.walk.km));
     const mine = p.kind === 'custom' ? null : h('button', {type: 'button', class: 'cp-link', text: '✏️ ' + Lx.editAsMine, onclick: asMine});
-    if (p.kind === 'custom') return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
+    // The summary strip and the day heading already say region, date and mode; repeat them only when those are hidden.
+    const line = state.editing || !p.items.some(i => i.type === 'visit') ? h('p', {text: bits.join(' · ')}) : null;
+    if (p.kind === 'custom') return h('section', {class: 'cp-bar'}, line,
       p.from?.type === 'community' ? h('span', {class: 'cp-tag', text: L().feat.community.title}) : null,
       h('button', {type: 'button', class: 'cp-link', text: Lx.shareExport, onclick: () => {
         // Sharing starts from a saved course (the share box reads the saved copy).
@@ -422,7 +425,7 @@ export function mountCoursePlanner(root, options = {}) {
         state.share = {id: p.id, title: p.name || '', desc: ''}; go('community'); }}));
     if (p.kind === 'walk') return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}),
       h('button', {type: 'button', class: 'cp-link', text: Lx.changeConditions, onclick: () => { state.view = 'setup'; render(); }}), mine);
-    return h('section', {class: 'cp-bar'}, h('p', {text: bits.join(' · ')}), mine,
+    return h('section', {class: 'cp-bar'}, line, mine,
       state.rec ? h('button',{type:'button',class:'cp-ghost cp-alternative',disabled:state.busy,text:Lx.another,onclick:()=>create(true)}):null,
       h('button', {type: 'button', class: 'cp-link', text: Lx.changeConditions, onclick: () => {
         // The form starts from this plan's conditions.
@@ -458,7 +461,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {text: state.busy ? Lx.computing : Lx.status[status]})),
         state.busy ? h('span', {class: 'cp-small', 'data-progress': '', text: Lx.progress(state.progress)}) : null,
         state.busy ? h('button', {type: 'button', class: 'cp-link', text: Lx.cancel, onclick: () => state.controller?.abort()}) : null),
-      h('details',{class:'cp-breakdown',open:!!it?.conflicts?.length},h('summary',{text:Lx.detail}),
+      h('details',{class:'cp-breakdown'},h('summary',{text:Lx.detail}),
       h('p', {class: 'cp-status-help', text: state.busy ? '' : Lx.statusHelp[status]}),
       it && visits.length ? h('dl', {class: 'cp-stats'},
         stat(Lx.statPlaces, String(visits.length)),
@@ -620,10 +623,10 @@ export function mountCoursePlanner(root, options = {}) {
         h('input', {type: 'time', value: ds.start, 'aria-label': Lx.start, onchange: ev => edit(p => setDayTimes(p, day.index, ev.target.value, ds.end))}),
         h('span', {text: '–'}),
         h('input', {type: 'time', value: ds.end, 'aria-label': Lx.end, onchange: ev => edit(p => setDayTimes(p, day.index, ds.start, ev.target.value))}))
-        : h('span', {class: 'cp-pill', text: ds.start + '–' + ds.end}),
+        : day.overrun ? h('span', {class: 'cp-pill', text: ds.start + '–' + ds.end}) : null,
       w ? h('span', {class: 'cp-pill cp-weather' + (w.outdoorRisk ? ' risk' : ''), title: Lx.weatherBasis},
         (w.storm ? '⛈ ' : w.rainy ? '☔ ' : w.windy ? '💨 ' : '') + Lx.weatherLine(w.rainChanceMax, w.windMax, w.tempMin, w.tempMax)) :
-        options.weather ? h('span', {class: 'cp-pill', text: Lx.weatherUnknown}) : null,
+        options.weather && state.editing ? h('span', {class: 'cp-pill', text: Lx.weatherUnknown}) : null,
       day.overrun ? h('span', {class: 'cp-pill bad', text: Lx.overrunBy(duration(state.lang, day.overrun))}) : null);
   }
   function dayRows(day) {
@@ -702,12 +705,11 @@ export function mountCoursePlanner(root, options = {}) {
         h('span', {class: 'cp-num', text: String(n)}),
         img ? h('img', {src: img, alt: '', loading: 'lazy', class: 'cp-thumb', onerror: ev => ev.target.remove()}) : h('span', {class: 'cp-thumb cp-thumb-none', 'aria-hidden': 'true'}),
         h('span', {class: 'cp-visit-main'},
-          h('span', {class: 'cp-visit-time', text: e.start == null ? Lx.unknownTime : at(e.start, day.index) + '–' + at(e.end, day.index)}),
+          h('span', {class: 'cp-visit-time' + (e.start == null ? ' none' : ''), text: e.start == null ? Lx.unknownTime : at(e.start, day.index) + '–' + at(e.end, day.index)}),
           h('span', {class: 'cp-visit-name', text: nameOf(i.names)}),
           e.requested ? h('small',{text:Lx.visitAt+' '+e.requested}) : null,
           h('span', {class: 'cp-tags'},
-            h('span', {class: 'cp-tag', text: duration(state.lang, e.stay.minutes) + (e.stay.basis === 'user' ? '' : ' · ' + Lx.stayBasisShort[e.stay.basis])}),
-            typeof i.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: i.outdoor ? Lx.outdoor : Lx.indoor}) : null,
+            h('span', {class: 'cp-tag', text: ['user', 'official', 'sourced'].includes(e.stay.basis) ? duration(state.lang, e.stay.minutes) : Lx.aboutTime(duration(state.lang, e.stay.minutes))}),
             features.categoryTag(i),
             e.issue ? h('span', {class: 'cp-tag ' + (bad ? 'bad' : 'warn'), text: Lx.issue[e.issue]}) : null,
             advice.length ? h('span', {class: 'cp-tag warn', text: Lx.advice[advice[0].type]}) : null,
@@ -720,6 +722,7 @@ export function mountCoursePlanner(root, options = {}) {
           e.stay.note ? fact('', nameOf(e.stay.note)) : null,
           fact(Lx.hours, hoursText(e)),
           e.solar ? fact(Lx.sun, Lx.sunTimes(e.solar.sunrise.slice(11), e.solar.sunset.slice(11))) : null,
+          typeof i.outdoor === 'boolean' ? fact(Lx.themesL, i.outdoor ? Lx.outdoor : Lx.indoor) : null,
           fact(Lx.fee, fee)),
         why.why.length || cautions.length ? h('div', {class: 'cp-why'},
           why.why.length ? [h('h4', {text: Lx.whyTitle}), h('ul', {}, why.why.map(r => h('li', {class: 'ok', text: reasonText(r)})))] : null,
@@ -756,7 +759,7 @@ export function mountCoursePlanner(root, options = {}) {
     return h('li', {class: 'cp-pause cp-' + e.type},
       h('span', {class: 'cp-pause-icon', 'aria-hidden': 'true', text: e.type === 'meal' ? '🍽' : '☕'}),
       h('div', {class: 'cp-pause-main'},
-        h('span', {class: 'cp-visit-time', text: e.start == null ? Lx.unknownTime : at(e.start, day.index) + '–' + at(e.end, day.index)}),
+        h('span', {class: 'cp-visit-time' + (e.start == null ? ' none' : ''), text: e.start == null ? Lx.unknownTime : at(e.start, day.index) + '–' + at(e.end, day.index)}),
         h('b', {text: Lx[e.type] + ' · ' + duration(state.lang, e.minutes)}),
         e.shopId ? h('small', {class: 'cp-shop-stop', text: ' ' + Lx.shopStop(shopName(e.shopId))}) : null,
         e.wait > 0 ? h('small', {text: ' ' + Lx.freeTime(duration(state.lang, e.wait))}) : null,

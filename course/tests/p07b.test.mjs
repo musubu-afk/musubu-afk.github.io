@@ -39,3 +39,14 @@ test('07B persistence provider is disabled',async()=>{
   assert.deepEqual(await sharing.list(),[]);
   await assert.rejects(sharing.publish(),/disabled/);
 });
+
+test('home themes: castle ruins are history, shops are not nature, every course image is in the release list', async () => {
+  const {readFileSync, readdirSync} = await import('node:fs');
+  const {visitInfo} = await import('../visit-adapter.js');
+  const row = id => ({id, kind: 'resident', region: 'fukuoka', category: 'scenery', name: 'x', latitude: 33.58, longitude: 130.38});
+  assert.equal(visitInfo(row('0c42e25e-819e-413b-8459-33ddea9d4964')).themes[0], 'history');
+  for (const id of ['62b84ee7-5274-4188-ab5d-d5943f4fceb7', 'b83d5804-a0b9-4632-b2b9-86804b996a6c'])
+    assert.ok(!visitInfo(row(id)).themes.includes('nature'));
+  const list = readFileSync(new URL('../../.github/release/runtime.txt', import.meta.url), 'utf8').split('\n');
+  for (const f of readdirSync(new URL('../art/', import.meta.url))) assert.ok(list.includes('course/art/' + f), f);
+});

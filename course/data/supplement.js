@@ -25,6 +25,11 @@ export const supplement = {
     stay: {minutes: 60, basis: 'musubu', note: w('1950 낭만스튜디오 일반 관람 기준 MUSUBU 기본값', '1950浪漫スタジオの一般見学を想定したMUSUBUの目安', 'MUSUBU default for the 1950 studio general visit')}},
   // 오호리공원 — catalog: 30 min planning estimate from the city's 2 km figure at 4 km/h
   'ceb3134d-f2f8-4203-b3ac-4df8a935edd0': {themes: ['nature', 'photo', 'family', 'friends'], outdoor: true},
+  // 후쿠오카 성터 — nationally designated historic site (国史跡 福岡城跡); the registration category is only 'scenery'.
+  '0c42e25e-819e-413b-8459-33ddea9d4964': {themes: ['history', 'photo', 'nature'], outdoor: true},
+  // 포켓몬센터 — a shop inside JR博多シティ: shopping, not nature. 하카타역 — a station building, not nature.
+  '62b84ee7-5274-4188-ab5d-d5943f4fceb7': {themes: ['shopping', 'family', 'friends'], outdoor: false},
+  'b83d5804-a0b9-4632-b2b9-86804b996a6c': {themes: ['shopping', 'photo'], outdoor: null},
   // 유후인 — Oita Prefecture, ~100 km from Fukuoka city: never auto-added to a Fukuoka day plan.
   '15450b80-c5a8-404f-9a23-3fd57acedae0': {themes: ['nature', 'food', 'friends'], outdoor: true, outOfArea: true,
     stay: {minutes: 180, basis: 'musubu', note: w('역~유노츠보 거리~긴린코 산책 기준 MUSUBU 기본값(이동 제외)', '駅〜湯の坪街道〜金鱗湖の散策を想定したMUSUBUの目安（移動を除く）', 'MUSUBU default for station → Yunotsubo street → Lake Kinrin (travel excluded)')}}

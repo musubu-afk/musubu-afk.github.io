@@ -2,7 +2,7 @@
 // (recommendations.js ranked entries) and from the place's own checked data (hours state, fee). Nothing
 // here adds a score or changes the selection; it only explains it. Reasons are stored with the plan as
 // short codes from a fixed list (storage.js keeps only these codes), so a saved course keeps them.
-import {dayState, addDays} from './constraints.js';
+import {dayState, addDays} from './constraints.js?v=p07f';
 
 // Positive reasons first (shown as "추천 이유"), cautions after (shown as "확인할 점").
 export const WHY = ['must', 'purpose', 'story', 'indoorRain', 'open', 'free', 'near'];

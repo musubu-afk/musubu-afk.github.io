@@ -972,3 +972,13 @@
 .cp-scene-won:after{content:'✦';position:absolute;top:9%;left:10%;font-size:24px;color:#efad04;text-shadow:6em .8em #f48c6c,8em 6em #21be70,14em 1em #61bbff,.3em 6em #ffa521;animation:cp-spark .6s ease-out 2 alternate;pointer-events:none}
 @keyframes cp-spark{from{transform:translateY(-20px);opacity:.25}to{transform:translateY(3px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.cp-scene-won:after{animation:none}}
+
+/* Final readability pass: one place for each fact, one add-place button, quieter unknown times. */
+.cp-timeline .cp-visit-time.none{color:#6b7d74;font-weight:500}
+.cp-day-info:empty{display:none}
+.course-planner .cp-toggle.on{background:#006a2a;border-color:#006a2a;color:#fff}
+.cp-tl-head~.cp-place-search:not([open]){display:none}
+.course-planner .cp-tl-head .cp-new-day,.course-planner .cp-tl-head .cp-delete-day{min-height:36px;font-size:13px}
+.cp-timeline .cp-visit-name{overflow-wrap:anywhere;line-height:1.3}
+.cp-timeline .cp-visit-head .cp-tags{gap:2px 8px}
+.cp-pause-main .cp-edit{gap:6px}

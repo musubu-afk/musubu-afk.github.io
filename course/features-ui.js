@@ -2,14 +2,14 @@
 // my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
 // implementation). All text via textContent.
-import {planWalk, walkEstimate, WALK} from './walk.js?v=p06a';
-import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p06a';
-import {communityList, resolveStops, toPlan, shareDraft, publicCopy, findCourses, COMMUNITY_SORTS} from './community.js?v=p07b';
-import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p06a';
-import {modesFor, TRIP_TYPES} from './recommendations.js?v=p06a';
-import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js';
-import {fitVisit, clock} from './constraints.js';
-import {metres} from './visit-adapter.js';
+import {planWalk, walkEstimate, WALK} from './walk.js?v=p07f';
+import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p07f';
+import {communityList, resolveStops, toPlan, shareDraft, publicCopy, findCourses, COMMUNITY_SORTS} from './community.js?v=p07f';
+import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p07f';
+import {modesFor, TRIP_TYPES} from './recommendations.js?v=p07f';
+import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js?v=p07f';
+import {fitVisit, clock} from './constraints.js?v=p07f';
+import {metres} from './visit-adapter.js?v=p07f';
 
 
 export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
@@ -256,17 +256,21 @@ export function createFeatures(ui) {
   }
   // The region's approved places: a swipe row on phones (a grid of six on wide screens) and 전체 보기.
   function suggestions() {
-    const l = L(), cards = [], seen = new Set(), covers = new Set();
+    const l = L(), cards = [], used = new Set(), covers = new Set();
     const candidates = shown().filter(p=>!p.outOfArea);
-    for (const theme of ['nature','food','history','cafe','photo','shopping']) {
-      const stops = candidates.filter(p => (p.themes.includes(theme) || (theme==='food' && categoryOf(p)==='cafe') ||
-        (theme === 'cafe' && p.category === 'dessert') || (theme === 'shopping' && p.category === 'gift'))).slice(0,3);
-      const key = stops.map(p => p.id).join(',');
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      const cover = stops.find(p=>p.image && !covers.has(p.image)) || stops[0];
-      covers.add(cover.image);
-      cards.push(h('button',{type:'button',class:'cp-trip-card',onclick:() => ui.suggest(theme)},
+    // 'food' already covers cafés, so there is no separate café card. A theme appears only when it has a
+    // registered place that no earlier card stands for; its cover is a place whose main theme it is.
+    for (const theme of ['nature','food','history','shopping','photo']) {
+      const all = candidates.filter(p => p.themes.includes(theme) || (theme === 'food' && categoryOf(p) === 'cafe') ||
+        (theme === 'shopping' && p.category === 'gift'));
+      const own = all.filter(p => p.themes[0] === theme);
+      const fresh = [...own, ...all.filter(p => !own.includes(p))].filter(p => !used.has(p.id));
+      if (!fresh.length) continue;
+      const cover = fresh.find(p=>p.image && !covers.has(p.image)) || fresh[0];
+      const stops = [cover, ...fresh.filter(p => p !== cover)].slice(0,3);
+      (own.length ? own : stops).forEach(p => used.add(p.id));
+      if (cover.image) covers.add(cover.image);
+      cards.push(h('button',{type:'button',class:'cp-trip-card',onclick:() => ui.suggest(theme, all.length < 2 && theme !== 'nature' ? [theme,'nature'] : null)},
         photo(cover,'cp-trip-image'), h('span',{text:l.day}), h('b',{text:l.themeName[theme] || l[theme]}),
         h('small',{text:stops.map(p => ui.nameOf(p.names)).join(' · ')})));
     }

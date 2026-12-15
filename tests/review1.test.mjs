@@ -25,7 +25,6 @@ test('dropdown kinds come only from data the place carries; unknown places get t
   assert.equal(placeKind({landmark:true,type:'somethingNew'}),'place');
   assert.equal(placeKind({stationType:'train',names:{}}),'train');
   assert.equal(placeKind({stationType:'subway',names:{}}),'subway');
-  assert.equal(placeKind({musubu:true,resident:true,category:'meal'}),'user');
   assert.equal(placeKind({musubu:true,category:'scenery'}),'park');
   assert.equal(placeKind({musubu:true,category:'unknown'}),'place');
   assert.equal(placeKind({category:'public_transport.bus'}),'bus');
@@ -36,6 +35,19 @@ test('dropdown kinds come only from data the place carries; unknown places get t
   assert.equal(placeKind({name:'博多駅 ホテル 大学 空港'}),'place');
   assert.equal(placeKind(null),'place');
   for(const p of [{},{category:'x'},{resultType:'amenity'}])assert.ok(PLACE_KINDS.includes(placeKind(p)));
+});
+
+test('registered places and merchants keep their category regardless of source',()=>{
+  for(const [category,kind] of Object.entries({meal:'shop',dessert:'shop',gift:'shop',stay:'hotel',
+    scenery:'park',walk:'attraction',photo:'attraction',local:'attraction',rest:'attraction',other:'place'})){
+    for(const resident of [true,false]){
+      const record=Object.freeze({musubu:true,resident,category});
+      assert.equal(placeKind(record),kind);
+      assert.equal(record.resident,resident);
+    }
+  }
+  assert.equal(placeKind({musubu:true,resident:true}),'place');
+  assert.ok(!PLACE_KINDS.includes('user'));
 });
 
 test('dropdown sits under the field and flips up only when there is more room above',()=>{
@@ -137,7 +149,7 @@ test('new labels exist in Korean, Japanese and English',()=>{
     'mapBeforeSearch','pickOnMapHint','pickCancel','previewing','bikeEngineInfo','showOnMap','sectionCount','sectionUnknown','sectionLegend','sectionShown',
     'sourcesInfo','officialTransit','externalMark','rideFor','alightAt','towards','busStopsN','stationsN','bikeShareShort','bikeParkShort',
     'share_port','share_area','share_check','park_yes','park_none','park_unknown','bikeShareInfo','bikeParkInfo',
-    ...['train','subway','airport','hotel','university','attraction','park','shop','bus','address','user','place'].map(k=>'pk_'+k)];
+    ...PLACE_KINDS.map(k=>'pk_'+k)];
   for(const lang of ['ko','ja','en']){const t=labels(lang);for(const k of keys)assert.notEqual(t(k),k,lang+' '+k);}
   // The legend says the orange line is not a closure.
   assert.match(labels('ko')('sectionLegend'),/통행 금지를 뜻하지 않습니다/);

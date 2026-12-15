@@ -81,7 +81,7 @@ const copy={
  pk_train:['역','駅','Station'],pk_subway:['지하철역','地下鉄駅','Subway station'],pk_airport:['공항','空港','Airport'],pk_hotel:['호텔','ホテル','Hotel'],
  pk_university:['대학교','大学','University'],pk_attraction:['관광지','観光地','Attraction'],pk_park:['공원·자연','公園・自然','Park & nature'],
  pk_shop:['상점·음식점','店舗・飲食店','Shop & food'],pk_bus:['버스 정류장','バス停','Bus stop'],pk_address:['주소','住所','Address'],
- pk_user:['사용자 등록 장소','ユーザー登録スポット','User-added place'],pk_place:['장소','場所','Place'],
+ pk_place:['장소','場所','Place'],
  mapBeforeSearch:['출발지와 도착지를 선택하면 경로가 표시됩니다.','出発地と目的地を選ぶとルートが表示されます。','Choose a start and an end to see the route.'],
  pickOnMapHint:['지도를 눌러 {f}를 선택하세요.','地図をタップして{f}を選んでください。','Tap the map to choose the {f}.'],pickCancel:['선택 취소','選択をやめる','Cancel'],
  previewing:['미리보기','プレビュー','Preview'],usePreviewed:['이 장소 선택','この場所を選ぶ','Choose this place'],

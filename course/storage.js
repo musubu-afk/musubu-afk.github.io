@@ -57,7 +57,7 @@ export function sanitizePlan(input) {
   const seen = new Set();
   const unique = items.filter(i => i.type !== 'visit' || (!seen.has(i.placeId) && seen.add(i.placeId)));
   return {version: PLAN_VERSION, id: typeof input.id === 'string' && input.id.length <= 40 ? input.id : uid(),
-    name: String(input.name || '').slice(0, 60), region: input.region, date: input.date, days,
+    name: String(input.name || '').slice(0, 60), ...(input.notes ? {notes:String(input.notes).slice(0,400)} : {}), region: input.region, date: input.date, days,
     origin: ref(input.origin), destination: input.destination === 'origin' ? 'origin' : ref(input.destination), lodging: ref(input.lodging), points,
     mode: ['transit', 'car', 'walk', 'bike'].includes(input.mode) ? input.mode : 'car',
     lang: ['ko', 'ja', 'en'].includes(input.lang) ? input.lang : 'ko', items: unique,

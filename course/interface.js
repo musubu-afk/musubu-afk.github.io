@@ -12,7 +12,7 @@ import {createFeatures} from './features-ui.js?v=p07b';
 import {createVisitedStore} from './roulette.js?v=p06a';
 import {routeLines} from './integration/leaflet-map.js?v=p06a';
 import {computeBudget, formatMoney} from './budget.js';
-import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p06a';
+import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p07b';
 import {merchantsNear} from './merchants.js';
 import {suggestFixes, previewFix} from './fixes.js?v=p06a';
 import {weatherAdvice} from './weather.js';
@@ -96,7 +96,7 @@ export function mountCoursePlanner(root, options = {}) {
       const today = todayIn(ZONES[patch.region]);
       Object.assign(state.walk, {date: today, from: null, points: {}});
       Object.assign(state.roulette, {exclude: [], result: null, rotation: 0, history: []});
-      state.community.query = ''; state.detail = null;
+      state.category=null; state.community.query = ''; state.detail = null;
       state.custom.date = today; state.openCourse = null; state.query = '';
       if (!modesFor(patch.region).includes(state.custom.mode)) state.custom.mode = 'car';
     }
@@ -107,13 +107,13 @@ export function mountCoursePlanner(root, options = {}) {
     state.controller && state.busy && planScreen(state.plan) !== screen && state.controller.abort();
     Object.assign(state, {screen, error: null, preview: null});
     if (state.plan && state.plan.region !== state.form.region) state.view = 'setup';
-    if (state.plan?.region === state.form.region && planScreen(state.plan) === screen && state.view === 'setup' && screen !== 'recommend' && screen !== 'walk') state.view = 'result';
+    if (screen==='custom') state.view='setup';
     render();
     root.scrollIntoView?.({block: 'start'});
   };
   // Opens a plan made by one of the features (walk, custom start, wheel, community import).
-  function startPlan(plan, {screen = planScreen(plan), editing = false, notice = null} = {}) {
-    Object.assign(state, {screen, rec: null, view: 'result', tab: 'plan', day: 0, selected: null, open: new Set(),
+  function startPlan(plan, {screen = planScreen(plan), editing = false, day = 0, notice = null} = {}) {
+    Object.assign(state, {screen, rec: null, view: 'result', tab: 'plan', day, selected: null, open: new Set(),
       editing, preview: null, impact: null, error: null, notice});
     update(plan, {reveal: true});
   }
@@ -163,7 +163,7 @@ export function mountCoursePlanner(root, options = {}) {
       onProgress: n => { if (run === state.run) { state.progress = n; paintProgress(); } }});
     if (run !== state.run) return; // a newer edit superseded this one
     state.it = it; state.busy = false;
-    if (state.day >= it.days.length) state.day = 0;
+    if (state.day >= it.days.length) state.day = it.days.length-1;
     state.impact = before ? diffText(before, snapshot(it)) : null;
     if (store.saveDraft(plan)) state.savedAt = new Date();
     render();
@@ -261,7 +261,7 @@ export function mountCoursePlanner(root, options = {}) {
   const features = createFeatures({h, L, suggest, forecastText, state, ctx, root, options, nameOf, render: () => render(), go, startPlan, planScreen,
     resume(p) {
       if (p !== state.plan || p.region !== state.form.region) openPlan(p);
-      else { state.view='result'; go(planScreen(p)); }
+      else { state.view='result'; state.screen=planScreen(p); render(); }
     },
     openPlan: p => openPlan(p), edit: (fn, o) => edit(fn, o), store, chips, field, refSelect, imgOf, visited,
     pickPoint: askPoint, locate, canPick: () => !!options.pickPoint, canLocate,
@@ -479,6 +479,12 @@ export function mountCoursePlanner(root, options = {}) {
           state.tab=tab; if(tab==='plan') state.editing=true;
           render(); root.querySelector('.cp-main')?.scrollIntoView({block:'start'});
         }}))) : null,
+      plan.kind==='custom' && state.editing ? h('div',{class:'cp-plan-meta'},
+        field(Lx.notes,h('textarea',{class:'cp-textarea',maxlength:400,rows:2,oninput:e=>{plan.notes=e.target.value;}},plan.notes||'')),
+        field(Lx.date,h('input',{type:'date',value:plan.date,onchange:e=>{if(e.target.value)edit(p=>({...p,date:e.target.value}));}})),
+        field(Lx.origin,refSelect(plan.region,Lx.none,plan.origin,origin=>edit(p=>({...p,origin})),{points:plan.points})),
+        chips(Lx.mode,modesFor(plan.region),plan.mode,mode=>edit(p=>({...p,mode})))) :
+        plan.notes?h('p',{text:plan.notes}):null,
       h('div', {class: 'cp-save-row'}, name,
         h('button', {type: 'button', text: Lx.save, onclick: () => {
           try { const mem = state.plan; state.plan = store.save({...mem, name: name.value});
@@ -578,6 +584,16 @@ export function mountCoursePlanner(root, options = {}) {
           state.day=plan.days.length; state.editing=true;
           edit(p=>({...p,days:[...p.days,{start:'09:00',end:'18:00'}],items:[...p.items,{type:'dayEnd',uid:uid()}]}));
         }}) : null,
+        plan.kind==='custom' && plan.days.length>1 && state.editing ? h('button',{type:'button',class:'cp-ghost cp-delete-day',
+          text:'DAY '+(day.index+1)+' · '+Lx.delete,onclick:()=>{
+            const groups=itemsByDay(plan);
+            if(groups[day.index].length && !confirm(Lx.removePopulated))return;
+            groups.splice(day.index,1);
+            state.day=Math.min(day.index,groups.length-1);
+            state.selected=null;
+            edit(p=>({...p,days:p.days.filter((_,n)=>n!==day.index),
+              items:groups.flatMap((group,i)=>i?[{type:'dayEnd',uid:uid()},...group]:group)}));
+          }}):null,
         h('div', {class: 'cp-inline'}, plan.kind === 'custom' ? h('button', {type: 'button', class: 'cp-ghost cp-add-spot', text: '+ ' + Lx.addSpot, onclick: () => {
           state.editing = true; render(); const el = root.querySelector('.cp-search input'); el?.scrollIntoView?.({block: 'center'}); el?.focus(); }}) : null, editBtn)),
       dayHeader(day),

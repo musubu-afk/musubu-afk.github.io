@@ -11,7 +11,7 @@ import {modesFor, TRIP_TYPES} from './recommendations.js?v=p06a';
 import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js';
 import {fitVisit, clock} from './constraints.js';
 import {metres} from './visit-adapter.js';
-import {exportJson} from './storage.js?v=p06a';
+import {exportJson} from './storage.js?v=p07b';
 
 export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
 export const DESIGNS = ['a', 'b', 'c'];
@@ -396,7 +396,7 @@ export function createFeatures(ui) {
     const Lx = L(), it = state.it;
     if (!it) return null;
     const est = walkEstimate(it);
-    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === state.plan.region);
+    const shops = (state.category?[]:options.shops || []).filter(s => merchantEligible(s) && s.region === state.plan.region);
     const stops = it.days.flatMap(d => d.entries.filter(e => e.type === 'visit'));
     const nearShops = new Set(stops.flatMap(e => shops.filter(s => e.info.point && metres(e.info.point, {lat: Number(s.latitude), lng: Number(s.longitude)}) <= 500).map(s => s.shop_id || s.id)));
     const confirmedHops = est.hops.filter(x => x.basis === 'route').length;
@@ -439,6 +439,7 @@ export function createFeatures(ui) {
     const eligible = rouletteItems(all,{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
     const remaining=eligible.filter(p=>r.skipRecent===false || !r.history.includes(p.id));
     const signature=JSON.stringify([r.type,r.skipRecent,eligible.map(p=>p.id)]);
+    if(r.result && r.pool?.every(id=>eligible.some(p=>p.id===id))) r.signature=signature;
     if(signature!==r.signature || !r.pool) {
       r.signature=signature;
       r.result=null;
@@ -500,7 +501,7 @@ export function createFeatures(ui) {
       ui.field(Lx.region, regionChips()),
       ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
       h('div', {class: 'cp-inline cp-wrap'},
-        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;ui.render();}}), h('span',{text:Lx.recentOff})),
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;r.pool=null;ui.render();}}), h('span',{text:Lx.recentOff})),
         h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
         userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; ui.render(); })),
       all.length ? h('details', {class: 'cp-more'}, h('summary', {text: Lx.rouletteExclude + (r.exclude.length ? ' · ' + r.exclude.length : '')}),
@@ -570,26 +571,57 @@ export function createFeatures(ui) {
           directionsButton(p),
           h('button', {type: 'button', class: 'cp-link', text: visited ? Lx.unmarkVisited : Lx.markVisited, onclick: () => { ui.visited.toggle(p.id); ui.render(); }}))));
   }
-  // Adds to the visitor's own course: the open custom plan of this region, or a new one.
+  // The destination is always explicit when a saved or in-memory itinerary exists.
   function addToMine(id) {
-    const p = state.plan;
-    if (p && p.kind === 'custom' && p.region === region()) {
-      try { ui.startPlan(p.items.some(i => i.placeId === id) ? p : addVisit(p, id, {index: endOfDay(p, 0)}), {screen: 'custom', editing: true, notice: L().addedToMine}); }
-      catch { ui.startPlan(p, {screen: 'custom', editing: true}); }
-    } else startCustom([id], {notice: L().addedToMine});
+    const l=L(), current=state.plan?.region===region()?state.plan:null;
+    const saved=ui.store.list().filter(e=>!e.corrupted && e.region===region() && e.id!==current?.id);
+    const choices=[current,...saved.map(e=>ui.store.load(e.id))].filter(Boolean);
+    if(!choices.length) return startCustom([id],{notice:l.addedToMine});
+    const dialog=h('dialog',{class:'cp-dialog cp-target','aria-label':l.chooseTrip,onclose:()=>dialog.remove()},
+      h('h2',{text:l.chooseTrip}),h('p',{text:ui.nameOf(ui.ctx.info(id)?.names)}),
+      h('button',{class:'cp-primary',text:l.makeEmpty,onclick:()=>{dialog.close();startCustom([id],{notice:l.addedToMine});}}),
+      choices.map(plan=>{
+        const duplicate=plan.items.some(i=>i.placeId===id);
+        return h('section',{},h('b',{text:(plan.name||l.untitled)+' · '+plan.date}),
+          duplicate?h('small',{text:l.inCourse}):h('div',{class:'cp-inline cp-wrap'},plan.days.map((_,day)=>
+            h('button',{class:'cp-ghost',text:'+ DAY '+(day+1),onclick:()=>{
+              dialog.close();
+              if(!ui.ctx.info(id))return;
+              const base=plan.kind==='custom'?plan:{...plan,id:uid(),kind:'custom'};
+              try {
+                const next=addVisit(base,id,{index:endOfDay(base,day)});
+                ui.startPlan(next,{screen:'custom',editing:true,day,notice:l.addedToMine});
+              } catch(e){state.error=l.errors[e.code]||l.noResults;ui.render();}
+            }}))));
+      }),h('button',{class:'cp-link',text:l.cancel,onclick:()=>dialog.close()}));
+    ui.root.append(dialog);
+    dialog.showModal();
   }
   const endOfDay = (plan, d) => { let k = 0; for (let i = 0; i < plan.items.length; i++) if (plan.items[i].type === 'dayEnd') { if (k === d) return i; k++; } return plan.items.length; };
 
   // ---------- my own course ----------
   function customForm() {
     const Lx = L(), c = state.custom;
+    const saved=ui.store.list().filter(e=>!e.corrupted && e.region===region());
+    const draft=state.plan || ui.store.loadDraft();
+    const cards=saved.map(e=>{
+      const plan=ui.store.load(e.id);
+      const first=plan?.items.map(i=>ui.ctx.info(i.placeId)).find(p=>p?.image);
+      return h('button',{type:'button',class:'cp-saved-card',onclick:()=>ui.openPlan(plan)},
+        first?photo(first,'cp-res-img'):illustration('custom'),
+        h('span',{},h('b',{text:e.name||Lx.untitled}),h('small',{text:Lx.daysN(e.days)+' · '+Lx.stopsN(e.visits)+' · '+Lx.updated((e.updatedAt||e.savedAt||'').slice(0,10))})));
+    });
     return h('section', {class: 'cp-card cp-form'}, guide('custom'),
       ui.field(Lx.region, regionChips()),
       step(1, Lx.stepWhen, h('div', {class: 'cp-row2'},
         ui.field(Lx.date, h('input', {type: 'date', value: c.date, onchange: e => { c.date = e.target.value; }})),
         ui.field(Lx.daysCount, ui.chips(Lx.daysCount, [1, 2, 3], c.days, v => { c.days = v; ui.render(); }, {text: v => Lx.daysN ? (v === 1 ? Lx.day : Lx.daysN(v)) : String(v)})))),
       step(2, Lx.stepHow, ui.chips(Lx.mode, modesFor(region()), modesFor(region()).includes(c.mode) ? c.mode : 'car', v => { c.mode = v; ui.render(); }, {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
-      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: Lx.makeEmpty})));
+      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: '+ '+Lx.makeEmpty})),
+      h('button',{class:'cp-ghost',text:Lx.myCourses,onclick:()=>{state.dialog=true;ui.render();}}),
+      h('p',{class:'cp-small',text:Lx.storageNote}),
+      draft?.region===region()?h('button',{class:'cp-link',text:Lx.continueDraft+' · '+(draft.name||draft.date),onclick:()=>ui.resume(draft)}):null,
+      cards);
   }
   function startCustom(ids, {notice = null} = {}) {
     const c = state.custom, mode = modesFor(region()).includes(c.mode) ? c.mode : 'car';
@@ -608,7 +640,7 @@ export function createFeatures(ui) {
     const inPlan = new Set(plan.items.filter(i => i.type === 'visit').map(i => i.placeId));
     const usedShops = new Set(plan.items.map(i => i.shopId).filter(Boolean));
     const isFood = p => p.origin === 'user' && ['meal', 'dessert'].includes(p.category);
-    const all = ui.ctx.candidates(plan.region).filter(p => match(p.names));
+    const all = ui.ctx.candidates(plan.region).filter(p => match(p.names) && (!state.category || state.category===categoryOf(p)));
     const list = all.filter(p => !isFood(p)), foods = all.filter(isFood);
     const row = p => h('li', {}, photo(p, 'cp-res-img'),
       h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), metadata(p)),
@@ -616,12 +648,13 @@ export function createFeatures(ui) {
         h('button', {type: 'button', class: 'cp-link', text: Lx.detail, onclick: () => openPlace(p)}),
         inPlan.has(p.id) ? h('span', {class: 'cp-tag', text: Lx.inCourse})
           : h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addToDay(day.index + 1), onclick: () => ui.edit(pl => addVisit(pl, p.id, {index: endOfDay(pl, day.index)}))})));
-    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === plan.region)
+    const shops = (state.category?[]:options.shops || []).filter(s => merchantEligible(s) && s.region === plan.region)
       .map(s => ({id: s.shop_id || s.id, names: {ko: s.name, ja: s.translations?.ja?.name || '', en: s.translations?.en?.name || ''}, category: s.category}))
       .filter(s => match(s.names)).slice(0, 6);
     const input = h('input', {type: 'search', value: state.query || '', placeholder: Lx.searchPlaceholder, 'aria-label': Lx.searchPlaces,
       oninput: e => { state.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-search input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
     return h('section', {class: 'cp-search', 'aria-label': Lx.searchPlaces}, h('h3', {text: '🔎 ' + Lx.searchPlaces}), input,
+      ui.chips(Lx.searchPlaces,['all','sights','food','cafe','shopping'],state.category||'all',v=>{state.category=v==='all'?null:v;ui.render();}),
       list.length ? h('ul', {class: 'cp-results'}, list.slice(0, 12).map(row)) : foods.length ? null : h('p', {class: 'cp-small', text: Lx.noResults}),
       foods.length ? [h('h4', {class: 'cp-search-sub', text: Lx.food + ' · ' + Lx.cafe}),
         h('ul', {class: 'cp-results cp-local-food'}, foods.slice(0, 8).map(row))] : null,

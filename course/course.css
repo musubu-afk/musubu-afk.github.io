@@ -777,3 +777,10 @@
 #courseScreen .cp-hub-c .cp-hub-top{padding-right:150px;min-height:44px}
 #courseScreen .cp-hub-c .cp-hub-top button{padding-inline:6px;font-size:13px}
 @media(max-width:370px){#courseScreen.course-planner[data-screen=hub] .cp-head{position:static}#courseScreen .cp-hub-c .cp-hub-top{padding:0}}
+.course-planner .cp-saved-card{display:flex;text-align:left;width:100%;gap:12px;align-items:center;border:1px solid var(--cp-line);padding:10px;background:white;border-radius:14px;margin-top:8px;color:var(--cp-text)}
+.cp-saved-card svg,.cp-saved-card img{width:84px;height:65px;border-radius:10px;object-fit:cover}
+.cp-saved-card small,.cp-target small{display:block;color:var(--cp-sub);font-weight:500;line-height:1.6}
+.course-planner dialog.cp-target{position:fixed;inset:0;margin:auto;width:min(94%,460px);border:0;padding:22px;max-height:85dvh;overflow:auto}
+.cp-target::backdrop{background:#09251980}
+.cp-target section{padding:12px 0;border-bottom:1px solid var(--cp-line)}
+.cp-target .cp-inline,.cp-plan-meta,.cp-search .cp-chips{margin:10px 0}

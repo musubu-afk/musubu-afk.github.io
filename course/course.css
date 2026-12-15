@@ -167,7 +167,7 @@
 .cp-stepper{display:inline-flex;align-items:center;gap:4px}
 .cp-stepper input{width:72px;text-align:center}
 .cp-stepper button{min-width:44px;padding:4px}
-.cp-tools{display:flex;gap:6px}
+.cp-tools{display:flex;flex-wrap:wrap;gap:6px}
 .cp-tools button{min-width:44px;padding:6px 10px}
 .cp-amount{width:140px}
 .cp-pause{display:flex;gap:10px;align-items:flex-start;padding:6px 0 6px 8px}
@@ -677,4 +677,19 @@
  .cp-grip+.cp-visit-head .cp-thumb{width:38px;height:38px}
  .cp-progress span{font-size:11px}
  .cp-dial .cp-spin{line-height:1.15}
+}
+/* The embedded page already supplies the MUSUBU heading. Keep the saved list beside the region. */
+#courseScreen.course-planner[data-screen=hub]{position:relative}
+#courseScreen.course-planner[data-screen=hub] .cp-head{position:absolute;right:12px;top:10px;z-index:1}
+#courseScreen .cp-hub-c .cp-hub-top{padding-right:116px}
+#courseScreen .cp-hub-c .cp-hub-top button{padding-inline:10px}
+#courseScreen .cp-head .cp-ghost{font-size:13px;padding-inline:10px}
+#courseScreen .cp-menu-text b{line-height:1.25}
+.course-planner .cp-tools button{white-space:nowrap}
+.course-planner .cp-summary .cp-order li{min-width:0}
+.cp-summary .cp-order .cp-thumb{flex:none}
+.cp-summary .cp-order li>span:last-child{min-width:0}
+.cp-show-result .cp-panel-map .cp-map{border-radius:12px}
+@media(min-width:1024px){
+ .course-planner .cp-panel-map .cp-map{height:clamp(320px,42vh,510px)}
 }

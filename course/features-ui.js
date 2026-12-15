@@ -144,7 +144,7 @@ export function createFeatures(ui) {
     const draft = state.plan || (options.restoreDraft === false ? null : ui.store.loadDraft());
     const recent = ui.store.list().filter(e => !e.corrupted && e.region === region()).slice(0, 3);
     const resume = [
-      draft ? h('button', {type: 'button', class: 'cp-resume', onclick: () => draft === state.plan ? ui.go(ui.planScreen(draft)) : ui.openPlan(draft)},
+      draft ? h('button', {type: 'button', class: 'cp-resume', onclick: () => ui.resume(draft)},
         h('span', {class: 'cp-resume-icon', 'aria-hidden': 'true', text: '↺'}),
         h('span', {class: 'cp-resume-text'}, h('b', {text: Lx.continueDraft}), h('small', {text: [draft.name || null, Lx[draft.region], draft.date].filter(Boolean).join(' · ')}))) : null,
       recent.length ? h('section', {class: 'cp-recent', 'aria-label': Lx.recentCourses}, h('h3', {text: Lx.recentCourses}),
@@ -270,9 +270,9 @@ export function createFeatures(ui) {
       h('div', {class: 'cp-screen-title'},
         h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
         h('span', {class: 'cp-bar-icon'}, menuIcon(m)), h('h2', {text: Lx.menu[m]?.title || Lx.feat[key].title})),
-      m === 'course' ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
+      m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
-        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? Lx.shortHelp : Lx.kindDesc[k]})))) : null);
+        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
   };
   const step = (n, title, ...kids) => h('fieldset', {class: 'cp-step'}, h('legend', {}, h('span', {class: 'cp-step-n', 'aria-hidden': 'true', text: String(n)}), h('span', {text: title})), kids);
 
@@ -319,10 +319,6 @@ export function createFeatures(ui) {
         sources.length ? h('p', {class: 'cp-small'}, Lx.sourcesL + ': ', sources.map((s, k) => [k ? ' · ' : '',
           h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label || new URL(s.url).host})])) : null,
         h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
-            ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
-            ui.root.querySelector('.cp-spin')?.click();
-          }}) : null,
           h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => { state.detail = null; addToMine(p.id); }}),
           directionsButton(p))));
   }
@@ -489,7 +485,7 @@ export function createFeatures(ui) {
     for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 5); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
     g.append(rim);
     const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel + ': ' + items.map(p => ui.nameOf(p.names)).join(', ')},
-      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,2 L138,24 L162,24 Z', class: 'cp-pointer'}));
+      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,24 L138,2 L162,2 Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }
   function winCard(p, drawn = true) {
@@ -499,7 +495,7 @@ export function createFeatures(ui) {
     return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
       h('div', {class: 'cp-win-body'},
         h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
-        intro ? h('p', {class: 'cp-win-intro', text: intro}) : null,
+        h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
         h('p', {class: 'cp-tags'}, [...new Set([categoryOf(p), ...(p.themes || [])].filter(Boolean))].map(t => h('span', {class: 'cp-tag', text: Lx[t] || t})),
           h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
           visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
@@ -616,10 +612,6 @@ export function createFeatures(ui) {
           h('span', {text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
         missing.length ? h('p', {class: 'cp-small bad', text: Lx.missingStops(missing.length)}) : null,
         h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
-            ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
-            ui.root.querySelector('.cp-spin')?.click();
-          }}) : null,
           h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: open ? Lx.courseClose : Lx.courseOpen, onclick: () => { state.openCourse = open ? null : c.id; ui.render(); }}),
           h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
             const {plan, missing: gone} = toPlan(c, ui.ctx, {date: state.custom.date, lang: state.lang});
@@ -639,10 +631,6 @@ export function createFeatures(ui) {
           ui.field(Lx.shareDesc, h('textarea', {maxlength: 400, rows: 3, class: 'cp-textarea', onchange: e => { s.desc = e.target.value; ui.render(); }}, s.desc || '')),
           draft ? h('div', {class: 'cp-share-preview', 'aria-label': Lx.sharePreviewL}, h('b', {text: Lx.sharePreviewL}), h('ul', {class: 'cp-community'}, courseCard({...draft, author: null}))) : null,
           h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
-            ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
-            ui.root.querySelector('.cp-spin')?.click();
-          }}) : null,
             h('button', {type: 'button', class: 'cp-ghost', text: Lx.shareExport, onclick: () => ui.download(JSON.stringify({format: 'musubu-shared-course', course: draft, plan: JSON.parse(exportJson(plan)).plan}, null, 2), (draft?.title || 'musubu-course') + '.json')}),
             h('button', {type: 'button', class: 'cp-ghost', disabled: true, text: Lx.shareDisabled}))] : null]
         : h('p', {class: 'cp-small', text: Lx.noSavedForShare}));

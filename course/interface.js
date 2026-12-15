@@ -85,6 +85,7 @@ export function mountCoursePlanner(root, options = {}) {
 
   // ---------- actions ----------
   const setForm = patch => {
+    if (patch.region && patch.region === state.form.region) return;
     Object.assign(state.form, patch);
     if (patch.region) {
       options.ensureWeather?.(patch.region);
@@ -105,7 +106,8 @@ export function mountCoursePlanner(root, options = {}) {
     if (!SCREENS.includes(screen)) return;
     state.controller && state.busy && planScreen(state.plan) !== screen && state.controller.abort();
     Object.assign(state, {screen, error: null, preview: null});
-    if (state.plan && planScreen(state.plan) === screen && state.view === 'setup' && screen !== 'recommend' && screen !== 'walk') state.view = 'result';
+    if (state.plan && state.plan.region !== state.form.region) state.view = 'setup';
+    if (state.plan?.region === state.form.region && planScreen(state.plan) === screen && state.view === 'setup' && screen !== 'recommend' && screen !== 'walk') state.view = 'result';
     render();
     root.scrollIntoView?.({block: 'start'});
   };
@@ -117,7 +119,7 @@ export function mountCoursePlanner(root, options = {}) {
   }
   // A recommended or walking course becomes the visitor's own (same plan, same stops; editable freely).
   function asMine() {
-    const p = {...state.plan, kind: 'custom', items: state.plan.items.map(i => ({...i}))};
+    const p = {...state.plan, id: uid(), kind: 'custom', items: state.plan.items.map(i => ({...i}))};
     startPlan(p, {screen: 'custom', editing: true});
   }
   function create() {
@@ -126,6 +128,7 @@ export function mountCoursePlanner(root, options = {}) {
     const {plan, recommendation, errors} = createPlan({...f, lang: state.lang, party: {adults: f.adults, children: f.children},
       entranceMax: Number.isFinite(f.entranceMax) ? f.entranceMax : null}, ctx);
     if (errors.length) { state.error = errors.map(e => L().errors[e] || e).join(' '); render(); return; }
+    if (!plan.items.some(it=>it.type==='visit')) { state.error=L().noResults; render(); return; }
     plan.kind = 'recommend';
     // Why each place was chosen (reasons.js: from the recommender's own reasons and checked data only).
     plan.why = packReasons(explainSelection(recommendation, {date: plan.date, days: plan.days.length, origin: !!ctx.resolve(f.origin, plan)?.point}));
@@ -250,6 +253,10 @@ export function mountCoursePlanner(root, options = {}) {
     go('recommend');
   }
   const features = createFeatures({h, L, suggest, forecastText, state, ctx, root, options, nameOf, render: () => render(), go, startPlan, planScreen,
+    resume(p) {
+      if (p !== state.plan || p.region !== state.form.region) openPlan(p);
+      else { state.view='result'; go(planScreen(p)); }
+    },
     openPlan: p => openPlan(p), edit: (fn, o) => edit(fn, o), store, chips, field, refSelect, imgOf, visited,
     pickPoint: askPoint, locate, canPick: () => !!options.pickPoint, canLocate,
     resolvePoint: (ref, points) => ctx.resolve(ref, {points})?.point || null,
@@ -266,7 +273,8 @@ export function mountCoursePlanner(root, options = {}) {
     const scrollY = typeof window !== 'undefined' ? window.scrollY : 0;
     const Lx = L(), screen = state.screen;
     // A plan is shown on the screen of its kind; another feature screen keeps it as the draft.
-    const hasPlan = !!state.plan && planScreen(state.plan) === screen && (state.view !== 'setup' || screen === 'custom');
+    const hasPlan = !!state.plan && planScreen(state.plan) === screen && state.view !== 'setup';
+    root.classList.toggle('cp-show-result', hasPlan);
     // The green MUSUBU design in every language (PHASE 04-B); the site's Japanese palette only when the
     // host asks for it (options.jaTheme), e.g. to match the rest of a Japanese page after integration.
     root.classList.toggle('cp-theme-ja', state.lang === 'ja' && options.jaTheme === true);
@@ -364,8 +372,8 @@ export function mountCoursePlanner(root, options = {}) {
       h('div', {class: 'cp-actions'},
         stage > 1 ? h('button',{type:'button',class:'cp-ghost',text:'‹ '+Lx.previousStep,onclick:()=>changeStage(stage-1)}) : null,
         stage < 4 ? h('button',{type:'button',class:'cp-next',text:Lx.nextStep+'  ›',onclick:()=>changeStage(stage+1)}) : null,
-        h('button', {type: 'button', class: 'cp-primary', onclick: create, text: stage < 4 ? Lx.quick : state.plan ? Lx.recreate : Lx.create}),
-        state.plan && planScreen(state.plan) === 'recommend' ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
+        h('button', {type: 'button', class: 'cp-primary', onclick: create, text: stage < 4 ? Lx.quick : state.plan?.kind === 'recommend' ? Lx.recreate : Lx.create}),
+        state.plan?.region === f.region && planScreen(state.plan) === 'recommend' ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.cancel, onclick: () => { state.view = 'result'; render(); }}) : null));
   }
   function conditionsBar() {
     const Lx = L(), p = state.plan, o = p.options || {};
@@ -643,6 +651,7 @@ export function mountCoursePlanner(root, options = {}) {
         h('span', {class: 'cp-visit-main'},
           h('span', {class: 'cp-visit-time', text: e.start == null ? Lx.unknownTime : at(e.start, day.index) + '–' + at(e.end, day.index)}),
           h('span', {class: 'cp-visit-name', text: nameOf(i.names)}),
+          e.requested ? h('small',{text:Lx.visitAt+' '+e.requested}) : null,
           h('span', {class: 'cp-tags'},
             h('span', {class: 'cp-tag', text: duration(state.lang, e.stay.minutes) + (e.stay.basis === 'user' ? '' : ' · ' + Lx.stayBasisShort[e.stay.basis])}),
             typeof i.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: i.outdoor ? Lx.outdoor : Lx.indoor}) : null,
@@ -701,8 +710,6 @@ export function mountCoursePlanner(root, options = {}) {
         e.wait > 0 ? h('small', {text: ' ' + Lx.freeTime(duration(state.lang, e.wait))}) : null,
         list.length ? h('p', {class: 'cp-small', text: Lx.nearbyMerchants + ': ' + list.map(s => nameOf(s.names)).join(', ')}) : null,
         state.editing ? h('div', {class: 'cp-edit'}, stayControl(e),
-          field(Lx.visitAt,h('input',{type:'time',value:state.plan.items.find(it=>it.uid===e.uid)?.visitAt || '',
-            onchange:ev=>edit(p=>({...p,items:p.items.map(it=>it.uid===e.uid?{...it,visitAt:ev.target.value}:it)}))})),
           e.type === 'meal' ? h('input', {type: 'number', min: 0, step: 1000, value: e.amount ?? '', class: 'cp-amount', 'aria-label': Lx.mealAmount, placeholder: Lx.mealAmount,
             onchange: ev => edit(p => setMealAmount(p, e.uid, ev.target.value === '' ? null : Number(ev.target.value)))}) : null,
           itemTools(e)) : null));

@@ -203,7 +203,7 @@ export async function computeItinerary(plan, ctx, adapter, {signal = null, onPro
         if (!info.point) { warnings.push({type: 'noLocation', day: d, item: it.uid, place: info.id}); if (prev) { cursor = null; day.known = false; } }
         else leg = await legTo(target, it);
         const stay = Number.isFinite(it.stay) ? {minutes: it.stay, basis: it.stayBasis === 'walk' ? 'walk' : 'user'} : info.stay;
-        const entry = {uid: it.uid, type: 'visit', placeId: info.id, info, stay, leg, arrive: cursor, start: null, end: null, wait: 0, issue: null};
+        const entry = {uid: it.uid, type: 'visit', requested:it.visitAt || null, placeId: info.id, info, stay, leg, arrive: cursor, start: null, end: null, wait: 0, issue: null};
         const solarOn = dt => info.point && ctx.solar ? ctx.solar(dt, info.point, plan.region) : null;
         let solar = solarOn(dateD);
         if (cursor != null) {

@@ -77,3 +77,29 @@ test('map: own map only with the host tile settings; required L', () => {
   api.destroy();
   assert.equal(log.maps.at(-1).removed, true);
 });
+
+test('a hidden course map fits once after the viewport switches to the desktop layout', t => {
+  const {L, log} = fakeL();
+  let resize, disconnected = false;
+  const prev = globalThis.ResizeObserver;
+  t.after(() => { if (prev) globalThis.ResizeObserver = prev; else delete globalThis.ResizeObserver; });
+  globalThis.ResizeObserver = class {
+    constructor(handler) { resize = handler; }
+    observe() {}
+    disconnect() { disconnected = true; }
+  };
+  const div = {clientWidth: 0, clientHeight: 0};
+  const api = createLeafletCourseMap({L, doc, tiles: {url: 'https://tile.example/{z}/{x}/{y}.png'}})(div);
+  api.update({pins});
+  api.update({pins: pins.slice(1, 3), selected: 'b'});
+  assert.equal(log.fit.length, 0);
+  assert.equal(log.pan.length, 0);
+  Object.assign(div, {clientWidth: 400, clientHeight: 300});
+  resize();
+  resize();
+  assert.equal(log.fit.length, 1);
+  assert.equal(log.fit[0].length, 2);
+  assert.equal(log.pan.length, 1);
+  api.destroy();
+  assert.ok(disconnected);
+});

@@ -607,15 +607,15 @@ const phase6 = {
     day:'당일치기', history:'역사문화', food:'맛집', welcome:'나만의 여행을 만들어보세요!', discover:'추천 코스', shortTrip:'짧은 도보 일정', pickTrip:'여행 기간을 선택하세요',
     steps:['여행 기간','관심 분야','이동수단','출발·조건','추천 결과'], nextStep:'다음', previousStep:'이전', quick:'바로 추천받기',
     cafe:'카페', shopping:'쇼핑', sights:'관광지', recentOff:'최근 당첨 장소 제외', spinNow:'돌리기', again:'다시 돌리기',
-    visitAt:'희망 방문 시각', lateVisit:'희망 방문 시각을 맞출 수 없어요', drag:'끌어서 순서 변경', anotherDay:'일정 추가',
+    visitAt:'희망 방문 시각', lateVisit:'희망 방문 시각을 맞출 수 없어요', drag:'끌어서 순서 변경', anotherDay:'하루 추가', aboutTime:t=>'약 '+t,
     weatherUnknown:'날씨 미확인', exploreMore:'추천 코스 더 보기', shortHelp:'출발지 주변을 걸어서 둘러보세요.', resultTitle:'추천 여행 일정',
     walkSummary:'도보 일정', walkMake:'도보 일정 만들기', menu:{course:{desc:'내게 맞는 여행 코스 찾기'}}
   },
   ja: {
-    food:'グルメ', history:'歴史・文化', welcome:'自分だけの旅を作ろう！', discover:'おすすめコース', shortTrip:'短時間の徒歩プラン', pickTrip:'旅行期間を選んでください',
+    food:'グルメ', history:'歴史・文化', welcome:'自分だけの旅を作ろう', discover:'おすすめコース', shortTrip:'短時間の徒歩プラン', pickTrip:'旅行期間を選んでください',
     steps:['旅行期間','興味・関心','移動手段','出発・条件','提案結果'], nextStep:'次へ', previousStep:'戻る', quick:'すぐに提案を見る',
     cafe:'カフェ', shopping:'買い物', sights:'観光地', recentOff:'最近当たった場所を除く', spinNow:'回す', again:'もう一度回す',
-    visitAt:'希望訪問時刻', lateVisit:'希望時刻に間に合いません', drag:'ドラッグして並べ替え', anotherDay:'日程を追加',
+    visitAt:'希望訪問時刻', lateVisit:'希望時刻に間に合いません', drag:'ドラッグして並べ替え', anotherDay:'日を追加', aboutTime:t=>'約'+t,
     weatherUnknown:'天気未確認', exploreMore:'ほかのコースを見る', shortHelp:'出発地の周辺を歩いて巡ります。', resultTitle:'おすすめの日程',
     walkSummary:'徒歩プラン', walkMake:'徒歩プランを作る', menu:{course:{desc:'自分に合う旅を探す'}}
   },
@@ -623,7 +623,7 @@ const phase6 = {
     food:'Dining', history:'History & culture', welcome:'Plan a trip of your own', discover:'Suggested trips', shortTrip:'Short walks', pickTrip:'Choose your trip length',
     steps:['Length','Interests','Travel','Start & options','Results'], nextStep:'Next', previousStep:'Back', quick:'Get a quick plan',
     cafe:'Cafés', shopping:'Shopping', sights:'Sights', recentOff:'Skip recent picks', spinNow:'Spin', again:'Spin again',
-    visitAt:'Preferred visit time', lateVisit:'The requested time is too early', drag:'Drag to reorder', anotherDay:'Add day',
+    visitAt:'Preferred visit time', lateVisit:'The requested time is too early', drag:'Drag to reorder', anotherDay:'Add day', aboutTime:t=>'About '+t,
     weatherUnknown:'Weather unconfirmed', exploreMore:'More trips', shortHelp:'Explore on foot near your starting point.', resultTitle:'Suggested itinerary',
     walkSummary:'Walking itinerary', walkMake:'Plan a walk', menu:{course:{desc:'Find a trip that suits you'}}
   }
@@ -632,3 +632,31 @@ for (const l of LANGS) {
   merge(labels[l], phase6[l]);
   labels[l].issue.lateVisit = labels[l].lateVisit;
 }
+
+const travelCopy = {
+  ko:['여행 코스','코스 추천','조건에 맞는 일정을 자동으로!','어떤 여행을 좋아해? 몇 가지만 골라줘!','다른 여행자의 일정을 만나보세요.','오늘의 여행지를 랜덤으로 찾아보세요!','가고 싶은 곳을 담아 나만의 일정을 만들어요.','이런 여행은 어때요?','자연 속 여유','맛집과 카페','역사와 문화','지금 출발','다른 코스 추천','같은 조건에 맞는 다른 장소가 없어요.','지금 여행 일정을 만들고 있어요.','오늘의 당첨 기록','돌림판에 표시된 후보','후보 바꾸기','여행 설명','원본은 그대로 두고 내 일정으로 복사해 수정할까요?','일정을 선택하세요','모든 장소를 뽑았어요. 기록을 초기화하거나 제외를 해제하세요.','오늘 뽑은 장소 제외','코스 미리보기','내 계정','로그인','일정에 장소가 있습니다. 이 날짜를 삭제할까요?'],
+  ja:['旅行コース','コース提案','条件に合わせて自動作成','どんな旅が好き？条件を選んでね！','ほかの旅行者の旅程を見てみよう。','今日の行き先を抽選しよう！','行きたい場所を集めて自分だけの旅に。','こんな旅はいかが？','自然を満喫','グルメとカフェ','歴史と文化','今すぐ出発','別のコース','同じ条件に合う別の場所はありません。','旅程を作成しています。','今日の抽選履歴','表示中の抽選候補','候補を入れ替え','旅行の説明','元のコースを変えずに、自分の旅程にコピーして編集しますか？','旅程を選択','すべて抽選済みです。履歴を消すか除外を解除してください。','今日当たった場所を除外','プレビュー','アカウント','ログイン','予定があります。この日を削除しますか？'],
+  en:['Travel courses','Trip planner','Auto-plan a trip that fits you','What do you like? Pick a few options!','Explore real trips by other travellers.','Spin to discover your next stop!','Pick your stops and build your itinerary.','Ideas for your trip','Nature breaks','Food & cafés','History & culture','Leave now','Another trip','No other stops match these conditions.','Putting your itinerary together…','Today’s picks','Displayed candidates','Shuffle places','Trip notes','Copy to your trips for editing? The original stays unchanged.','Choose a trip','All drawn. Clear history or allow repeats.','Skip today’s picks','Preview','My account','Sign in','This day has stops. Delete this day?']
+};
+for (const l of LANGS) {
+  const a=labels[l], [title,course,desc,recommend,community,roulette,custom,discover,nature,dining,heritage,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated]=travelCopy[l];
+  Object.assign(a,{title,discover,now,another,noAlternative,loading,todayPicks,pool,shuffle,notes,copyPrompt,chooseTrip,exhausted,recentOff,previewTitle,account,login,removePopulated,
+    guide:{recommend,community,roulette,custom},themeName:{nature,food:dining,history:heritage}});
+  a.travelMenu={...a.menu,course:{title:course,desc}};
+}
+
+Object.assign(labels.ko,{
+  welcomeRegion:r=>r+'에서 나만의 특별한 여행 일정을 만들어보세요!',travellers:'다른 여행자의 코스',
+  noShared:'실제 사용자 추천이 등록되면 이곳에서 볼 수 있어요.',browseShared:'사용자 추천 코스 둘러보기',
+  winner:'오늘의 추천 여행지예요!',chooseCategory:'추천 카테고리를 선택해주세요!',spinning:'지금 여행지를 선택하는 중…',
+  newTrip:'새 여행코스 만들기',independent:'선택한 코스를 복사한 후 일정과 장소를 자유롭게 수정할 수 있어요. 원본은 변경되지 않습니다.'});
+Object.assign(labels.ja,{
+  welcomeRegion:r=>r+'であなただけの特別な旅を計画しましょう！',travellers:'みんなの旅プラン',
+  noShared:'旅行者のおすすめが登録されると、ここに表示されます。',browseShared:'みんなのおすすめを見る',
+  winner:'今日のおすすめスポットです！',chooseCategory:'カテゴリーを選んでください',spinning:'行き先を選んでいます…',
+  newTrip:'新しい旅プランを作る',independent:'コピーした日程やスポットは自由に編集できます。元のプランは変更されません。'});
+Object.assign(labels.en,{
+  welcomeRegion:r=>'Plan your own special trip to '+r+'!',travellers:'Trips by other travellers',
+  noShared:'Shared itineraries will appear here.',browseShared:'Browse shared trips',
+  winner:'Your pick for today!',chooseCategory:'Choose a category',spinning:'Picking a destination…',
+  newTrip:'Create a new trip',independent:'Edit the dates and places in your copy. The original trip stays unchanged.'});

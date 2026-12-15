@@ -2,9 +2,9 @@
 // nothing is applied automatically. Removing or replacing a must-visit is marked needsConsent and
 // the UI asks before applying. previewFix() recomputes the plan to show before/after.
 import {removeItem, setStay, moveBy, replaceVisit, moveToDay, shiftDay, setDayTimes, addMeal, addBreak,
-  itemsByDay, computeItinerary, CourseEditError} from './itinerary.js?v=p06a';
-import {parseClock, clock, dayState, addDays, DAY} from './constraints.js';
-import {metres} from './visit-adapter.js';
+  itemsByDay, computeItinerary, CourseEditError} from './itinerary.js?v=p07f';
+import {parseClock, clock, dayState, addDays, DAY} from './constraints.js?v=p07f';
+import {metres} from './visit-adapter.js?v=p07f';
 
 const roundUp = (m, step = 10) => Math.ceil(m / step) * step;
 const isMust = (plan, placeId) => (plan.options?.must || []).includes(placeId);

@@ -1,9 +1,9 @@
 // Reads existing MUSUBU place records and visit/catalog.js (read-only) into one shape the course
 // engine uses. Nothing is copied into new storage: names/coordinates/images come from the place row,
 // hours/fees/sourced stays from the catalog, and only gaps come from data/supplement.js.
-import {sites} from '../visit/catalog.js?v=fukuoka-access1';
-import {supplement, DEFAULT_STAY} from './data/supplement.js';
-import {ZONES} from './constraints.js';
+import {sites,community} from '../visit/catalog.js?v=p07a';
+import {supplement, DEFAULT_STAY} from './data/supplement.js?v=p07f';
+import {ZONES} from './constraints.js?v=p07f';
 
 export const STAY_BASIS = ['official', 'sourced', 'estimate', 'musubu', 'user', 'unknown'];
 const finite = v => v !== null && v !== '' && Number.isFinite(Number(v));
@@ -55,7 +55,10 @@ export function visitInfo(place, options = {}) {
   if (!place?.id) return null;
   const official = place.kind === 'official' && !place.is_example;
   const site = official ? sites[place.id] || null : null, extra = supplement[place.id] || null;
-  const schedule = site?.schedule || null;
+  const resident=place.kind==='resident' && community[place.id];
+  // Varying hours, orders and purchases never turn into fixed times or free admission.
+  const known=resident && !resident.restricted && !resident.unidentified && resident.schedule?.mode==='scheduled';
+  const schedule = site?.schedule || (known ? resident.schedule : null);
   return {
     id: place.id, region: place.region, timezone: ZONES[place.region],
     // Missing translations fall back to the registered name at display time (never invented).
@@ -70,7 +73,7 @@ export function visitInfo(place, options = {}) {
     schedule, hours: !schedule ? 'unknown' : schedule.mode,
     scope: site?.scope || null, note: site?.note || null,
     stay: stayOf(site, extra, options.stay), fee: feeOf(site, place.region),
-    sources: site?.sources || [],
+    sources: site?.sources || (known ? resident.sources : []) || [],
     // PHASE 04: a short introduction only from checked data — the catalog's visit activity for official
     // places, or the resident's own words (shown as written, never translated here).
     intro: site?.duration?.activity ? {...site.duration.activity} : null,

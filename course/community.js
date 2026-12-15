@@ -3,8 +3,8 @@
 // A course only references registered place ids; it never carries place data of its own, so a deleted
 // or hidden place simply drops out when the course is imported. No fake "user" course is ever shown:
 // a sample must carry test: true and is labelled as TEST DATA.
-import {emptyPlan, addVisit, uid} from './itinerary.js?v=p06a';
-import {MODES, PURPOSES} from './recommendations.js?v=p06a';
+import {emptyPlan, addVisit, uid} from './itinerary.js?v=p07f';
+import {MODES, PURPOSES} from './recommendations.js?v=p07f';
 
 export const COMMUNITY_VERSION = 1;
 const str = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n) : '';
@@ -39,7 +39,7 @@ export function communityList(source, {region} = {}) {
 // Stops that resolve to registered places now (ctx.info), and the ones that no longer do.
 export function resolveStops(course, ctx) {
   const ok = [], missing = [];
-  for (const s of course.stops) { const info = ctx.info(s.placeId); (info && info.point ? ok : missing).push({...s, info}); }
+  for (const s of course.stops) { const info = ctx.info(s.placeId); (info && info.point && !info.outOfArea && info.region===course.region ? ok : missing).push({...s, info}); }
   return {ok, missing};
 }
 
@@ -84,4 +84,11 @@ export function findCourses(list, {query = '', sort = 'recent', ctx = null} = {}
   const time = c => Date.parse(c.createdAt || '') || 0;
   const by = {recent: (a, b) => time(b) - time(a), places: (a, b) => count(b) - count(a), days: (a, b) => a.days - b.days}[sort] || (() => 0);
   return list.filter(hit).map((c, k) => ({c, k})).sort((a, b) => by(a.c, b.c) || a.k - b.k).map(x => x.c);
+}
+
+// Only explicit public fields travel with a copy. Never export personal itinerary metadata.
+export function publicCopy(course,ctx) {
+  const {title,description,region,days,mode,purposes}=course;
+  const stops=resolveStops(course,ctx).ok.map(({placeId,day})=>({placeId,day}));
+  return {format:'musubu-shared-course',course:{title,description,region,days,mode,purposes,stops}};
 }

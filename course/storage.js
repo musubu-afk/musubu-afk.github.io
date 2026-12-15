@@ -1,8 +1,8 @@
 // Saved courses in this browser only (localStorage, own namespace). Only the plan (inputs and
 // edits) is stored — never route-provider responses, times or fares, which are recomputed.
-import {PLAN_VERSION, uid} from './itinerary.js?v=p06a';
-import {isDate, parseClock} from './constraints.js';
-import {validCode} from './reasons.js?v=p06a';
+import {PLAN_VERSION, uid} from './itinerary.js?v=p07f';
+import {isDate, parseClock} from './constraints.js?v=p07f';
+import {validCode} from './reasons.js?v=p07f';
 // PHASE 04: recommendation reasons kept with the plan, fixed codes only (reasons.js).
 const whyOf = w => { if (!w || typeof w !== 'object') return undefined; const o = {};
   for (const [k, v] of Object.entries(w).slice(0, 40)) if (/^[\w-]{8,64}$/.test(k) && Array.isArray(v)) o[k] = v.filter(validCode).slice(0, 12);
@@ -57,7 +57,7 @@ export function sanitizePlan(input) {
   const seen = new Set();
   const unique = items.filter(i => i.type !== 'visit' || (!seen.has(i.placeId) && seen.add(i.placeId)));
   return {version: PLAN_VERSION, id: typeof input.id === 'string' && input.id.length <= 40 ? input.id : uid(),
-    name: String(input.name || '').slice(0, 60), region: input.region, date: input.date, days,
+    name: String(input.name || '').slice(0, 60), ...(input.notes ? {notes:String(input.notes).slice(0,400)} : {}), region: input.region, date: input.date, days,
     origin: ref(input.origin), destination: input.destination === 'origin' ? 'origin' : ref(input.destination), lodging: ref(input.lodging), points,
     mode: ['transit', 'car', 'walk', 'bike'].includes(input.mode) ? input.mode : 'car',
     lang: ['ko', 'ja', 'en'].includes(input.lang) ? input.lang : 'ko', items: unique,

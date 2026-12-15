@@ -2,15 +2,15 @@
 // my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
 // implementation). All text via textContent.
-import {planWalk, walkEstimate, WALK} from './walk.js?v=p06a';
-import {rouletteItems, pickFresh, freshPool, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p06a';
-import {communityList, resolveStops, toPlan, shareDraft, findCourses, COMMUNITY_SORTS} from './community.js?v=p06a';
-import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p06a';
-import {modesFor, TRIP_TYPES} from './recommendations.js?v=p06a';
-import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js';
-import {fitVisit, clock} from './constraints.js';
-import {metres} from './visit-adapter.js';
-import {exportJson} from './storage.js?v=p06a';
+import {planWalk, walkEstimate, WALK} from './walk.js?v=p07f';
+import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p07f';
+import {communityList, resolveStops, toPlan, shareDraft, publicCopy, findCourses, COMMUNITY_SORTS} from './community.js?v=p07f';
+import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p07f';
+import {modesFor, TRIP_TYPES} from './recommendations.js?v=p07f';
+import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js?v=p07f';
+import {fitVisit, clock} from './constraints.js?v=p07f';
+import {metres} from './visit-adapter.js?v=p07f';
+
 
 export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
 export const DESIGNS = ['a', 'b', 'c'];
@@ -190,39 +190,88 @@ export function createFeatures(ui) {
   }
   // C · final candidate (PHASE 04-B): a short photo banner of a registered place (information only, not a
   // fifth feature), the four menu items in a 2×2 grid, then the region's places (scroll row + 전체 보기).
+  function profile() {
+    const account = document.querySelector('.coupon-account-button');
+    if (!account || !window.MUSUBU_ACCOUNT_PANEL) return null;
+    const signed = window.MUSUBU_ACCOUNT?.currentPolicy?.kind;
+    const title = signed && signed !== 'guest' ? L().account : L().login;
+    return h('button',{type:'button',class:'cp-profile',title,'aria-label':title,'aria-haspopup':'dialog',
+      onclick:()=>document.querySelector('.coupon-account-button')?.click()},window.MUSUBU_ACCOUNT_PANEL.icon('user'));
+  }
+  function art(key) {
+    const icons={
+      course:new URL('./art/course.webp',import.meta.url),
+      community:new URL('./art/community.webp',import.meta.url),
+      custom:new URL('./art/custom.webp',import.meta.url),
+      roulette:new URL('./art/roulette.webp',import.meta.url)
+    };
+    return h('img',{class:'cp-art',alt:'',src:icons[key].href,
+      onerror:e=>e.currentTarget.replaceWith(illustration(key))});
+  }
+  function guide(pose, text = L().guide[pose]) {
+    const key=pose==='recommend'?'course':pose;
+    return h('div',{class:'cp-guide cp-scene-'+pose},landscape(region()),
+      h('div',{},L().travelMenu[key]?h('h2',{},menuIcon(key),L().travelMenu[key].title):null,h('strong',{text})),mumu(pose));
+  }
+  function back() {
+    if(state.screen==='community' && state.openCourse) {
+      if(state.community.confirm)state.community.confirm=false;
+      else { state.openCourse=null; state.community.map=null; }
+    } else if(state.screen==='roulette' && state.roulette.phase!=='choose'){
+      state.roulette.spinId++;
+      Object.assign(state.roulette,{spinning:false,phase:'choose',pool:null,result:null});
+    } else if(state.screen==='custom' && state.view==='result'){
+      if(state.editing)state.editing=false;
+      else state.view='setup';
+    } else if(state.screen==='recommend' && state.view==='result'){
+      if(state.busy)state.controller?.abort();
+      state.view='setup';
+    } else return ui.go('hub');
+    ui.render(); ui.root.scrollIntoView({block:'start'});
+  }
   function hubC(head, resume, st) {
-    const Lx = L(), hero = heroPlace(), M = Lx.menu;
-    return h('div', {class: 'cp-hub cp-hub-c', 'data-design': 'c'}, head,
-      h('div', {class: 'cp-hub-c-top'},
-        h('section', {class: 'cp-banner', 'aria-label': Lx.hubHello},
-          hero ? photo(hero, 'cp-banner-img') : null,
-          h('div', {class: 'cp-banner-text'},
-            h('span', {class: 'cp-hero-kicker', text: Lx.heroKickerN(Lx[region()], st.n)}),
-            h('h2', {class: 'cp-banner-title', text: Lx.welcome}),
-            h('small', {class: 'cp-forecast', text: ui.forecastText()})),
-          hero ? h('span', {class: 'cp-hero-cap', text: Lx.photoOf(ui.nameOf(hero.names))}) : null),
-        h('nav', {class: 'cp-menu', 'aria-label': Lx.menuLabel}, MENU.map((k, i) => h('button', {type: 'button', class: 'cp-menu-btn cp-menu-' + k, 'data-menu': k,
-          onclick: () => ui.go(MENU_SCREEN[k])}, illustration(k),
-          h('span', {class: 'cp-menu-icon'}, h('span', {class: 'cp-menu-n', 'aria-hidden': 'true', text: String(i + 1)}), menuIcon(k)),
-          h('span', {class: 'cp-menu-text'}, h('b', {text: M[k].title}), h('small', {text: M[k].desc})),
-          h('span', {class: 'cp-count', text: countOf(k, st)}))))),
-      h('div', {class: 'cp-hub-c-side'}, resume),
-      suggestions(), spots());
+    const l=L(), M=l.travelMenu;
+    const preview = h('section',{class:'cp-peek'});
+    function show(k) {
+      const candidates=shown().filter(p=>p.image&&!p.outOfArea);
+      const photos=[candidates[0],candidates.find(p=>categoryOf(p)==='cafe'),candidates.find(p=>p.themes.includes('history'))];
+      for(const p of candidates) if(!photos.includes(p)) photos.push(p);
+      preview.replaceChildren(h('div',{},h('small',{text:'✦ '+l.previewTitle}),h('h3',{text:k==='community'?l.travellers:M[k].title}),
+        h('span',{text:k==='community'&&!st.community?l.noShared:l.guide[MENU_SCREEN[k]]})),
+        h('div',{class:'cp-prints'},[...new Set(photos.filter(Boolean))].slice(0,3).map(p=>photo(p,'cp-print'))),
+        h('button',{type:'button',class:'cp-primary',text:(k==='community'?l.browseShared:M[k].title)+'  →',onclick:()=>ui.go(MENU_SCREEN[k])}));
+    }
+    show('community');
+    return h('div',{class:'cp-hub cp-hub-c','data-design':'c'},head,
+      h('section',{class:'cp-guide cp-welcome cp-'+region()},landscape(region()),
+        h('div',{},h('h2',{},menuIcon('course'),l.title),h('strong',{text:l.welcomeRegion(l[region()])}),
+          h('button',{type:'button',class:'cp-region-pill',text:'⌖  '+l[region()]+'  ﹀',onclick:()=>ui.setRegion(region()==='fukuoka'?'nonsan':'fukuoka')}),
+          h('small',{class:'cp-forecast',text:ui.forecastText()})),mumu()),
+      h('nav',{class:'cp-menu','aria-label':l.menuLabel}, MENU.map((k,i)=>h('button',{type:'button',
+        class:'cp-menu-btn cp-menu-'+k,'data-menu':k,onfocus:()=>show(k),onmouseenter:()=>show(k),
+        onclick:()=>ui.go(MENU_SCREEN[k])},art(k),
+        h('span',{class:'cp-menu-text'},h('b',{text:M[k].title}),h('small',{text:M[k].desc})),
+        h('span',{class:'cp-arr','aria-hidden':'true',text:'›'})))),
+      preview,resume,suggestions(),spots());
   }
   // The region's approved places: a swipe row on phones (a grid of six on wide screens) and 전체 보기.
   function suggestions() {
-    const l = L(), cards = [], seen = new Set(), covers = new Set();
+    const l = L(), cards = [], used = new Set(), covers = new Set();
     const candidates = shown().filter(p=>!p.outOfArea);
-    for (const theme of ['nature','food','cafe','history','photo','shopping']) {
-      const stops = candidates.filter(p => (p.themes.includes(theme) ||
-        (theme === 'cafe' && p.category === 'dessert') || (theme === 'shopping' && p.category === 'gift'))).slice(0,3);
-      const key = stops.map(p => p.id).join(',');
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      const cover = stops.find(p=>p.image && !covers.has(p.image)) || stops[0];
-      covers.add(cover.image);
-      cards.push(h('button',{type:'button',class:'cp-trip-card',onclick:() => ui.suggest(theme)},
-        photo(cover,'cp-trip-image'), h('span',{text:l.day}), h('b',{text:l[region()]+' · '+l[theme]}),
+    // 'food' already covers cafés, so there is no separate café card. A theme appears only when it has a
+    // registered place that no earlier card stands for; its cover is a place whose main theme it is.
+    for (const theme of ['nature','food','history','shopping','photo']) {
+      const all = candidates.filter(p => p.themes.includes(theme) || (theme === 'food' && categoryOf(p) === 'cafe') ||
+        (theme === 'shopping' && p.category === 'gift'));
+      const own = all.filter(p => p.themes[0] === theme);
+      const fresh = [...own, ...all.filter(p => !own.includes(p))].filter(p => !used.has(p.id));
+      if (!fresh.length) continue;
+      const cover = fresh.find(p=>p.image && !covers.has(p.image)) || fresh[0];
+      const stops = [cover, ...fresh.filter(p => p !== cover)].slice(0,3);
+      (own.length ? own : stops).forEach(p => used.add(p.id));
+      if (cover.image) covers.add(cover.image);
+      cards.push(h('button',{type:'button',class:'cp-trip-card',onclick:() => ui.suggest(theme, all.length < 2 && theme !== 'nature' ? [theme,'nature'] : null)},
+        photo(cover,'cp-trip-image'), h('span',{text:l.day}), h('b',{text:l.themeName[theme] || l[theme]}),
         h('small',{text:stops.map(p => ui.nameOf(p.names)).join(' · ')})));
     }
     if (!cards.length) return null;
@@ -272,11 +321,11 @@ export function createFeatures(ui) {
     const Lx = L(), m = menuOf(key);
     return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
       h('div', {class: 'cp-screen-title'},
-        h('button', {type: 'button', class: 'cp-back', onclick: () => ui.go('hub'), 'aria-label': Lx.backHome}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
-        h('span', {class: 'cp-bar-icon'}, menuIcon(m)), h('h2', {text: Lx.menu[m]?.title || Lx.feat[key].title})),
+        h('button', {type: 'button', class: 'cp-back', onclick: back, 'aria-label': Lx.previousStep}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
+        h('h2', {text: Lx.title+' - '+Lx.travelMenu[m].title}), profile()),
       m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
-        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.steps[0]}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
+        h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.travelMenu.course.title}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
   };
   const step = (n, title, ...kids) => h('fieldset', {class: 'cp-step'}, h('legend', {}, h('span', {class: 'cp-step-n', 'aria-hidden': 'true', text: String(n)}), h('span', {text: title})), kids);
 
@@ -294,6 +343,7 @@ export function createFeatures(ui) {
   }
   function detailDialog() {
     const Lx = L(), p = state.detail ? ui.ctx.info(state.detail) : null;
+    const target=destinationPicker(state.detail);
     if (!p) return null;
     const date = state.plan?.region === p.region ? state.plan.date : state.form.date;
     const close = () => { state.detail = null; ui.render(); };
@@ -322,7 +372,7 @@ export function createFeatures(ui) {
         sources.length ? h('p', {class: 'cp-small'}, Lx.sourcesL + ': ', sources.map((s, k) => [k ? ' · ' : '',
           h('a', {href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.label || new URL(s.url).host})])) : null,
         h('div', {class: 'cp-win-btns'},
-          h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => { state.detail = null; addToMine(p.id); }}),
+          target.select,h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => { state.detail = null; target.add(); }}),
           directionsButton(p))));
   }
   // Directions open in the host's existing directions screen; before integration the button says so.
@@ -381,7 +431,7 @@ export function createFeatures(ui) {
     const Lx = L(), it = state.it;
     if (!it) return null;
     const est = walkEstimate(it);
-    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === state.plan.region);
+    const shops = (state.category?[]:options.shops || []).filter(s => merchantEligible(s) && s.region === state.plan.region);
     const stops = it.days.flatMap(d => d.entries.filter(e => e.type === 'visit'));
     const nearShops = new Set(stops.flatMap(e => shops.filter(s => e.info.point && metres(e.info.point, {lat: Number(s.latitude), lng: Number(s.longitude)}) <= 500).map(s => s.shop_id || s.id)));
     const confirmedHops = est.hops.filter(x => x.basis === 'route').length;
@@ -408,59 +458,122 @@ export function createFeatures(ui) {
   function rouletteScreen() {
     const Lx = L(), r = state.roulette;
     const all = places(r.userPlaces);
-    const items = rouletteItems(all, {type: r.type, exclude: r.exclude, visited: ui.visited.list(), skipVisited: r.skipVisited});
-    const recent = r.skipRecent === false ? [] : r.history;
-    const n = items.length, resting = n - freshPool(items, recent).length;
-    const won = r.result && items.find(p => p.id === r.result) ? ui.ctx.info(r.result) : null;
+    const day = new Intl.DateTimeFormat('en-CA',{timeZone:region()==='fukuoka'?'Asia/Tokyo':'Asia/Seoul'}).format(new Date());
+    const historyKey='musubu.course.picks.'+region();
+    if(r.historyKey!==historyKey || r.day!==day) {
+      Object.assign(r,{day,historyKey,history:[],pool:null,result:null});
+      try {
+        const saved=JSON.parse(localStorage.getItem(historyKey));
+        if(saved?.day===day && Array.isArray(saved.ids)) r.history=saved.ids.filter(id=>typeof id==='string');
+      } catch { /* session only */ }
+    }
+    function remember(ids) {
+      r.history=ids;
+      try { localStorage.setItem(historyKey,JSON.stringify({day,ids})); } catch { /* session only */ }
+    }
+    const eligible = rouletteItems(all,{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
+    const remaining=eligible.filter(p=>r.skipRecent===false || !r.history.includes(p.id));
+    const signature=JSON.stringify([r.type,r.skipRecent,eligible.map(p=>p.id)]);
+    if(r.result && eligible.some(p=>p.id===r.result)) r.signature=signature;
+    if(signature!==r.signature || !r.pool) {
+      r.signature=signature;
+      r.result=null;
+      const bag=remaining.slice();
+      r.pool=[];
+      while(bag.length && r.pool.length<8) r.pool.push(bag.splice(pickIndex(bag.length),1)[0].id);
+      r.rotation=0;
+    }
+    // Keep the pointer aligned if an approval arrives during a draw. Drop withdrawn labels.
+    const items=r.pool.map(id=>eligible.find(p=>p.id===id) || {id,names:{ko:'—'}});
+    const n=items.length, won=r.result && ui.ctx.info(r.result);
+    function redraw(auto=false) {
+      r.pool=null;
+      ui.render();
+      if(auto) ui.root.querySelector('.cp-spin')?.click();
+    }
     const spin = () => {
-      if (n < 2 || r.spinning) return;
-      const k = pickFresh(items, recent);
-      const spinId = r.spinId = (r.spinId || 0) + 1;
-      const target = landingAngle(k, n, {turns: reduceMotion() ? 0 : 5, from: r.rotation});
-      r.spinning = true; r.result = null;
-      const wheel = ui.root.querySelector('.cp-wheel-g');
-      const finish = () => {
-        if (r.spinId !== spinId) return;
-        if (!wheel?.isConnected || !ui.ctx.info(items[k].id) || !ui.root.classList.contains('course-planner')) {
-          r.spinning = false;
-          if (state.screen === 'roulette' && ui.root.isConnected) ui.render();
-          return;
-        }
-        r.spinning = false; r.rotation = target; r.result = items[k].id; r.history = [...r.history.filter(x => x !== items[k].id), items[k].id].slice(-10);
-        ui.render(); ui.root.querySelector('.cp-win h3')?.focus();
+      if (!n || r.spinning) return;
+      if(won && (r.skipRecent!==false || r.pool.some(id=>!eligible.some(p=>p.id===id)))) return redraw(true);
+      const k=pickIndex(n);
+      const spinId=r.spinId=(r.spinId||0)+1;
+      const wheel=ui.root.querySelector('.cp-wheel-g');
+      const panel=ui.root.querySelector('.cp-roulette');
+      const from=r.rotation, target=landingAngle(k,n,{turns:5,from});
+      r.spinning=true;
+      r.result=null;
+      panel.querySelector('.cp-live').hidden=false;
+      panel.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
+      panel.querySelectorAll('.cp-seg.win').forEach(el=>el.classList.remove('win'));
+      panel.classList.add('spinning');
+      panel.querySelector('.cp-wheel-box').setAttribute('aria-busy','true');
+      wheel.closest('.cp-dial').scrollIntoView({block:'center',behavior:'instant'});
+      const finish=()=>{
+        if(r.spinId!==spinId) return;
+        r.spinning=false;
+        const current=rouletteItems(places(r.userPlaces),{type:r.type,exclude:r.exclude,visited:ui.visited.list(),skipVisited:r.skipVisited});
+        if(!current.some(p=>p.id===items[k].id)){r.phase='choose';return redraw();}
+        r.rotation=target%360;
+        r.phase='result';r.result=items[k].id;
+        remember([...r.history.filter(x=>x!==r.result),r.result]);
+        ui.render();
+        ui.root.querySelector('.cp-win h3')?.focus({preventScroll:true});
+        ui.root.scrollIntoView({block:'start'});
       };
-      if (!wheel || reduceMotion()) { finish(); return; }
-      ui.root.querySelector('.cp-spin').disabled = true;
-      ui.root.querySelector('.cp-wheel-box').setAttribute('aria-busy','true');
-      ui.root.querySelector('.cp-wheel-box')?.classList.add('spinning');
-      ui.root.querySelectorAll('.cp-seg.win').forEach(s => s.classList.remove('win'));
-      wheel.style.transition = 'transform 4.2s cubic-bezier(.12,.72,.16,1)';
-      requestAnimationFrame(() => { wheel.style.transform = `rotate(${target}deg)`; });
-      let done = false;
-      const end = () => { if (!done) { done = true; finish(); } };
-      wheel.addEventListener('transitionend', end, {once: true});
-      setTimeout(end, 4500);
+      if(reduceMotion()) return finish();
+      let start=null;
+      function frame(t) {
+        if(r.spinId!==spinId || !wheel.isConnected) return;
+        start??=t;
+        const progress=Math.min(1,(t-start)/4200);
+        const angle=from+(target-from)*(1-(1-progress)**3);
+        wheel.style.transform='rotate('+angle+'deg)';
+        if(progress<1) requestAnimationFrame(frame);
+        else setTimeout(finish,350);
+      }
+      requestAnimationFrame(frame);
     };
     const key = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); spin(); } };
     const history = r.history.map(id => ui.ctx.info(id)).filter(Boolean);
-    return h('section', {class: 'cp-card cp-form cp-roulette'},
-      ui.field(Lx.region, regionChips()),
-      ui.field(Lx.rouletteType, ui.chips(Lx.rouletteType, WHEEL_FILTERS, r.type, v => { r.type = v; r.result = null; ui.render(); }, {text: v => v === 'all' ? Lx.all : (THEME_ICON[v] || '') + ' ' + Lx[v]})),
+    const record =
+      history.length > 0 ? h('p', {class: 'cp-small cp-picked'}, Lx.todayPicks + ' · ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
+        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { remember([]); redraw(); }})) : null;
+
+    const panel=(phase,...parts)=>h('section',{class:'cp-card cp-form cp-roulette wheel-'+phase},parts);
+    const choose=()=>{r.phase='choose';r.result=null;r.pool=null;ui.render();};
+    if(r.phase==='result' && won) return panel('result',guide('won',Lx.winner),
+      winCard(won,true,!!remaining.length),h('button',{class:'cp-ghost cp-choose',text:Lx.rouletteType,onclick:choose}),record);
+    if(r.phase!=='spin') {
+      r.phase='choose';
+      return panel('choose',guide('roulette'),
+        h('h3',{text:Lx.chooseCategory}),
+        ui.chips(Lx.rouletteType,WHEEL_FILTERS,r.type,v=>{r.type=v;r.pool=null;ui.render();},
+          {text:v=>({all:'▦',sights:'⛩',nature:'🌳',food:'🍴',cafe:'☕',shopping:'🛍',history:'🏯',photo:'📷'}[v]||'')+'  '+Lx[v]}),
       h('div', {class: 'cp-inline cp-wrap'},
-        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;ui.render();}}), h('span',{text:Lx.recentOff})),
-        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
-        userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; ui.render(); })),
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;r.pool=null;ui.render();}}), h('span',{text:Lx.recentOff})),
+        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; r.pool=null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
+        userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; r.pool=null; ui.render(); })),
       all.length ? h('details', {class: 'cp-more'}, h('summary', {text: Lx.rouletteExclude + (r.exclude.length ? ' · ' + r.exclude.length : '')}),
         h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
-          h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; ui.render(); }}),
+          h('input', {type: 'checkbox', checked: r.exclude.includes(p.id), onchange: e => { r.exclude = e.target.checked ? [...r.exclude, p.id] : r.exclude.filter(x => x !== p.id); r.result = null; r.pool=null; ui.render(); }}),
           h('span', {text: ui.nameOf(p.names) + (ui.visited.has(p.id) ? ' · ' + Lx.visitedTag : '')}))))) : null,
-      n < 2 ? [h('p', {class: 'cp-note', role: 'status', text: Lx.rouletteFew}), n===1 ? winCard(items[0],false) : null] : h('div', {class: 'cp-wheel-wrap'},
-        h('div',{class:'cp-dial'},wheelSvg(items, r.rotation, key, won?.id),
-        h('button', {type: 'button', class: 'cp-primary cp-spin', onclick: spin, disabled: r.spinning ? true : null, text: r.result ? Lx.again : Lx.spinNow})),
-        h('p', {class: 'cp-small', text: [Lx.inWheel(n), resting ? Lx.freshNote(resting) : null, Lx.spinHint].filter(Boolean).join(' · ')})),
-      h('div', {'aria-live': 'polite', class: 'cp-live'}, won ? winCard(won) : null),
-      history.length > 1 ? h('p', {class: 'cp-small cp-picked'}, Lx.picked + ': ' + history.map(p => ui.nameOf(p.names)).join(' → ') + ' ',
-        h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { r.history = []; ui.render(); }})) : null);
+        record,
+        h('p',{class:'cp-small',role:'status',text:n?Lx.pool+' · '+n+' / '+eligible.length:eligible.length?Lx.exhausted:Lx.noResults}),
+        h('button',{class:'cp-primary cp-start-spin',type:'button',disabled:!n,text:Lx.spin+'  →',onclick:()=>{
+          r.phase='spin';ui.render();ui.root.scrollIntoView({block:'start'});
+          ui.root.querySelector('.cp-spin')?.click();
+        }}));
+    }
+    return panel('spin',
+      !n ? h('p',{class:'cp-note',role:'status',text:eligible.length?Lx.exhausted:Lx.noResults}) : h('div',{class:'cp-wheel-wrap'},
+        h('div',{class:'cp-dial'},wheelSvg(items,r.rotation,key,won?.id),
+          h('button',{type:'button',class:'cp-primary cp-spin',onclick:spin,disabled:!!won&&!remaining.length,'aria-label':Lx.spin},mumu('hub'),h('span',{text:'SPIN'}))),
+        h('details',{class:'cp-pool'},h('summary',{text:Lx.pool+' · '+n+' / '+eligible.length}),
+          h('ol',{},items.map(p=>h('li',{text:ui.nameOf(p.names)})))),
+        h('div',{class:'cp-inline cp-wrap'},
+          remaining.length>8?h('button',{class:'cp-ghost',type:'button',text:Lx.shuffle,onclick:()=>redraw()}):null,
+          remaining.length?h('button',{class:'cp-primary cp-roll',type:'button',text:won?Lx.again:Lx.spin,onclick:spin})
+            :h('p',{role:'status',text:Lx.exhausted}))),
+      h('div',{class:'cp-live',role:'status'},h('span',{class:'cp-spinner'}),Lx.spinning),record);
   }
   function wheelSvg(items, rotation, onKey, winId) {
     const n = items.length, R = 140, C = 150, ns = 'http://www.w3.org/2000/svg';
@@ -471,7 +584,7 @@ export function createFeatures(ui) {
     items.forEach((p, k) => {
       const a0 = k * 360 / n, a1 = (k + 1) * 360 / n, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
       const colour = k === n - 1 && k % 6 === 0 ? 2 : k % 6; // the last segment never repeats the first one's colour
-      g.append(el('path', {d: `M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
+      g.append(el('path', {'data-id':p.id,d:n===1?'M150 10a140 140 0 1 1 0 280a140 140 0 1 1 0 -280':`M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
       const mid = (a0 + a1) / 2, label = ui.nameOf(p.names);
       // Radial label (reads from the hub outwards), so many short segments stay legible.
       const left = mid > 180; // left half: turned the other way so the text is never upside down
@@ -485,54 +598,80 @@ export function createFeatures(ui) {
     });
     // Rim studs for a livelier wheel (decoration only).
     const rim = el('g', {class: 'cp-wheel-rim', 'aria-hidden': 'true'}), studs = Math.max(12, n * 2);
-    for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 5); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
+    for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 3); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
     g.append(rim);
     const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel + ': ' + items.map(p => ui.nameOf(p.names)).join(', ')},
-      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,24 L138,2 L162,2 Z', class: 'cp-pointer'}));
+      g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,25 Q135,7 135,0 A15,15 0 1 1 165,0 Q165,7 150,25Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }
-  function winCard(p, drawn = true) {
+  function winCard(p, drawn = true, again = true) {
     const Lx = L(), visited = ui.visited.has(p.id);
     const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
-    const intro = p.intro ? ui.nameOf(p.intro) : p.residentNote || '';
+    const intro = options.placeIntro?.(p.id) || (p.intro ? ui.nameOf(p.intro) : p.residentNote || '');
+    const target=destinationPicker(p.id);
     return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
       h('div', {class: 'cp-win-body'},
         h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
         h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
+        h('small',{text:hoursLine(p,state.roulette.day)}),
         h('p', {class: 'cp-tags'}, categoryTag(p),
           h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
           visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
+        ui.field(Lx.chooseTrip,target.select),
         h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',text:Lx.again,onclick:()=>{
-            ui.root.querySelector('.cp-dial')?.scrollIntoView({block:'center'});
+          drawn ? h('button',{type:'button',class:'cp-link',disabled:!again,text:Lx.again,onclick:()=>{
+            state.roulette.phase='spin';state.roulette.pool=null;ui.render();
             ui.root.querySelector('.cp-spin')?.click();
           }}) : null,
-          h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: () => addToMine(p.id)}),
+          h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: target.add}),
           h('button', {type: 'button', class: 'cp-ghost', text: Lx.detail, onclick: () => openPlace(p)}),
           directionsButton(p),
           h('button', {type: 'button', class: 'cp-link', text: visited ? Lx.unmarkVisited : Lx.markVisited, onclick: () => { ui.visited.toggle(p.id); ui.render(); }}))));
   }
-  // Adds to the visitor's own course: the open custom plan of this region, or a new one.
-  function addToMine(id) {
-    const p = state.plan;
-    if (p && p.kind === 'custom' && p.region === region()) {
-      try { ui.startPlan(p.items.some(i => i.placeId === id) ? p : addVisit(p, id, {index: endOfDay(p, 0)}), {screen: 'custom', editing: true, notice: L().addedToMine}); }
-      catch { ui.startPlan(p, {screen: 'custom', editing: true}); }
-    } else startCustom([id], {notice: L().addedToMine});
+  function destinationPicker(id) {
+    const l=L(), current=state.plan?.region===region()?state.plan:null;
+    const saved=ui.store.list().filter(e=>!e.corrupted && e.region===region() && e.id!==current?.id);
+    const choices=[current,...saved.map(e=>ui.store.load(e.id))].filter(Boolean);
+    const select=h('select',{class:'cp-target','aria-label':l.chooseTrip},
+      h('option',{value:'',text:l.makeEmpty}),
+      choices.map((plan,i)=>{
+        const duplicate=plan.items.some(item=>item.placeId===id);
+        return h('optgroup',{label:(plan.name||l.untitled)+' · '+plan.date},
+          plan.days.map((_,day)=>h('option',{value:i+'-'+day,disabled:duplicate,
+            text:(plan.name||plan.date)+' · DAY '+(day+1)+(duplicate?' · '+l.inCourse:'')})));
+      }));
+    return {select,add(){
+      if(!ui.ctx.info(id))return;
+      if(!select.value)return startCustom([id],{notice:l.addedToMine});
+      const [i,day]=select.value.split('-').map(Number), plan=choices[i];
+      if(plan.items.some(item=>item.placeId===id))return;
+      const base=plan.kind==='custom'?plan:{...plan,id:uid(),kind:'custom'};
+      try {
+        const next=addVisit(base,id,{index:endOfDay(base,day)});
+        ui.startPlan(next,{screen:'custom',editing:true,day,notice:l.addedToMine});
+      } catch(e){state.error=l.errors[e.code]||l.noResults;ui.render();}
+    }};
   }
   const endOfDay = (plan, d) => { let k = 0; for (let i = 0; i < plan.items.length; i++) if (plan.items[i].type === 'dayEnd') { if (k === d) return i; k++; } return plan.items.length; };
 
   // ---------- my own course ----------
   function customForm() {
-    const Lx = L(), c = state.custom;
-    return h('section', {class: 'cp-card cp-form'},
-      h('p', {class: 'cp-small', text: Lx.customHint}),
-      ui.field(Lx.region, regionChips()),
-      step(1, Lx.stepWhen, h('div', {class: 'cp-row2'},
-        ui.field(Lx.date, h('input', {type: 'date', value: c.date, onchange: e => { c.date = e.target.value; }})),
-        ui.field(Lx.daysCount, ui.chips(Lx.daysCount, [1, 2, 3], c.days, v => { c.days = v; ui.render(); }, {text: v => Lx.daysN ? (v === 1 ? Lx.day : Lx.daysN(v)) : String(v)})))),
-      step(2, Lx.stepHow, ui.chips(Lx.mode, modesFor(region()), modesFor(region()).includes(c.mode) ? c.mode : 'car', v => { c.mode = v; ui.render(); }, {text: v => MODE_ICON[v] + ' ' + Lx[v]})),
-      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: Lx.makeEmpty})));
+    const Lx = L();
+    const saved=ui.store.list().filter(e=>!e.corrupted && e.region===region());
+    const draft=state.plan || ui.store.loadDraft();
+    const cards=saved.map(e=>{
+      const plan=ui.store.load(e.id);
+      const first=plan?.items.map(i=>ui.ctx.info(i.placeId)).find(p=>p?.image);
+      return h('button',{type:'button',class:'cp-saved-card',disabled:!plan,onclick:()=>ui.openPlan(plan)},
+        first?photo(first,'cp-res-img'):illustration('custom'),
+        h('span',{},h('b',{text:e.name||Lx.untitled}),h('small',{text:Lx.daysN(e.days)+' · '+Lx.stopsN(e.visits)+' · '+Lx.updated((e.updatedAt||e.savedAt||'').slice(0,10))})));
+    });
+    return h('section', {class: 'cp-card cp-form cp-library'}, guide('custom'),
+      h('div', {class: 'cp-actions'}, h('button', {type: 'button', class: 'cp-primary', onclick: () => startCustom([]), text: '+  '+Lx.newTrip})),
+      h('button',{class:'cp-ghost',text:Lx.myCourses+' ('+saved.length+')',onclick:()=>{state.dialog=true;ui.render();}}),
+      h('p',{class:'cp-small',text:Lx.storageNote}),
+      draft?.region===region()?h('button',{class:'cp-link',text:Lx.continueDraft+' · '+(draft.name||draft.date),onclick:()=>ui.resume(draft)}):null,
+      cards.length?cards:h('p',{class:'cp-empty',text:Lx.noSaved}));
   }
   function startCustom(ids, {notice = null} = {}) {
     const c = state.custom, mode = modesFor(region()).includes(c.mode) ? c.mode : 'car';
@@ -551,7 +690,7 @@ export function createFeatures(ui) {
     const inPlan = new Set(plan.items.filter(i => i.type === 'visit').map(i => i.placeId));
     const usedShops = new Set(plan.items.map(i => i.shopId).filter(Boolean));
     const isFood = p => p.origin === 'user' && ['meal', 'dessert'].includes(p.category);
-    const all = ui.ctx.candidates(plan.region).filter(p => match(p.names));
+    const all = ui.ctx.candidates(plan.region).filter(p => match(p.names) && (!state.category || state.category===categoryOf(p)));
     const list = all.filter(p => !isFood(p)), foods = all.filter(isFood);
     const row = p => h('li', {}, photo(p, 'cp-res-img'),
       h('span', {class: 'cp-res-main'}, h('b', {text: ui.nameOf(p.names)}), metadata(p)),
@@ -559,12 +698,13 @@ export function createFeatures(ui) {
         h('button', {type: 'button', class: 'cp-link', text: Lx.detail, onclick: () => openPlace(p)}),
         inPlan.has(p.id) ? h('span', {class: 'cp-tag', text: Lx.inCourse})
           : h('button', {type: 'button', class: 'cp-ghost', text: '+ ' + Lx.addToDay(day.index + 1), onclick: () => ui.edit(pl => addVisit(pl, p.id, {index: endOfDay(pl, day.index)}))})));
-    const shops = (options.shops || []).filter(s => merchantEligible(s) && s.region === plan.region)
+    const shops = (state.category?[]:options.shops || []).filter(s => merchantEligible(s) && s.region === plan.region)
       .map(s => ({id: s.shop_id || s.id, names: {ko: s.name, ja: s.translations?.ja?.name || '', en: s.translations?.en?.name || ''}, category: s.category}))
       .filter(s => match(s.names)).slice(0, 6);
     const input = h('input', {type: 'search', value: state.query || '', placeholder: Lx.searchPlaceholder, 'aria-label': Lx.searchPlaces,
       oninput: e => { state.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-search input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
     return h('section', {class: 'cp-search', 'aria-label': Lx.searchPlaces}, h('h3', {text: '🔎 ' + Lx.searchPlaces}), input,
+      ui.chips(Lx.searchPlaces,['all','sights','food','cafe','shopping'],state.category||'all',v=>{state.category=v==='all'?null:v;ui.render();}),
       list.length ? h('ul', {class: 'cp-results'}, list.slice(0, 12).map(row)) : foods.length ? null : h('p', {class: 'cp-small', text: Lx.noResults}),
       foods.length ? [h('h4', {class: 'cp-search-sub', text: Lx.food + ' · ' + Lx.cafe}),
         h('ul', {class: 'cp-results cp-local-food'}, foods.slice(0, 8).map(row))] : null,
@@ -579,27 +719,34 @@ export function createFeatures(ui) {
   // ---------- traveller courses ----------
   function communityScreen() {
     const Lx = L(), cm = state.community, all = communityList(options.communityCourses || [], {region: region()});
-    const list = findCourses(all.filter(c => !cm.days || c.days === cm.days), {query: cm.query, sort: cm.sort, ctx: ui.ctx});
+    const list = findCourses(all.filter(c => (!options.production || !c.test) && (!cm.days || c.days === cm.days)), {query: cm.query, sort: cm.sort, ctx: ui.ctx});
     const input = h('input', {type: 'search', value: cm.query, placeholder: Lx.searchCourses, 'aria-label': Lx.searchCourses,
       oninput: e => { cm.query = e.target.value; const pos = e.target.selectionStart; ui.render(); const el = ui.root.querySelector('.cp-cfind input'); el?.focus(); el?.setSelectionRange?.(pos, pos); }});
-    return h('section', {class: 'cp-card cp-form'},
-      ui.field(Lx.region, regionChips()),
+    const active=list.find(c=>c.id===state.openCourse);
+    if(active) return h('section',{class:'cp-card cp-form cp-reader'+(cm.confirm?' cp-import':'')},
+      cm.confirm?guide('copy',Lx.copyPrompt):null,h('ul',{class:'cp-community'},courseCard(active)));
+    return h('section', {class: 'cp-card cp-form cp-explore'}, guide('community'),
       h('div', {class: 'cp-cfind'}, input,
-        ui.field(Lx.period, h('select', {onchange:e=>{cm.days=Number(e.target.value); ui.render();}},
+        ui.chips(Lx.period,[0,1,2,3],cm.days||0,n=>{cm.days=n;ui.render();},{text:n=>[Lx.all,Lx.day,Lx['1n2d'],Lx['2n3d']][n]}),
+        h('details',{class:'cp-filter'},h('summary',{text:Lx.sortL}),ui.field(Lx.period, h('select', {onchange:e=>{cm.days=Number(e.target.value); ui.render();}},
           [0,1,2,3,4,5].map(n=>h('option',{value:String(n),selected:n===(cm.days||0),text:n ? Lx.daysN(n) : Lx.all})))),
         ui.chips(Lx.sortL, COMMUNITY_SORTS, cm.sort, v => { cm.sort = v; ui.render(); }, {text: v => Lx.sort[v]}),
-        h('p', {class: 'cp-small', text: Lx.courseCount(list.length)})),
+        h('p', {class: 'cp-small', text: Lx.courseCount(list.length)}))),
       list.length ? h('ul', {class: 'cp-community'}, list.map(courseCard))
         : all.length ? h('p', {class: 'cp-note', text: Lx.noResults})
           // Before the shared-course table exists: an honest empty state, never sample posts as real ones.
-          : h('div', {class: 'cp-empty-card', role: 'status'}, h('span', {class: 'cp-empty-icon'}, illustration('course')),
+          : h('div', {class: 'cp-empty-card', role: 'status'}, h('span', {class: 'cp-empty-icon'}, art('course')),
             h('h3', {text: Lx.communityEmptyTitle}), h('p', {text: Lx.communityEmptyBody}),
             h('button', {type: 'button', class: 'cp-primary', text: Lx.communityGoCustom, onclick: () => ui.go('custom')})),
-      shareBox());
+      state.share?.id || ui.store.list().length ? shareBox() : null);
   }
   function courseCard(c) {
     const Lx = L(), {ok, missing} = resolveStops(c, ui.ctx), open = state.openCourse === c.id;
     const cover = ok.find(s => s.info.image)?.info;
+    const importing=open && state.community.confirm;
+    const mapOpen=open && !importing && state.community.map===c.id;
+    if(mapOpen) state.publicPins=ok.map(({info,day},i)=>({kind:'visit',id:info.id,uid:info.id,day,
+      label:String(i+1),name:ui.nameOf(info.names),image:ui.imgOf(info),point:info.point}));
     return h('li', {class: 'cp-ccard' + (c.test ? ' test' : '')},
       cover ? photo(cover, 'cp-ccard-img') : h('span', {class: 'cp-ccard-img cp-photo-none', 'aria-hidden': 'true', text: ICON.community}),
       h('div', {class: 'cp-ccard-body'},
@@ -609,15 +756,22 @@ export function createFeatures(ui) {
           .map(t => h('span', {class: 'cp-tag', text: t}))),
         c.purposes.length || (c.author && !c.test) ? h('p', {class: 'cp-small', text: [c.author && !c.test ? Lx.byAuthor(c.author.name) : null, ...c.purposes.map(p => Lx[p])].filter(Boolean).join(' · ')}) : null,
         c.description ? h('p', {class: 'cp-ccard-desc', text: c.description}) : null,
-        ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
-        open ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
-          h('span', {text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
+        !open && !c.description && ok.length ? h('p', {class: 'cp-ccard-places', title: Lx.coursePlaces, text: ok.map(s => ui.nameOf(s.info.names)).join(' → ')}) : null,
+        open && !importing ? h('ol', {class: 'cp-ccard-stops'}, ok.map(s => h('li', {}, photo(s.info, 'cp-res-img'),
+          h('button', {type:'button',class:'cp-link',onclick:()=>openPlace(s.info),text: (c.days > 1 ? Lx.dayN(s.day + 1) + ' · ' : '') + ui.nameOf(s.info.names)})))) : null,
+        open && !importing && ok.length ? [
+          h('button',{type:'button',class:'cp-link','aria-expanded':String(mapOpen),text:Lx.tab.map,onclick:()=>{state.community.map=mapOpen?null:c.id;ui.render();}}),
+          mapOpen?h('div',{class:'cp-map-wrap'},ui.mapHost):null,
+          c.status==='published'?h('button',{type:'button',class:'cp-link',text:Lx.shareExport,
+            onclick:()=>ui.download(JSON.stringify(publicCopy(c,ui.ctx)), 'musubu-course.json')}):null] : null,
         missing.length ? h('p', {class: 'cp-small bad', text: Lx.missingStops(missing.length)}) : null,
-        h('div', {class: 'cp-win-btns'},
-          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: open ? Lx.courseClose : Lx.courseOpen, onclick: () => { state.openCourse = open ? null : c.id; ui.render(); }}),
-          h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
+        importing?h('p',{class:'cp-safe',text:Lx.independent}):null,
+        c.status==='published'?h('div', {class: 'cp-win-btns'},
+          h('button', {type: 'button', class: 'cp-ghost', 'aria-expanded': String(open), text: importing?Lx.cancel:open ? Lx.courseClose : Lx.courseOpen, onclick: () => { if(open)return back(); state.openCourse=c.id; state.community.confirm=false;ui.render();ui.root.scrollIntoView({block:'start'}); }}),
+          open?h('button', {type: 'button', class: 'cp-primary', text: Lx.importEdit, disabled: ok.length ? null : true, onclick: () => {
+            if(!importing){state.community.confirm=true;ui.render();ui.root.scrollIntoView({block:'start'});return;}
             const {plan, missing: gone} = toPlan(c, ui.ctx, {date: state.custom.date, lang: state.lang});
-            ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}))));
+            ui.startPlan(plan, {screen: 'custom', editing: true, notice: gone.length ? Lx.missingStops(gone.length) : null}); }}):null):null));
   }
   function shareBox() {
     const Lx = L(), saved = ui.store.list().filter(e => !e.corrupted), s = state.share;
@@ -626,18 +780,44 @@ export function createFeatures(ui) {
     return h('details', {class: 'cp-more cp-share', open: s.id ? true : null}, h('summary', {text: Lx.shareTitle}),
       h('p', {class: 'cp-small', text: Lx.shareNote}),
       saved.length ? [
-        ui.field(Lx.sharePick, h('select', {onchange: e => { s.id = e.target.value || null; ui.render(); }}, h('option', {value: '', text: Lx.none}),
+        ui.field(Lx.sharePick, h('select', {onchange: e => { s.id = e.target.value || null; s.title=''; s.desc=''; ui.render(); }}, h('option', {value: '', text: Lx.none}),
           saved.map(e => h('option', {value: e.id, selected: s.id === e.id, text: e.name || Lx.untitled})))),
         plan ? [
           ui.field(Lx.shareCourseTitle, h('input', {type: 'text', maxlength: 60, value: s.title || plan.name || '', onchange: e => { s.title = e.target.value; ui.render(); }})),
           ui.field(Lx.shareDesc, h('textarea', {maxlength: 400, rows: 3, class: 'cp-textarea', onchange: e => { s.desc = e.target.value; ui.render(); }}, s.desc || '')),
           draft ? h('div', {class: 'cp-share-preview', 'aria-label': Lx.sharePreviewL}, h('b', {text: Lx.sharePreviewL}), h('ul', {class: 'cp-community'}, courseCard({...draft, author: null}))) : null,
           h('div', {class: 'cp-win-btns'},
-            h('button', {type: 'button', class: 'cp-ghost', text: Lx.shareExport, onclick: () => ui.download(JSON.stringify({format: 'musubu-shared-course', course: draft, plan: JSON.parse(exportJson(plan)).plan}, null, 2), (draft?.title || 'musubu-course') + '.json')}),
+            h('button', {type: 'button', class: 'cp-ghost', text: Lx.shareExport, disabled:!draft || !resolveStops(draft,ui.ctx).ok.length, onclick: () => ui.download(JSON.stringify(publicCopy(draft,ui.ctx),null,2),'musubu-course.json')}),
             h('button', {type: 'button', class: 'cp-ghost', disabled: true, text: Lx.shareDisabled}))] : null]
         : h('p', {class: 'cp-small', text: Lx.noSavedForShare}));
   }
 
-  return {categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
+  return {profile, guide, categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
     detailDialog, openDetail, directionsButton, photo};
+}
+
+// A locally rendered Blender sprite strip. The eye layer blinks independently.
+function mumu(pose='hello') {
+  const host=document.createElement('span');
+  host.className='cp-mumu pose-'+pose;
+  host.setAttribute('aria-hidden','true');
+  for(const part of ['mu-arm','mu-eyes']){
+    const layer=document.createElement('span');
+    layer.className=part;
+    host.append(layer);
+  }
+  return host;
+}
+
+function landscape(region) {
+  const scene = document.createElement('span');
+  scene.className='cp-hills';
+  scene.setAttribute('aria-hidden','true');
+  scene.innerHTML=`<svg viewBox="0 0 800 200" preserveAspectRatio="none">
+  <path fill="white" opacity=".82" d="M294 44q6-17 23-12q16-33 44-5q21-7 27 17ZM491 76q9-16 22-12q13-27 31-3q23-4 25 15Z"/>
+  <path fill="#a2d9bb" d="M0 174Q146 122 299 165Q424 105 600 152Q742 96 800 130V200H0Z"/>
+  ${region==='fukuoka' ? '<path fill="#87bad8" d="M293 175v-40h26v-18h17v58h11v-29h28v29h21v-56h35v56h20v-69h20v69h225l6-85h-4V73h6l3-40 3 40h6v17h-4l6 85Z"/><path fill="#ea6651" d="M354 172v-57h8v57h32v-57h8v57Z"/><path fill="#24505c" d="M335 113q24 0 43-26q19 26 44 26l-13 6h-62Z"/><path stroke="#ed7052" stroke-width="6" d="M330 151h92"/>' : '<path fill="#75b7cd" d="M164 179Q350 112 613 182Z"/><path d="M300 163v-50q57 64 115 0v50m-145-19h184" fill="none" stroke="#eb835c" stroke-width="5"/>'}
+  <path fill="#82c856" d="M0 173q25-53 57-12q27-22 52 10q79-29 135 5q54-43 86-3q19-21 39-4q27-44 58-13q33-57 60 8q83-27 132 1q46-54 93-13q13-38 38-25q10-30 50-20v98H0Z"/>
+  <path fill="#cbef92" d="M0 171Q100 195 260 185T571 184Q718 193 800 152V200H0Z"/></svg>`;
+  return scene;
 }

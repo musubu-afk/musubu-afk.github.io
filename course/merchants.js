@@ -2,7 +2,7 @@
 // (fictional) shops, unapproved or hidden rows and rows without a location are never shown as course
 // stops or suggestions. When none qualify the UI hides the merchant section entirely. No carbon or
 // economic-impact figures are computed here.
-import {metres} from './visit-adapter.js';
+import {metres} from './visit-adapter.js?v=p07f';
 
 const finite = v => v !== null && v !== '' && Number.isFinite(Number(v));
 export const MEAL_CATEGORIES = ['meal', 'restaurant', 'food'];

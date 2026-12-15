@@ -2,7 +2,7 @@
 // ±2 minutes at these latitudes). No network: it works for any date, unlike a weather forecast.
 // Output matches what visit/planning.js scheduleDay() expects for 'daylight' places:
 // {date, sunrise:'YYYY-MM-DDTHH:MM', sunset:'YYYY-MM-DDTHH:MM', basis:'astronomical'} in the zone's local time.
-import {zoneOffset, clock} from './constraints.js';
+import {zoneOffset, clock} from './constraints.js?v=p07f';
 
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 export function solarTimes(date, lat, lng, timeZone) {

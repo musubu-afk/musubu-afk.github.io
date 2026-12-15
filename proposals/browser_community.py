@@ -9,10 +9,15 @@ site='https://musubu.test'
 place=dict(id='96403b1b-e074-412f-8f9a-eb3cc8864b97',name='Test',category='scenery',language='ko',latitude=36.18,longitude=127.15,region='nonsan',kind='resident',status='approved',is_example=False)
 def mock(r):
  u=urlsplit(r.request.url)
+ if u.path=='/rest/v1/rpc/approved_shop_directory':
+  return r.fulfill(json=[dict(shop_id='test-01',name='Approved fixture',region='nonsan',address='Fixture',category='meal',latitude=36.19,longitude=127.15,status='approved',is_demo=False)])
+ if u.path=='/visit/official-facts.json':
+  from datetime import datetime,timezone
+  return r.fulfill(json=[dict(name='other',address='fixture',region='nonsan',latitude=36.18,longitude=127.15,hours='10-18',reviewed=True,url='https://example.invalid/',checked=datetime.now(timezone.utc).date().isoformat())])
  if u.hostname=='musubu.test':
   f=(Path.cwd()/(u.path.lstrip('/') or 'index.html')).resolve()
   if f.is_relative_to(Path.cwd()) and f.is_file():
-   if f.name=='map-config.js':return r.fulfill(content_type='text/javascript',body=f.read_text()+'\nwindow.MUSUBU_MAP_CONFIG.categoryEditing=true;')
+   if f.name=='map-config.js':return r.fulfill(content_type='text/javascript',body=f.read_text()+'\nObject.assign(window.MUSUBU_MAP_CONFIG,{categoryEditing:true,approvedShopDirectory:true,shopCategoryEditing:true,officialVisitFeed:true});')
    return r.fulfill(path=f)
  if u.path.startswith('/rest/v1/'):return r.fulfill(json=[place] if u.path=='/rest/v1/places' else [])
  r.abort()
@@ -22,8 +27,8 @@ with sync_playwright() as pw:
  for width in [390,1280,360,412,430,768]:
   p=b.new_page(viewport={'width':width,'height':850},reduced_motion='reduce',has_touch=width<600)
   errors=[]
-  p.on('pageerror',lambda e:errors.append(str(e)))
-  p.route('**/*',mock);p.set_default_timeout(5000);p.goto(site)
+  p.on('pageerror',lambda e:errors.append(e.stack))
+  p.route('**/*',mock);p.set_default_timeout(5000);p.goto(site,timeout=45000)
   p.wait_for_function('window.MUSUBU_EXPLORE?.places.length===1')
   p.evaluate("""()=>{
    const A=MUSUBU_ACCOUNT;
@@ -81,6 +86,7 @@ with sync_playwright() as pw:
   p.evaluate("delete window.Translator;renderReview('ko','!')")
   assert p.evaluate("!host.querySelector('.review-translation button')&&!!host.querySelector('.review-translation small').textContent")
   assert p.evaluate("host.querySelector('.visitor-review-body').textContent===texts.ko+'!'")
+  assert p.evaluate("()=>{host.querySelector('.review-select-original').click();return String(getSelection())===texts.ko+'!'}")
   p.evaluate("""()=>{
    placeCategory.value='gift';placeCategory.dispatchEvent(new Event('change'));
    placeName.value='coffee';placeName.dispatchEvent(new Event('input'));
@@ -95,7 +101,8 @@ with sync_playwright() as pw:
   p.evaluate("placeDialog.close()")
   p.wait_for_timeout(150)
   p.evaluate('''()=>{
-   const shop={...MUSUBU_SHOPS[0],category:'meal',shop_id:'test-01',is_demo:false,status:'approved'};
+   const shop=MUSUBU_SHOPS.find(x=>x.directory);
+   if(!shop||shop.shop_id!=='test-01'||MUSUBU_SHOPS.length!==19)throw Error('directory');
    MUSUBU_SHOP_APP.openShop(shop);
   }''')
   p.wait_for_selector('#shopDialog #editPlaceCategory',state='visible')
@@ -113,7 +120,10 @@ with sync_playwright() as pw:
   p.locator('#visitEntry button').filter(has_text='무료').first.click()
   p.locator('#visit-hours').fill('manual')
   p.evaluate("placeName.value='other';placeName.dispatchEvent(new Event('input'))")
+  p.evaluate("placeAddress.value='fixture';placeAddress.dispatchEvent(new Event('input'))")
+  p.locator('#visitEntry button').filter(has_text='10-18').first.wait_for()
   assert p.locator('#visit-hours').input_value()=='manual'
+  p.evaluate("placeAddress.value=''")
   p.evaluate("placeName.value='탑정호';placeName.dispatchEvent(new Event('input'))")
   assert p.evaluate('visitEntry.scrollWidth<=visitEntry.clientWidth+1')
   if shots and width in [390,1280]:

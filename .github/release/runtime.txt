@@ -4,6 +4,7 @@ account-locales.js
 account-panel.js
 address-format.js
 app.js
+approved-shops.js
 assets/audio/donam-ja.mp3
 assets/audio/donam-ko.mp3
 assets/audio/gaetaesa-ja.mp3
@@ -260,6 +261,7 @@ visit/access.js
 visit/catalog.js
 visit/interface.js
 visit/labels.js
+visit/official.js
 visit/parking.js
 visit/planning.js
 visit/registration.js

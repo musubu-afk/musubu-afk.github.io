@@ -93,6 +93,11 @@ function makePanel({balance,hasHistory}){
    body.append(el('hr'),
     button('accountKeepGuest',()=>dialog.close(),'account-text-button'));
   }
+  if(!hasGoogle&&A.account&&body.querySelector('.account-google')){
+   const retry=button('accountContinue',()=>run(()=>A.policy(),'accountAuthError'),'account-text-button');
+   retry.textContent=({ko:'로그인 설정 다시 확인',ja:'ログイン設定を再確認',en:'Retry sign-in settings'})[I.lang];
+   body.append(retry);
+  }
   if(notice){
    const message=el('p','account-message',t(notice));message.setAttribute('role','status');body.append(message);
   }

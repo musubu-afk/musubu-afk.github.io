@@ -61,3 +61,8 @@ test('link conflict waits for a fresh explicit login and drops prior rewards',as
  const result=await h.finish(google('member'));
  assert.equal(result.outcome,'accountRestored');assert.equal(result.rewardId,null);
 });
+test('cancelled callback with missing session keeps implicit wallet entry off',async()=>{
+ const h=await harness(guest);await h.A.google('login',null,'g');
+ assert.equal((await h.finish(null,'error=access_denied')).outcome,'accountOAuthFailed');
+ assert.equal(h.A.walletEntryAllowed,false);
+});

@@ -55,6 +55,8 @@ function places(region,lang){
   const named=s=>({...s,name:s.names[{ko:0,ja:1,en:2}[lang]]});
   // Verified landmarks first: a typed hotel or campus name is answered locally, never by a guessed search result.
   return [...landmarks.filter(s=>s.region===region).map(s=>({...named(s),landmark:true})),...stations.filter(s=>s.region===region).map(named),
+    ...(window.MUSUBU_SHOPS||[]).filter(s=>s.directory&&s.region===region&&model.recommendable(s)&&coordinate(s))
+      .map(s=>({shop_id:s.shop_id,name:s.name,address:s.address,lat:s.latitude,lng:s.longitude,category:s.category,musubu:true,aliases:[]})),
     ...explorer.places.filter(p=>p.region===region&&model.publicPlace(p)&&!model.testPlace(p)&&coordinate(p)).map(p=>{
       const v=explorer.view(p);return {id:p.id,lat:p.latitude,lng:p.longitude,name:v.name,address:v.address,musubu:true,resident:p.kind==='resident',category:p.category,
         aliases:placeAliases(p,{content:window.MUSUBU_CONTENT_LOCALES||{},regionLocales:window.MUSUBU_REGION_LOCALES||{}})};})];
@@ -477,7 +479,7 @@ export function mountRoutes(box,place,lang,visitList,parkingInfo=null,restore=nu
     let previousViewer=viewer;
     const name=input.value.trim();
     const start=origin||choices.find(p=>p.name===name||p.address===name)||{name};
-    if(place.shop_id){
+    if(place.shop_id||editedDestination?.shop_id){
       // Shop identifiers are not approved attraction UUIDs. Keep the existing external provider.
       const point=x=>Number.isFinite(x?.lat)&&Number.isFinite(x?.lng)?x.lat+','+x.lng:x.name;
       const params=new URLSearchParams({api:'1',origin:point(start),destination:point(editedDestination||(destInput.value===destination.name?destination:{name:destInput.value})),

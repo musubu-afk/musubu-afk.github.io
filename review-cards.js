@@ -29,6 +29,14 @@ function translationControls(row,kind,body,foot){
  const key=JSON.stringify([kind,row.id,source,target]);
  const note=make('small');note.setAttribute('role','status');
  const show=label('번역 보기','翻訳を見る','Translate');
+ const select=button(label('원문 선택','原文を選択','Select original'),()=>{
+  const selection=window.getSelection(),range=document.createRange();
+  range.selectNodeContents(body);selection.removeAllRanges();selection.addRange(range);
+  note.textContent=label('기기 메뉴에서 번역이 가능하면 선택하세요. 외부 전송 여부를 먼저 확인하세요.',
+   '端末のメニューに翻訳があれば選択してください。外部送信の有無をご確認ください。',
+   'Use Translate in the device menu if available. Check whether text will be sent off device.');
+ });
+ select.hidden=true;select.className='review-select-original';
  let translated=false;
  const toggle=button(show,async()=>{
   if(toggle.disabled)return;
@@ -44,16 +52,16 @@ function translationControls(row,kind,body,foot){
    }
    const result=await entry.task;
    if(I.lang!==target||row.review_text!==text||translations.get(key)!==entry){note.textContent='';return;}
-   body.textContent=result;body.lang=target;translated=true;
+   select.hidden=true;body.textContent=result;body.lang=target;translated=true;
    note.textContent=label('기계 번역','機械翻訳','Machine translation');
    toggle.textContent=label('원문 보기','原文を見る','Show original');
   }catch{
    if(translations.get(key)===entry)translations.delete(key);
-   note.textContent=label('이 기기에서 번역할 수 없어 원문을 표시합니다.','翻訳できないため原文を表示しています。','Translation unavailable on this device. Showing original.');
+   select.hidden=false;note.textContent=label('이 기기에서 번역할 수 없어 원문을 표시합니다.','翻訳できないため原文を表示しています。','Translation unavailable on this device. Showing original.');
   }finally{toggle.disabled=false;}
  });
- const controls=make('div','review-translation');controls.append(note);foot.append(controls);
- const unsupported=()=>{note.textContent=label('이 기기에서는 원문만 표시됩니다.','この端末では原文のみ表示します。','Only the original is available on this device.');};
+ const controls=make('div','review-translation');controls.append(note);foot.append(controls,select);
+ const unsupported=()=>{select.hidden=false;note.textContent=label('이 기기에서는 원문만 표시됩니다.','この端末では原文のみ表示します。','Only the original is available on this device.');};
  const engine=window.Translator;
  if(!engine?.availability||!engine.create)return unsupported();
  const pair=source+'-'+target;

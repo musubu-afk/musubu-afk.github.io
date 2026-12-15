@@ -1,3 +1,4 @@
+import {officialMatch,officialFeed} from './official.js';
 import {sites} from './catalog.js';
 const norm=value=>String(value??'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
 const fields={
@@ -61,6 +62,7 @@ export function install(enabled){
   if(next.length>tip.maxLength){msg.textContent=t('팁 300자 이내로 줄여 주세요.','ヒントは300文字以内です。','Shorten the tip to 300 characters.');return;}
   tip.value=next;tip.dispatchEvent(new Event('input',{bubbles:true}));msg.textContent=t('팁에 추가했습니다.','ヒントに追加しました。','Added to tip.');
  };
+ let officialRows,loading=false;
  function refresh(){
   title.textContent=t('방문정보 확인','訪問情報の確認','Check visitor information');
   intro.textContent=enabled?t('확인한 정보만 입력하세요.','確認済みの情報のみ入力してください。','Enter confirmed information only.'):
@@ -70,13 +72,21 @@ export function install(enabled){
    labels[k].textContent=local(I.lang,fields[k]);inputs[k].placeholder=t('미확인','未確認','Unknown');
   }
   source.replaceChildren();
-  const found=matchVisit({name:$('placeName').value,address:$('placeAddress').value,point:X.registration.point,
-    region:window.MUSUBU_REGION.current},[...X.places,...window.MUSUBU_SHOPS],I.lang);
+  const query={name:$('placeName').value,address:$('placeAddress').value,point:X.registration.point,
+    region:window.MUSUBU_REGION.current};
+  let found=matchVisit(query,[...X.places,...window.MUSUBU_SHOPS],I.lang);
+  if(!found&&box.open&&window.MUSUBU_MAP_CONFIG?.officialVisitFeed===true&&query.point&&norm(query.name)&&norm(query.address)){
+   if(!loading){
+    loading=true;
+    officialFeed().then(rows=>{officialRows=rows;refresh();});
+   }
+   found=officialMatch(query,officialRows);
+  }
   if(!found){source.textContent=t('일치하는 자료 없음 · 직접 입력','一致する情報なし · 手動入力','No unique match · enter manually');return;}
   const summary=t('자료 확인 · ','候補あり · ','Match · ')+found.name;
   title.textContent+=' · '+summary;
   const references=make('details');
-  references.append(make('summary',t('자료 출처','参照元','Sources')+' · MUSUBU'));
+  references.append(make('summary',t('자료 출처','参照元','Sources')+(found.official?'':' · MUSUBU')));
   if(found.sources.length)source.append(references);
   else source.append(make('small',t('자료 출처','参照元','Source')+' · MUSUBU'));
   for(const ref of found.sources){

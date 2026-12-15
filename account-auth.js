@@ -49,7 +49,11 @@ async function policy(){
  const id=account.id;
  if(!settings)settings=X.readAuthSettings().then(data=>data.external||{}).catch(()=>{settings=null;return {};});
  const [{data,error},external]=await Promise.all([db.rpc('coupon_account_policy'),settings]);
- if(error||id!==account?.id)return currentPolicy;
+ if(id!==account?.id)return currentPolicy;
+ if(error){
+  currentPolicy={...currentPolicy,google:false,email:false};
+  return currentPolicy;
+ }
  currentPolicy={
   google:data?.google===true&&external.google===true,
   email:data?.email===true&&external.email===true,
@@ -125,8 +129,10 @@ async function finishOAuth(){
  const url=new URL(location.href),fragment=new URLSearchParams(url.hash.slice(1));
  const callbackError=url.searchParams.get('error_code')||fragment.get('error_code')||url.searchParams.get('error')||fragment.get('error');
  let outcome='accountOAuthFailed';
+ allowWalletEntry=false;
  try{
   const result=await user();
+  allowWalletEntry=!!result?.id;
   if(!['login','link'].includes(intent.mode)||!Number.isFinite(intent.started)||intent.started>Date.now()||Date.now()-intent.started>900000)throw authError();
   if(['identity_already_exists','email_exists','user_already_exists'].includes(callbackError))outcome='accountConflict';
   else if(!callbackError&&result?.id&&!result.is_anonymous&&hasGoogle(result)&&(intent.mode!=='link'||result.id===intent.userId)){

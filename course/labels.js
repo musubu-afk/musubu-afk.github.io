@@ -459,5 +459,84 @@ const hubFix = {
     stayBasis: {walk: 'Walk default (changeable)'}, stayBasisShort: {walk: 'Walk default'},
     boardAtL: t => `Board ${t}`, fareL: v => `Fare ${v}`, childFare: v => `child ${v}`}
 };
+
+// PHASE 04: home option C, recommendation reasons, walk hops, wheel detail, day moves, course sorting.
+const p04 = {
+  ko: {
+    designC: '시안 C · 혼합형', designNote: '검토용 시안 전환 · 최종 디자인은 확인 후 결정',
+    heroKicker: r => `${r} 여행`, startHere: '여기서 시작', quickTitle: '바로 시작하기', placesCount: n => `관광지 ${n}곳`,
+    allPlaces: n => `이 지역 관광지 ${n}곳 보기`, themeCount: (t, n) => `${t} ${n}`,
+    tileCount: {walk: n => `등록 장소 ${n}곳`, roulette: n => n >= 2 ? `돌림판 ${n}곳` : '장소 부족', custom: n => n ? `저장 ${n}개` : '새로 만들기',
+      community: n => n ? `공개 ${n}개` : '준비 중', recommend: n => `관광지 ${n}곳`},
+    whyTitle: '추천 이유', cautionTitle: '확인할 점',
+    why: {must: '꼭 갈 곳으로 지정', purpose: t => `목적 일치 · ${t}`, story: 'MUSUBU 이야기 있음', indoorRain: '비 예보 · 실내 장소',
+      open: '방문일 운영 확인', free: '입장료 무료', near: km => `출발지에서 직선 약 ${km}km`},
+    caution: {hoursUnknown: '운영시간 미확인', hoursConflict: '운영시간 출처 불일치 · 확인 필요', closedSomeDay: '일부 날짜 휴무',
+      feeUnknown: '입장료 미확인', outdoorRain: '비 예보 · 야외', outdoorWind: '강풍 예보 · 야외', userRegistered: '주민 등록 장소(운영 확인 전)'},
+    originHere: '현재 위치에서 출발',
+    walkPlanTitle: '산책 순서', hopStraight: d => `직선 ${d} · 실제 도보거리 아님`, hopRoute: (d, t) => `도보 ${d} · ${t}`, walkBackHome: '출발지로 돌아오기',
+    walkStays: t => `머무는 시간 합계 ${t}`, walkStraightTotal: d => `직선거리 합계 약 ${d} · 실제 도보거리는 경로 확인 후 표시`,
+    walkTotalOk: t => `예상 소요 ${t} (도보 + 머무는 시간)`, walkTotalUnknown: '예상 소요: 머무는 시간만 확인됨 · 도보 시간 미확인',
+    walkMerchants: n => `근처 가맹점 ${n}곳`, walkPreviewMap: '지도에서 순서 보기', testLeg: 'TEST',
+    detail: '상세보기', intro: '소개', address: '주소', visitDay: '방문일 운영', stayL: '머무는 시간', sourcesL: '출처',
+    directionsSoon: '길찾기 (통합 후 연결)', directionsSoonNote: '홈페이지에 통합되면 이 장소를 도착지로 하는 길찾기 화면이 열립니다.',
+    residentWords: '등록한 주민의 글(원문 그대로)', noIntro: '등록된 소개가 아직 없습니다.', introBasis: 'MUSUBU 방문정보 기준',
+    freshNote: n => `방금 나온 ${n}곳은 잠시 빼고 돌려요`, picked: '이번에 나온 곳', resetPicks: '기록 지우기',
+    moveDay: '다른 날로', moveToDayN: d => `${d}일차로 옮기기`, shareThis: '공유 준비', needSave: '공유하려면 먼저 저장해 주세요.',
+    merchantsL: '가맹점', addAsMeal: '식사로 담기', addAsBreak: '휴식으로 담기', shopStop: n => `가맹점 · ${n}`, dayStops: n => `${n}곳`,
+    sortL: '정렬', sort: {recent: '최신순', places: '장소 많은 순', days: '짧은 일정 순'}, searchCourses: '코스·장소 이름으로 찾기',
+    courseCount: n => `코스 ${n}개`, coursePlaces: '포함된 장소', courseOpen: '코스 자세히 보기', courseClose: '접기'
+  },
+  ja: {
+    designC: '案C・ミックス', designNote: '検討用のデザイン切替・最終デザインは確認後に決定',
+    heroKicker: r => `${r}の旅`, startHere: 'ここから始める', quickTitle: 'すぐに始める', placesCount: n => `スポット${n}か所`,
+    allPlaces: n => `この地域のスポット${n}か所を見る`, themeCount: (t, n) => `${t} ${n}`,
+    tileCount: {walk: n => `登録スポット${n}か所`, roulette: n => n >= 2 ? `ルーレット${n}か所` : 'スポット不足', custom: n => n ? `保存${n}件` : '新しく作る',
+      community: n => n ? `公開${n}件` : '準備中', recommend: n => `スポット${n}か所`},
+    whyTitle: 'おすすめの理由', cautionTitle: '確認ポイント',
+    why: {must: '必ず行く場所に指定', purpose: t => `目的に一致・${t}`, story: 'MUSUBUストーリーあり', indoorRain: '雨予報・屋内スポット',
+      open: '訪問日の営業を確認済み', free: '入場無料', near: km => `出発地から直線約${km}km`},
+    caution: {hoursUnknown: '営業時間未確認', hoursConflict: '営業時間の出典が不一致・要確認', closedSomeDay: '一部の日は休業',
+      feeUnknown: '入場料未確認', outdoorRain: '雨予報・屋外', outdoorWind: '強風予報・屋外', userRegistered: '住民登録スポット（運営未確認）'},
+    originHere: '現在地から出発',
+    walkPlanTitle: '散歩の順番', hopStraight: d => `直線 ${d}・実際の徒歩距離ではありません`, hopRoute: (d, t) => `徒歩 ${d}・${t}`, walkBackHome: '出発地に戻る',
+    walkStays: t => `滞在時間の合計 ${t}`, walkStraightTotal: d => `直線距離の合計 約${d}・実際の徒歩距離はルート確認後に表示`,
+    walkTotalOk: t => `所要時間の目安 ${t}（徒歩＋滞在）`, walkTotalUnknown: '所要時間：滞在時間のみ確認済み・徒歩時間は未確認',
+    walkMerchants: n => `近くの加盟店${n}か所`, walkPreviewMap: '地図で順番を見る', testLeg: 'TEST',
+    detail: '詳細を見る', intro: '紹介', address: '住所', visitDay: '訪問日の営業', stayL: '滞在時間', sourcesL: '出典',
+    directionsSoon: 'ルート検索（統合後に接続）', directionsSoonNote: 'ホームページに統合されると、このスポットを目的地にしたルート検索画面が開きます。',
+    residentWords: '登録した住民のコメント（原文のまま）', noIntro: '登録された紹介はまだありません。', introBasis: 'MUSUBU訪問情報に基づく',
+    freshNote: n => `直前に出た${n}か所はしばらく外して回します`, picked: '今回出た場所', resetPicks: '記録を消す',
+    moveDay: '別の日へ', moveToDayN: d => `${d}日目に移動`, shareThis: '共有の準備', needSave: '共有するには先に保存してください。',
+    merchantsL: '加盟店', addAsMeal: '食事として追加', addAsBreak: '休憩として追加', shopStop: n => `加盟店・${n}`, dayStops: n => `${n}か所`,
+    sortL: '並べ替え', sort: {recent: '新しい順', places: 'スポットが多い順', days: '短い日程順'}, searchCourses: 'コース名・スポット名で検索',
+    courseCount: n => `コース${n}件`, coursePlaces: '含まれるスポット', courseOpen: 'コースを詳しく見る', courseClose: '閉じる'
+  },
+  en: {
+    designC: 'Option C · Mixed', designNote: 'Design options for review · the final design is decided after your check',
+    heroKicker: r => `Trip in ${r}`, startHere: 'Start here', quickTitle: 'Quick start', placesCount: n => `${n} places`,
+    allPlaces: n => `See all ${n} places here`, themeCount: (t, n) => `${t} ${n}`,
+    tileCount: {walk: n => `${n} registered`, roulette: n => n >= 2 ? `${n} on the wheel` : 'Too few places', custom: n => n ? `${n} saved` : 'Start new',
+      community: n => n ? `${n} published` : 'Coming soon', recommend: n => `${n} places`},
+    whyTitle: 'Why this place', cautionTitle: 'Check before you go',
+    why: {must: 'You marked it as a must', purpose: t => `Matches · ${t}`, story: 'Has a MUSUBU story', indoorRain: 'Rain forecast · indoor',
+      open: 'Open on your date', free: 'Free entry', near: km => `About ${km} km from the start (straight line)`},
+    caution: {hoursUnknown: 'Hours not confirmed', hoursConflict: 'Sources disagree on hours · check', closedSomeDay: 'Closed on some days',
+      feeUnknown: 'Entry fee not confirmed', outdoorRain: 'Rain forecast · outdoor', outdoorWind: 'Strong wind forecast · outdoor', userRegistered: 'Resident pick (not operator-checked)'},
+    originHere: 'Start from my location',
+    walkPlanTitle: 'Walking order', hopStraight: d => `${d} straight line · not a walking distance`, hopRoute: (d, t) => `Walk ${d} · ${t}`, walkBackHome: 'Back to the start',
+    walkStays: t => `Time at places ${t}`, walkStraightTotal: d => `About ${d} in straight lines · the walking distance appears once a route is confirmed`,
+    walkTotalOk: t => `About ${t} in all (walking + stays)`, walkTotalUnknown: 'Total: only the time at places is known · walking time unconfirmed',
+    walkMerchants: n => `${n} partner shops nearby`, walkPreviewMap: 'See the order on the map', testLeg: 'TEST',
+    detail: 'Details', intro: 'About', address: 'Address', visitDay: 'On your date', stayL: 'Time to spend', sourcesL: 'Sources',
+    directionsSoon: 'Directions (after integration)', directionsSoonNote: 'Once on the main site, this opens directions with this place as the destination.',
+    residentWords: 'Words of the resident who added it (as written)', noIntro: 'No introduction has been registered yet.', introBasis: 'From MUSUBU visit information',
+    freshNote: n => `The last ${n} picks sit out for a while`, picked: 'Picked so far', resetPicks: 'Clear',
+    moveDay: 'To another day', moveToDayN: d => `Move to day ${d}`, shareThis: 'Prepare to share', needSave: 'Save the course first to share it.',
+    merchantsL: 'Partner shops', addAsMeal: 'Add as a meal', addAsBreak: 'Add as a break', shopStop: n => `Shop · ${n}`, dayStops: n => `${n} places`,
+    sortL: 'Sort', sort: {recent: 'Newest', places: 'Most places', days: 'Shortest'}, searchCourses: 'Search courses and places',
+    courseCount: n => `${n} courses`, coursePlaces: 'Places in this course', courseOpen: 'See the course', courseClose: 'Close'
+  }
+};
 const merge = (a, b) => { for (const [k, v] of Object.entries(b)) a[k] = v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' ? merge({...a[k]}, v) : v; return a; };
-for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); }
+for (const l of LANGS) { merge(labels[l], more[l]); merge(labels[l], hub[l]); merge(labels[l], hubFix[l]); merge(labels[l], p04[l]); }

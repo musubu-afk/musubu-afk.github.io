@@ -1,7 +1,8 @@
-# 여행 코스 플래너 — 통합 안내 (PHASE 03-C)
+# 여행 코스 플래너 — 통합 안내 (PHASE 04)
 
 - 기준: 03-B 커밋 8d307c6(PR #69, 미병합) 위에 03-C 커밋을 더한 브랜치 `claude/course-final-ux`. 03-A·03-B 작업을 모두 포함한다.
 - 03-C: 여행 코스 홈(시안 A·B)과 5개 기능(추천·산책·랜덤 돌림판·나만의 여행 코스·사용자 추천 코스), PR #70 코스 서비스 연결 검증, 장소 동일성·교통 캐시 오류 수정, Leaflet 지도 어댑터. 자세한 내용은 [8장](#8-phase-03-c)을 본다.
+- PHASE 04: 03-C(be2fcd6, PR #72)에서 이어 받은 브랜치 `claude/course-phase04`. 홈 시안 A·B 개선 + C안(혼합), 추천 이유, 산책 실제/추정 구분, 돌림판 반복 최소화·상세, 일자 이동, 사용자 코스 검색·정렬, main(2118d5b) 연동 어댑터. 자세한 내용은 [9장](#9-phase-04)을 본다.
 - 이 브랜치는 `course/` 아래 파일만 바꾼다. 기존 파일(`index.html`, `screens.js`, `routes/`, `visit/`, `i18n.js`, `shops.js`, `tests/`, Supabase DB·Edge Function, Pages/Actions)은 바꾸지 않았다.
 - **현재 상태: 실제 길찾기 엔진이 연결되지 않았다.** 미리보기는 교통 시간을 「알 수 없음」 또는 시험 데이터(TEST 표시)로만 보여 준다. 엔진 연결(4-1) 전에는 운영용 일정 자동 생성이 완성되었다고 볼 수 없다.
 
@@ -276,3 +277,66 @@ alter table public.shared_courses enable row level security;
 4. `visit/weather.js` 예보 → `weather` 옵션(오늘·내일만, 이후 날짜는 예보를 만들지 않음).
 5. 사용자 추천 코스 테이블·RLS(8-4) 승인 시 `communityCourses`를 Supabase 조회로 교체.
 6. 실제 스마트폰 확인(지금까지 브라우저 에뮬레이션만).
+
+## 9. PHASE 04
+
+### 9-1. 범위와 상태
+- 브랜치 `claude/course-phase04`(be2fcd6에서 시작). `course/` 밖 파일은 바꾸지 않았다(`git diff --name-only be2fcd6`).
+- main 2118d5b(RELEASE 02-F, PR #77 병합)를 읽기 전용으로 확인했다. `routes/course-service.js`·`routes/course-timing.js`는 PR #70(c60b021)과 같다.
+- **아직 공통 화면에 연결하지 않았다.** 연결은 Astra의 인수인계 문서가 온 뒤 별도 PR에서 한다(9-5).
+- **최종 홈 디자인은 미정.** A(사진 중심)·B(실용 목록)·C(혼합)를 모두 두고 `compare.html`에서 비교한다. 사용자 확인 후 `hub`를 하나로 고정한다.
+
+### 9-2. 새 모듈
+| 파일 | 역할 |
+|---|---|
+| `reasons.js` | 추천 이유(`must·purpose·story·indoorRain·open·free·near`)와 주의(`hoursUnknown·hoursConflict·closedSomeDay·feeUnknown·outdoorRain·outdoorWind·userRegistered`)를 기존 점수에서 **설명만** 만든다. 점수는 바꾸지 않는다. `near`는 출발지가 있을 때만(5 km). 저장은 `plan.why`(코드 문자열, 장소 40개·장소당 12개 이내). |
+| `walk.js` `walkHops`/`walkEstimate` | 구간마다 `basis: 'route'`(엔진이 거리·시간을 준 경우)와 `'straight'`(직선, **보행 거리 아님**)를 나눈다. 하나라도 직선이면 경로 합계는 null(「확인 불가」). |
+| `roulette.js` `freshPool`/`pickFresh` | 최근 뽑힌 장소를 피하되 후보를 최소 2곳 남긴다. 후보가 부족하면 장소를 만들지 않고 「후보 부족」. |
+| `community.js` `findCourses` | NFKC 검색(제목·설명·장소 다국어 이름), 정렬 `recent·places·days`(안정 정렬). |
+| `integration/host.js` | main 서비스를 코스 옵션으로 바꾸는 어댑터(9-3). |
+| `compare.html` | 언어·지역별 A/B/C를 모바일 390×844 + PC 1280×800(축소)으로 나란히 보여 준다. |
+
+### 9-3. `createHostOptions()` — 공통 페이지에서 부를 코드(초안)
+```js
+import {mountCoursePlanner} from './course/interface.js?v=p04';
+import {createHostOptions} from './course/integration/host.js?v=p04';
+import {createCourseRoutes} from './routes/course-service.js';
+import {geoOptions, fix} from './routes/location.js';
+const options = createHostOptions({
+  explore: () => window.MUSUBU_EXPLORE,          // explore.js가 select한 승인 장소 행
+  shops,                                          // merchants.js 판정: 데모 업체는 일정에 들어가지 않음
+  routes: createCourseRoutes({account: window.MUSUBU_ACCOUNT, maxCalls: 6}), // main 기본값. Edge 호출 예산은 course-service가 관리
+  weather,                                        // visit/weather.js 예보(오늘·내일만)
+  geolocation: navigator.geolocation, geo: {options: geoOptions, fix},  // 버튼을 눌렀을 때만 1회
+  map: {L: window.L, map: existingLeafletMap, photos: true, preview: true},
+  account: {signedIn: false},                     // 표시용. 공유 게시는 테이블·RLS 승인 전까지 꺼 둠
+  open: {place: id => openPlaceDetail(id), directions: req => openDirections(req), shop: (id, kind) => openShop(id, kind)},
+  lang: currentLang, hub: 'a'                     // hub는 사용자 확정안으로 교체
+});
+const planner = mountCoursePlanner(container, options);
+```
+- `coursePlaces()`는 `status`가 approved(또는 없음)인 행만, `PLACE_FIELDS` 14개만 남긴다. `author_id`·방문자 필드는 버린다. `translations`는 ko/ja/en 이름만.
+- `locateOnce()`는 main `fix()`를 그대로 써서 정확도 100 m 초과·15초 이전 위치를 버린다(값을 복사하지 않고 import). 자동 요청 없음.
+- `directionsRequest()`는 `{source:'course', region, mode, destination:{placeId,lat,lng,name}, origin}`만 넘긴다. 코스 쪽 추정 시간은 넘기지 않는다. 길찾기 화면이 받는 형식은 **Astra 확인 필요**.
+- 지도: `createLeafletCourseMap({photos, preview, labels})`. 사진 원형 마커(44 px, 순번 배지)와 미리보기 카드(사진·이름·시각·「상세」 버튼). 이미지 URL은 https·상대 경로만. 옵션을 주지 않으면 03-C 동작과 같다.
+
+### 9-4. main 결합 모의 테스트(`tests/integration-main.mjs`, 로컬 임시 트리 전용)
+`git archive origin/main` + 이 브랜치 `course/`로 만든 트리에서 실행한다. 실제 API 호출 없음(가짜 fetch).
+- explore 22개 필드 → `coursePlaces` 통과, 비밀 필드 제거.
+- `createCourseRoutes` 지하철 구간(운임 ¥260), 예산 밖 호출 0.
+- 산책: 엔진 없이 직선 구간만 → 경로 합계 null.
+- 추천 이유 생성, `locateOnce` + main `fix`(500 m 위치 거부), host 옵션과 길찾기 요청.
+
+### 9-5. Astra 인수인계 후 통합 절차(별도 PR, 승인 후)
+1. 인수인계 문서로 확인: 장소 select 필드, 02-F 카테고리 10종(`scenery·walk·photo·rest·local·other·meal·dessert·gift·stay`), 기능 플래그, 길찾기 화면이 받는 요청 형식, 지도 객체 접근 방법.
+2. 공통 `index.html`/`screens.js`에 코스 화면 컨테이너와 메뉴 추가(공통 파일 — 이 PR 범위 밖).
+3. 9-3 코드로 연결, `designSwitch:false`, `hub` 고정, `?v=` 태그 정리.
+4. 결합 트리 테스트 전부 + `tests/p04-check.mjs`를 공통 페이지 URL로 다시 실행.
+5. 실제 스마트폰(iOS Safari·Android Chrome)에서 위치 권한·터치·하단 시트 확인.
+
+### 9-6. 남은 한계
+- 실제 길찾기·날씨·현재 위치는 연결 전이라 미리보기에서는 「알 수 없음」 또는 TEST 데이터.
+- 사진은 탑정호·돈암서원만 있다. 나머지는 테마 아이콘 자리표시(다른 장소 사진을 쓰지 않음). 영어 장소명 데이터 없음.
+- 후쿠오카 승인 장소가 적어(오호리공원, 유후인은 권역 밖) 돌림판이 「후보 부족」을 보인다. 장소를 임의로 추가하지 않는다.
+- 사용자 추천 코스는 개발용 TEST 데이터만. 운영 테이블·RLS·인증은 별도 승인 항목(8-4).
+- 검증은 Chromium 에뮬레이션(6폭×3언어)이며 실제 기기 확인이 아니다.

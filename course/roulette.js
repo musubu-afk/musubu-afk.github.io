@@ -48,3 +48,20 @@ export function createVisitedStore(storage = (() => { try { return globalThis.lo
     clear() { try { storage?.removeItem(VISITED_KEY); } catch { /* ignore */ } }
   };
 }
+
+// PHASE 04: fewer repeats. The last picks of this session (newest last) are left out while at least
+// two other places remain, so the same place does not come up twice in a row; with a small wheel only
+// the very last pick is avoided. Uniform among the rest (crypto when no generator is given).
+export function freshPool(items, recent = []) {
+  const n = items.length;
+  if (n < 2) return items.map((_, k) => k);
+  const keep = Math.min(recent.length, Math.max(1, n - 2));
+  const avoid = new Set(recent.slice(-keep));
+  const pool = items.map((p, k) => avoid.has(p.id) ? -1 : k).filter(k => k >= 0);
+  return pool.length ? pool : items.map((_, k) => k);
+}
+export function pickFresh(items, recent = [], rand = null) {
+  const pool = freshPool(items, recent);
+  const k = pickIndex(pool.length, rand);
+  return k < 0 ? -1 : pool[k];
+}

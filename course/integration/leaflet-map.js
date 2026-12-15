@@ -6,6 +6,11 @@
 // Drawn: numbered stop markers (S/E for start and end), the selected stop highlighted, and a line ONLY
 // for a leg that carries real route geometry (leg.geometry: [[lat, lng], …] from the route engine).
 // Straight lines between stops are never drawn. Text goes through textContent (no HTML from data).
+//
+// PHASE 04 (opt-in, for the RELEASE 02-F map look): photos: true draws a round photo marker with the
+// stop number as a badge (pin.image from the registered place; no photo → the numbered marker), and
+// preview: true opens a small card (photo, name, time) on marker click with a button that selects the
+// stop in the timeline. Both read only the pin data the planner already passes.
 const KIND_CLASS = {start: 'cp-lm-start', end: 'cp-lm-end', visit: 'cp-lm-visit'};
 
 export function validGeometry(g) {
@@ -20,7 +25,8 @@ export function routeLines(itinerary) {
     .map(l => ({day: l.day ?? null, item: l.item ?? null, points: l.leg.geometry.map(p => [p[0], p[1]]), status: l.leg.status}));
 }
 
-export function createLeafletCourseMap({L, map = null, tiles = null, doc = globalThis.document, fitPadding = [28, 28]} = {}) {
+export function createLeafletCourseMap({L, map = null, tiles = null, doc = globalThis.document, fitPadding = [28, 28],
+  photos = false, preview = false, labels = {open: '일정에서 보기'}} = {}) {
   if (!L) throw new Error('Leaflet (L) is required');
   return function mountMap(container) {
     let own = null, layer = null, last = null;
@@ -33,11 +39,33 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
       }
       return own;
     };
+    const safeImage = u => typeof u === 'string' && /^(https:\/\/|\.{0,2}\/|assets\/)[^\s"'<>()]+$/.test(u) ? u : null;
     const icon = (pin, selected) => {
       const el = doc.createElement('span');
       el.className = 'cp-lm ' + (KIND_CLASS[pin.kind] || '') + (selected ? ' sel' : '') + (pin.issue ? ' bad' : '');
-      el.textContent = pin.label;
-      return L.divIcon({html: el, className: 'cp-lm-wrap', iconSize: [30, 30], iconAnchor: [15, 15]});
+      const img = photos && pin.kind === 'visit' ? safeImage(pin.image) : null;
+      if (!img) {
+        el.textContent = pin.label;
+        return L.divIcon({html: el, className: 'cp-lm-wrap', iconSize: [30, 30], iconAnchor: [15, 15]});
+      }
+      el.className += ' cp-lm-photo';
+      const pic = doc.createElement('img'), badge = doc.createElement('b');
+      pic.src = img; pic.alt = ''; badge.textContent = pin.label;
+      el.append(pic, badge);
+      return L.divIcon({html: el, className: 'cp-lm-wrap', iconSize: [44, 44], iconAnchor: [22, 22]});
+    };
+    // Preview card: DOM nodes with textContent only.
+    const card = (pin, onSelect) => {
+      const box = doc.createElement('div'); box.className = 'cp-lm-card';
+      const img = safeImage(pin.image);
+      if (img) { const pic = doc.createElement('img'); pic.src = img; pic.alt = ''; box.append(pic); }
+      const name = doc.createElement('b'); name.textContent = pin.label + ' ' + (pin.name || ''); box.append(name);
+      if (pin.time) { const t = doc.createElement('small'); t.textContent = pin.time; box.append(t); }
+      if (pin.uid && onSelect) {
+        const btn = doc.createElement('button'); btn.type = 'button'; btn.textContent = labels.open;
+        btn.addEventListener('click', () => onSelect(pin.uid)); box.append(btn);
+      }
+      return box;
     };
     return {
       // pins: [{kind, uid?, point:{lat,lng}, label, name, day, issue}], lines: routeLines(itinerary)
@@ -52,7 +80,8 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
           if (!Number.isFinite(p.point?.lat) || !Number.isFinite(p.point?.lng)) continue;
           const mk = L.marker([p.point.lat, p.point.lng], {icon: icon(p, p.uid && p.uid === selected), title: p.label + ' ' + (p.name || ''),
             alt: p.label + ' ' + (p.name || ''), keyboard: true, zIndexOffset: p.uid && p.uid === selected ? 1000 : 0});
-          if (p.uid && onSelect) mk.on('click', () => onSelect(p.uid));
+          if (preview && p.kind === 'visit' && mk.bindPopup) mk.bindPopup(card(p, onSelect), {closeButton: true, autoPan: true, className: 'cp-lm-popup'});
+          else if (p.uid && onSelect) mk.on('click', () => onSelect(p.uid));
           mk.addTo(layer); markers.push(mk);
         }
         layer.addTo(m);
@@ -77,4 +106,11 @@ export const LEAFLET_COURSE_CSS = `.cp-lm-wrap{background:none;border:0}
 .cp-lm{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#0e5c49;color:#fff;font:800 13px/1 system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .cp-lm.cp-lm-start,.cp-lm.cp-lm-end{background:#fff;color:#0e5c49;border-color:#0e5c49}
 .cp-lm.sel{transform:scale(1.25);background:#f1b84b;color:#16231e}
-.cp-lm.bad{box-shadow:0 0 0 3px #b3261e}`;
+.cp-lm.bad{box-shadow:0 0 0 3px #b3261e}
+.cp-lm.cp-lm-photo{position:relative;width:44px;height:44px;padding:0;background:#fff;border-width:3px}
+.cp-lm-photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.cp-lm-photo b{position:absolute;right:-6px;bottom:-6px;min-width:20px;height:20px;border-radius:10px;background:#0e5c49;color:#fff;font:800 11px/20px system-ui,sans-serif;text-align:center;border:2px solid #fff}
+.cp-lm.cp-lm-photo.sel{background:#f1b84b}
+.cp-lm-card{display:grid;gap:4px;width:180px;font:13px/1.4 system-ui,sans-serif}
+.cp-lm-card img{width:100%;height:96px;object-fit:cover;border-radius:8px}
+.cp-lm-card button{min-height:36px;border:0;border-radius:999px;background:#0e5c49;color:#fff;font-weight:700;cursor:pointer}`;

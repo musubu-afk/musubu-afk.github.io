@@ -44,8 +44,11 @@ function feeOf(site, region) {
 
 // Themes for places without a supplement entry, from the registration category (i18n mapCategory_*).
 // MUSUBU classification for recommendations only. 'history' cannot be inferred from a category.
+// PHASE 04: the RELEASE 02-F category list (scenery, walk, photo, rest, local, other, meal, dessert, gift,
+// stay) is read as it is; dessert counts as food, gift and stay have no theme (never guessed).
 export const CATEGORY_THEMES = {scenery: ['nature', 'photo'], walk: ['nature'], photo: ['photo'], rest: ['nature'],
-  local: ['food'], meal: ['food'], other: []};
+  local: ['food'], meal: ['food'], dessert: ['food'], gift: [], stay: [], other: []};
+const text = v => typeof v === 'string' && v.trim() ? v.trim().slice(0, 300) : '';
 
 // place: a row like window.MUSUBU_EXPLORE.places[i]; options.stay: user override in minutes.
 export function visitInfo(place, options = {}) {
@@ -67,7 +70,12 @@ export function visitInfo(place, options = {}) {
     schedule, hours: !schedule ? 'unknown' : schedule.mode,
     scope: site?.scope || null, note: site?.note || null,
     stay: stayOf(site, extra, options.stay), fee: feeOf(site, place.region),
-    sources: site?.sources || []
+    sources: site?.sources || [],
+    // PHASE 04: a short introduction only from checked data — the catalog's visit activity for official
+    // places, or the resident's own words (shown as written, never translated here).
+    intro: site?.duration?.activity ? {...site.duration.activity} : null,
+    residentNote: !official && place.kind === 'resident' ? text(place.reason) || null : null,
+    address: text(site?.address) || text(place.address) || null
   };
 }
 

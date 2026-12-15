@@ -75,3 +75,30 @@ export function walkTotals(itinerary) {
     metres: ok.length === legs.length ? ok.reduce((s, l) => s + l.leg.distanceMetres, 0) : null,
     minutes: ok.length === legs.length ? ok.reduce((s, l) => s + (l.leg.moveMinutes ?? l.leg.totalMinutes), 0) : null};
 }
+
+// PHASE 04: the walk, hop by hop, with the two kinds of distance kept apart. straightM is the
+// straight line between the registered coordinates (never shown as a walking distance); routeM and
+// routeMin come only from an available engine walking leg. basis: 'route' | 'straight'.
+export function walkHops(itinerary) {
+  const recs = [];
+  for (const d of itinerary?.days || []) {
+    for (const l of (itinerary.legs || []).filter(x => x.day === d.index && x !== d.endLeg)) recs.push(l);
+    if (d.endLeg) recs.push(d.endLeg);
+  }
+  return recs.map(l => {
+    const a = l.request?.origin, b = l.request?.destination;
+    const straightM = a && b && Number.isFinite(a.lat) && Number.isFinite(b.lat) ? Math.round(metres(a, b)) : null;
+    const ok = l.leg?.available && Number.isFinite(l.leg.distanceMetres) && Number.isFinite(l.leg.moveMinutes ?? l.leg.totalMinutes);
+    return {from: a?.name || '', to: b?.name || '', toPlace: a ? b?.placeId || null : null, straightM,
+      routeM: ok ? Math.round(l.leg.distanceMetres) : null, routeMin: ok ? (l.leg.moveMinutes ?? l.leg.totalMinutes) : null,
+      basis: ok ? 'route' : 'straight', mock: !!l.leg?.source?.mock};
+  });
+}
+// Visible estimate of the walk: stays are known, the walking part is either confirmed or unknown.
+export function walkEstimate(itinerary) {
+  const hops = walkHops(itinerary), stays = (itinerary?.days || []).flatMap(d => d.entries.filter(e => e.type === 'visit')).reduce((s, e) => s + (e.stay?.minutes || 0), 0);
+  const confirmed = hops.length > 0 && hops.every(h => h.basis === 'route');
+  return {hops, stays, straightM: hops.reduce((s, h) => s + (h.straightM || 0), 0),
+    routeM: confirmed ? hops.reduce((s, h) => s + h.routeM, 0) : null, routeMin: confirmed ? hops.reduce((s, h) => s + h.routeMin, 0) : null,
+    totalMin: confirmed ? stays + hops.reduce((s, h) => s + h.routeMin, 0) : null, confirmed};
+}

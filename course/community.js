@@ -71,3 +71,17 @@ export function shareDraft(plan, {title, description} = {}) {
   return sanitizeCommunityCourse({id: 'draft-' + (plan.id || 'local'), title: title || plan.name || '', description, region: plan.region,
     days: plan.days?.length || 1, mode: plan.mode, purposes: plan.options?.purposes || [], stops, status: 'draft'});
 }
+
+// PHASE 04: sorting and search for the course list. Search looks at the title, the description and
+// the names (every language) of the places a course contains; nothing is fetched.
+export const COMMUNITY_SORTS = ['recent', 'places', 'days'];
+const norm = v => String(v || '').normalize('NFKC').toLowerCase();
+export function findCourses(list, {query = '', sort = 'recent', ctx = null} = {}) {
+  const q = norm(query).trim();
+  const names = c => c.stops.flatMap(s => Object.values(ctx?.info(s.placeId)?.names || {}));
+  const hit = c => !q || [c.title, c.description, ...names(c)].some(v => norm(v).includes(q));
+  const count = c => ctx ? resolveStops(c, ctx).ok.length : c.stops.length;
+  const time = c => Date.parse(c.createdAt || '') || 0;
+  const by = {recent: (a, b) => time(b) - time(a), places: (a, b) => count(b) - count(a), days: (a, b) => a.days - b.days}[sort] || (() => 0);
+  return list.filter(hit).map((c, k) => ({c, k})).sort((a, b) => by(a.c, b.c) || a.k - b.k).map(x => x.c);
+}

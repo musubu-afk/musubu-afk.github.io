@@ -181,7 +181,7 @@
 /* map */
 .cp-map-wrap{border-radius:14px;overflow:hidden;background:linear-gradient(180deg,#eef6f2,#e3efe9)}
 .cp-map{position:relative;height:300px}
-.cp-pin{position:absolute;transform:translate(-50%,-50%);min-width:32px;min-height:32px;width:32px;height:32px;padding:0;border-radius:50%;
+.cp-pin{position:absolute;transform:translate(-50%,-50%);min-width:36px;min-height:36px;width:36px;height:36px;padding:0;border-radius:50%;
   background:var(--cp-green);color:#fff;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);font-size:13px;font-weight:800}
 .cp-pin-start,.cp-pin-end{background:#fff;color:var(--cp-green);border-color:var(--cp-green)}
 .cp-pin.bad{background:var(--cp-bad)}
@@ -376,3 +376,112 @@
 .cp-bar{flex-wrap:wrap}
 .cp-bar p{flex:1 1 180px}
 .cp-bar .cp-link{white-space:nowrap}
+
+/* ===== PHASE 04: home options A/B/C, reasons, walk hops, wheel, detail, community find. Scoped to .course-planner. ===== */
+.course-planner .cp-design-row{display:grid;justify-items:end;gap:4px}
+.cp-design-note{font-size:11.5px;color:var(--cp-sub)}
+.cp-design{flex-wrap:wrap;justify-content:flex-end}
+.cp-count{display:inline-block;justify-self:start;margin-top:4px;padding:2px 9px;border-radius:999px;background:var(--cp-mint);color:var(--cp-green);font-size:12px;font-weight:800;white-space:nowrap}
+.cp-theme-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cp-theme-chip{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2);backdrop-filter:blur(2px)}
+/* placeholders: what the place is, never another place's photo */
+.cp-photo-none{display:grid;place-items:center;align-content:center;gap:2px;text-align:center;background:linear-gradient(150deg,var(--cp-mint),#d5ece0);color:var(--cp-green);overflow:hidden}
+.cp-ph-history{background:linear-gradient(150deg,#f3ead8,#e4d3b4);color:#6b4b1f}
+.cp-ph-photo{background:linear-gradient(150deg,#e3ecf7,#c9d9ee);color:#29476e}
+.cp-ph-food{background:linear-gradient(150deg,#fdebdc,#f6d0b2);color:#8a4317}
+.cp-theme-ja .cp-photo-none:not(.cp-ph-history):not(.cp-ph-photo):not(.cp-ph-food){background:linear-gradient(150deg,#ffe9e2,#f7d4dc);color:#263354}
+.cp-ph-icon{font-size:26px;line-height:1}
+.cp-ph-name{font-size:11px;font-weight:700;padding:0 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-res-img .cp-ph-name,.cp-res-img.cp-photo-none .cp-ph-name{display:none}
+.cp-res-img .cp-ph-icon{font-size:20px}
+/* A */
+.cp-hub-a .cp-tile{position:relative;border-top:4px solid var(--cp-accent,#7fbf90)}
+.cp-tile-walk{--cp-accent:#7fbf90}.cp-tile-roulette{--cp-accent:#f1b84b}.cp-tile-custom{--cp-accent:#6aa6d6}.cp-tile-community{--cp-accent:#c98bd6}
+.cp-theme-ja .cp-tile-walk{--cp-accent:#ff9f8a}.cp-theme-ja .cp-tile-roulette{--cp-accent:#f6c6d0}.cp-theme-ja .cp-tile-custom{--cp-accent:#263354}.cp-theme-ja .cp-tile-community{--cp-accent:#c2475a}
+.cp-hero-text .cp-theme-chips{margin:2px 0 4px}
+/* B */
+.cp-hub-b .cp-feature{border:1px solid var(--cp-line);box-shadow:none}
+.cp-hub-b .cp-feature.main{border-color:transparent}
+.cp-hub-b .cp-feature.main .cp-feature-icon{background:rgba(255,255,255,.16)}
+.cp-hub-b .cp-feature.main .cp-count{background:rgba(255,255,255,.18);color:#fff}
+.cp-hub-b .cp-feature .cp-count{margin:0;flex:none}
+.cp-place-list ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.course-planner .cp-place-row{width:100%;display:flex;gap:10px;align-items:center;background:#fff;color:var(--cp-text);text-align:left;border:1px solid var(--cp-line);border-radius:12px;min-height:52px}
+.cp-place-row-icon{font-size:20px;flex:none}
+/* C */
+.cp-banner{position:relative;border-radius:20px;overflow:hidden;min-height:168px;background:linear-gradient(150deg,var(--cp-green),var(--cp-green2));color:#fff;display:grid}
+.cp-banner-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cp-banner-text{position:relative;display:grid;gap:6px;align-content:end;padding:16px;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.62))}
+.cp-banner-title{margin:0;font-size:20px;line-height:1.3}
+.course-planner .cp-banner .cp-hero-cta{border:0;min-height:44px;cursor:pointer}
+.cp-quick h3,.cp-place-cards h3{font-size:14px;margin:0 0 8px;color:var(--cp-sub)}
+.cp-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.course-planner .cp-quick-btn{display:grid;justify-items:start;gap:2px;background:#fff;color:var(--cp-text);text-align:left;border-radius:14px;padding:12px;border-left:4px solid var(--cp-accent,#7fbf90);
+  box-shadow:0 1px 2px rgba(16,60,47,.06);min-height:84px}
+.cp-quick-icon{font-size:22px}
+.cp-quick-btn small{color:var(--cp-sub);font-weight:600}
+.cp-place-cards ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.course-planner .cp-place-card{display:grid;gap:4px;width:100%;padding:0 0 8px;background:#fff;color:var(--cp-text);text-align:left;border-radius:14px;overflow:hidden;box-shadow:0 1px 2px rgba(16,60,47,.06)}
+.course-planner .cp-place-card b,.course-planner .cp-place-card small{padding:0 10px}
+.cp-place-card small{color:var(--cp-sub);font-weight:500;font-size:12px}
+.cp-place-card-img{width:100%;height:96px;object-fit:cover}
+.cp-hub-c-side:empty{display:none}
+.cp-hub-c-side{display:grid;gap:10px}
+@media (min-width:720px){
+  .cp-hub-c{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  .cp-hub-c>.cp-design-row,.cp-hub-c>.cp-hub-top,.cp-hub-c>.cp-place-cards{grid-column:1/-1}
+  .cp-hub-c .cp-banner{min-height:236px}
+  .cp-hub-c .cp-quick{align-self:stretch}
+  .cp-place-cards ul{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cp-hub>.cp-design-row{grid-column:1/-1}
+  .cp-hub-b .cp-place-list{grid-column:1/-1}
+}
+@media (min-width:1024px){ .cp-place-cards ul{grid-template-columns:repeat(5,minmax(0,1fr))} }
+/* reasons */
+.cp-tag.why{background:#e9f6ee;color:var(--cp-green)}
+.cp-theme-ja .cp-tag.why{background:#ffe9e2;color:#263354}
+.cp-why{margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--cp-mint2)}
+.cp-why h4{margin:0 0 4px;font-size:13px}
+.cp-why ul{margin:0 0 6px;padding-left:18px}
+.cp-why li.ok::marker{content:'★ ';color:var(--cp-green2)}
+.cp-why li.warn{color:#8a5a00}
+/* walk hops */
+.cp-walk-h{font-size:14px;margin:10px 0 6px}
+.cp-hops{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cp-hop{display:flex;gap:10px;align-items:center}
+.cp-hop-main{display:grid;min-width:0}
+.cp-hop-main small{color:var(--cp-sub)}
+.cp-hop-straight small{font-style:italic}
+.cp-hop-route small{color:var(--cp-green2);font-weight:700}
+.cp-walk-sum{margin:10px 0 6px;padding-left:18px;font-size:13.5px}
+/* wheel */
+.cp-wheel-rim circle{fill:rgba(255,255,255,.75)}
+.cp-seg{transition:opacity .3s}
+.cp-seg.win{stroke:#fff;stroke-width:4}
+.cp-wheel-box.spinning .cp-pointer{animation:cp-tick .14s ease-in-out infinite alternate;transform-origin:150px 6px}
+@keyframes cp-tick{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.cp-win-intro{margin:0 0 8px;line-height:1.5}
+.cp-picked{margin-top:10px}
+/* detail */
+.course-planner .cp-detail{max-width:520px;padding:0 0 16px;overflow:auto;max-height:92vh}
+.cp-detail>*:not(.cp-detail-img){margin-left:16px;margin-right:16px}
+.cp-detail-img{width:100%;height:200px;object-fit:cover;display:block}
+.cp-detail-img.cp-photo-none{height:120px}
+.cp-detail .cp-dialog-head{margin-top:12px}
+.cp-detail-intro h3{font-size:14px;margin:8px 0 4px}
+.cp-detail-intro p{margin:0 0 4px;line-height:1.55}
+/* search, custom */
+.cp-res-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.cp-search-sub{font-size:13px;margin:12px 0 4px}
+.cp-move-day{min-height:40px;max-width:150px}
+.cp-shop-stop{color:var(--cp-sub)}
+/* community */
+.cp-cfind{display:grid;gap:8px;margin-bottom:10px}
+.cp-cfind input{width:100%}
+.cp-ccard-meta{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.cp-ccard-places{margin:6px 0 0;font-size:13px;color:var(--cp-text);overflow-wrap:anywhere}
+.cp-ccard-img.cp-photo-none{min-height:120px;font-size:34px}
+@media (max-width:420px){ .cp-results li{flex-wrap:wrap} .cp-res-btns{width:100%} }
+@media (prefers-reduced-motion:reduce){ .cp-wheel-box.spinning .cp-pointer{animation:none} }
+.course-planner .cp-banner .cp-hero-cta{justify-self:start;background:#fff;color:var(--cp-green);padding:8px 16px;border-radius:999px;font-weight:800;font-size:14px}
+.cp-strip .cp-ph-name,.cp-place-card .cp-ph-name,.cp-win .cp-ph-name,.cp-detail .cp-ph-name{display:none}

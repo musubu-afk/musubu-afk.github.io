@@ -84,8 +84,9 @@ export function resetStay(plan, itemUid) {
   if (it) { delete it.stay; delete it.stayBasis; }
   return next;
 }
-const addPause = type => (plan, {index = null, day = null, minutes = type === 'meal' ? 60 : 20, amount = null, notBefore = null} = {}) => {
+const addPause = type => (plan, {index = null, day = null, minutes = type === 'meal' ? 60 : 20, amount = null, notBefore = null, shopId = null} = {}) => {
   const next = clone(plan), item = {uid: uid(), type, minutes};
+  if (typeof shopId === 'string' && shopId) item.shopId = shopId; // PHASE 04: a real merchant chosen for the pause
   if (parseClock(notBefore) != null) item.notBefore = notBefore;
   if (type === 'meal' && Number.isFinite(amount)) item.amount = amount;
   const at = index ?? lastIndexOfDay(next, day ?? next.days.length - 1);

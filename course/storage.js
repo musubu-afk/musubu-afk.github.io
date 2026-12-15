@@ -2,6 +2,11 @@
 // edits) is stored — never route-provider responses, times or fares, which are recomputed.
 import {PLAN_VERSION, uid} from './itinerary.js';
 import {isDate, parseClock} from './constraints.js';
+import {validCode} from './reasons.js';
+// PHASE 04: recommendation reasons kept with the plan, fixed codes only (reasons.js).
+const whyOf = w => { if (!w || typeof w !== 'object') return undefined; const o = {};
+  for (const [k, v] of Object.entries(w).slice(0, 40)) if (/^[\w-]{8,64}$/.test(k) && Array.isArray(v)) o[k] = v.filter(validCode).slice(0, 12);
+  return Object.keys(o).length ? o : undefined; };
 
 export const NAMESPACE = 'musubu.course.v1.';
 const INDEX = NAMESPACE + 'index';
@@ -40,6 +45,7 @@ export function sanitizePlan(input) {
       if (it.type === 'meal' && it.amount != null && int(it.amount, 0, 1e7) != null) o.amount = int(it.amount, 0, 1e7);
       if (parseClock(it.notBefore) != null) o.notBefore = it.notBefore;
       if (it.auto) o.auto = true;
+      if (typeof it.shopId === 'string' && /^[\w-]{1,64}$/.test(it.shopId)) o.shopId = it.shopId;
       return o;
     }
     if (it?.type === 'dayEnd') return {uid: id, type: 'dayEnd'};
@@ -65,6 +71,7 @@ export function sanitizePlan(input) {
         km: Number.isFinite(input.options.walk.km) ? Math.min(20, Math.max(0.5, input.options.walk.km)) : 2, loop: input.options.walk.loop === true,
         themes: strs(input.options.walk.themes, 4)}} : {})} : undefined,
     kind: ['recommend', 'custom', 'walk'].includes(input.kind) ? input.kind : undefined,
+    why: whyOf(input.why),
     from: input.from?.type === 'community' && typeof input.from.id === 'string' ? {type: 'community', id: input.from.id.slice(0, 64)} : undefined,
     createdAt: iso(input.createdAt), updatedAt: iso(input.updatedAt), savedAt: iso(input.savedAt)};
 }

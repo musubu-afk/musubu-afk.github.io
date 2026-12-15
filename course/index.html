@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <title>MUSUBU 여행 코스 · 개발 미리보기</title>
-<link rel="stylesheet" href="course.css?v=c4">
+<link rel="stylesheet" href="course.css?v=p04">
 <style>body{margin:0;background:#f3f7f5}</style>
 </head>
 <body>
@@ -15,7 +15,7 @@
 <script type="module">
 // Standalone preview. No Supabase keys: places come from a dated snapshot. No route engine is
 // connected, so travel times stay unknown unless ?test=1 (fake TEST DATA, clearly marked).
-import {mountCoursePlanner} from './interface.js?v=c4';
+import {mountCoursePlanner} from './interface.js?v=p04';
 import {mockProvider} from './route-adapter.js';
 import {fromVisitForecast, weatherLookup} from './weather.js';
 import {createLeafletCourseMap, LEAFLET_COURSE_CSS} from './integration/leaflet-map.js';
@@ -35,7 +35,7 @@ const TEST_COURSES = [
    stops: [{placeId: 'ceb3134d-f2f8-4203-b3ac-4df8a935edd0'}]}
 ];
 try {
-  const snap = await (await fetch('data/places-snapshot.json?v=c4')).json();
+  const snap = await (await fetch('data/places-snapshot.json?v=p04')).json();
   const testMode = params.get('test') === '1';
   // TEST DATA ONLY (?test=1&weather=rain): a labelled fake forecast for tomorrow-style checks. Without it
   // the preview has no weather (the live page passes visit/weather.js forecasts, today and tomorrow only).
@@ -69,8 +69,9 @@ try {
     pickPoint: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830, name: 'TEST 地点'} : {lat: 36.2045, lng: 127.0890, name: 'TEST 위치'} : null,
     locate: testMode ? async ({region} = {}) => region === 'fukuoka' ? {lat: 33.5890, lng: 130.3830} : {lat: 36.2045, lng: 127.0890} : null,
     // Two home layouts to compare (?hub=b opens the second one); the switch is for review only.
-    hub: params.get('hub') === 'b' ? 'b' : 'a', designSwitch: true,
+    hub: ['a', 'b', 'c'].includes(params.get('hub')) ? params.get('hub') : 'a', designSwitch: params.get('switch') !== '0',
     includeUserPlaces: params.get('residents') === '1',
+    region: params.get('region') === 'fukuoka' ? 'fukuoka' : 'nonsan',
     screen: params.get('screen') || undefined,
     // No traveller course exists yet (no server table). Test mode shows TEST-labelled samples only.
     communityCourses: testMode ? TEST_COURSES : [],

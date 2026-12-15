@@ -47,11 +47,11 @@
       const content = document.createElement('div'); content.className = 'place-copy';
       const demo = document.createElement('span'); demo.className = 'demo-pill'; demo.textContent = t('demo');
       const name = document.createElement('strong'); name.textContent = view.name; name.lang = I.lang;
-      const sub = document.createElement('small'); sub.textContent = view.products[0].name;
+      const sub = document.createElement('small'); sub.textContent = view.products[0]?.name||'';
       const rating = document.createElement('span'); rating.className = 'place-stats'; rating.dataset.stats = shop.shop_id; rating.textContent = summary(shop.shop_id);
       const distance=document.createElement('small');distance.className='near-distance';distance.textContent=window.MUSUBU_NEARBY?.distance(shop)||'';
       const desc=document.createElement('small');desc.textContent=view.description;
-      content.append(demo, name, sub, distance, desc, rating); if(shop.reference_photo){const note=document.createElement("small");note.className="reference-photo-note";note.textContent=t("referencePhoto");content.append(note);} button.append(img, content);
+      if(shop.is_demo)content.append(demo); content.append(name, sub, distance, desc, rating); if(shop.reference_photo){const note=document.createElement("small");note.className="reference-photo-note";note.textContent=t("referencePhoto");content.append(note);} button.append(img, content);
       button.addEventListener('click', () => openShop(shop));
       $('shopList').append(button);
     });
@@ -115,15 +115,17 @@
     const stay=shop.category==='stay';$('stayInfo').hidden=$('stayDemo').hidden=!stay;
     $('detailHours').hidden=$('detailHours').previousElementSibling.hidden=stay;
     $('detailProducts').previousElementSibling.hidden=$('detailProducts').hidden=stay;
-    $('stayType').textContent=view.accommodation_type||'';$('stayHours').textContent=stay?shop.check_in+' / '+shop.check_out:'';$('stayAmenities').textContent=view.amenities||'';
+    $('stayDemo').hidden=!stay||!shop.is_demo;
+    $('stayHours').hidden=stay&&!shop.check_in&&!shop.check_out;
+    $('stayType').textContent=view.accommodation_type||'';$('stayHours').textContent=stay?[shop.check_in,shop.check_out].filter(Boolean).join(' / '):'';$('stayAmenities').textContent=view.amenities||'';
     $('detailDistance').textContent=window.MUSUBU_NEARBY?.distance(shop)||'';
     document.dispatchEvent(new CustomEvent('musubu:shop-detail',{detail:{shop}}));
     $('detailImage').dataset.fallback=shop.image_fallback||fallback; $('detailImage').onerror=imageError;
     if ($('detailImage').getAttribute('src') !== shop.image_url) $('detailImage').src = shop.image_url; $('detailImage').alt = t('imageAlt',{name:I.shopView(shop).name});
-    $('detailName').textContent = view.name; $('detailName').lang=I.lang; $('detailCategory').textContent = t('detailCategory',{category:label(shop.category)});
+    $('detailName').textContent = view.name; $('detailName').lang=I.lang; $('detailCategory').textContent = t('detailCategory',{category:shop.directory?t('mapCategory_'+shop.category):label(shop.category)});
     $('detailDescription').textContent = view.description; let note=document.getElementById('detailPhotoNote');if(!note){note=document.createElement('p');note.id='detailPhotoNote';note.className='reference-photo-note';$('detailDescription').before(note);}note.hidden=!shop.reference_photo;note.textContent=t('referencePhoto');
     $('detailAddress').textContent = view.address; $('detailHours').textContent = view.business_hours; $('detailPhone').textContent = view.phone;
-    $('officialLink').href = I.localizedUrl(shop.external_url); $('mapLink').href = shop.map_url;
+    $('officialLink').hidden=!shop.external_url; $('officialLink').href = I.localizedUrl(shop.external_url); $('mapLink').href = shop.map_url;
     I.clear($('detailStats')); $('detailStats').textContent = summary(shop.shop_id);
     $('detailProducts').replaceChildren();
     view.products.forEach(product => {
@@ -147,6 +149,11 @@
   function fillShopOptions(){const chosen=$('reviewShop').value;while($('reviewShop').options.length>1)$('reviewShop').remove(1);currentShops().forEach(shop => {
     const option = document.createElement('option'); option.value = shop.shop_id; option.textContent = shop.name + ' · ' + label(shop.category); $('reviewShop').append(option);
   });$('reviewShop').value=chosen;}fillShopOptions();
+  document.addEventListener('musubu:shops-loaded',()=>{
+    if(activeShop?.directory&&dialog.open&&!shops.some(s=>s.shop_id===activeShop.shop_id))dialog.close();
+    fillShopOptions();
+    if(selectedCategory)showCategory(selectedCategory,false);
+  });
   document.addEventListener('musubu:regionchange',()=>{if(dialog.open)dialog.close();fillShopOptions();showCategory(selectedCategory||'meal',false);});
     window.MUSUBU_SHOP_APP={openShop,summary,showCategory,refresh:()=>showCategory(selectedCategory||'meal',false),get activeShop(){return activeShop;}};
   $('openReview').addEventListener('click', () => {

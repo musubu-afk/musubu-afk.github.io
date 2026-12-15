@@ -245,10 +245,10 @@
 .journey-independent-walk strong,.journey-independent-walk small{display:block}
 .journey-independent-walk a{margin-inline-end:6px;color:inherit}
 
-/* Keep a single arrow slot outside three equally sized buttons. */
+/* Keep a single arrow slot outside three equally sized buttons (PHASE 05: three visible on PC too, the fourth pages in). */
 .route-planner .travel-mode-bar.travel-mode-scroll>.travel-modes{
  display:grid!important;grid-template-columns:none!important;grid-auto-flow:column;
- grid-auto-columns:calc((100% - 12px)/4)!important;gap:4px!important;
+ grid-auto-columns:calc((100% - 8px)/3)!important;gap:4px!important;
  mask-image:none!important;-webkit-mask-image:none!important;padding:0!important;
  overflow:hidden!important;scroll-padding:0;overscroll-behavior-x:contain;
 }

@@ -201,7 +201,7 @@ async function load(){
    db.from('places').select('id,region,latitude,longitude,name,kind,category,reason,tip,language,story_key,translations,is_example,address,address_original,pin_color,created_at,status,image_url,route_points,distance_m,duration_minutes'+(editCategories?',category_manual,category_version':'')+(C.visitInfoEnabled===true?',visit_details':'')).eq('status','approved').order('created_at',{ascending:false}).limit(1000),
    db.from('tour_regions').select('*')]);
   if(a.error||b.error)throw a.error||b.error;if(version!==loadVersion)return;
-  const nextPlaces=a.data;await attachNonsanPhotos(nextPlaces);attachFukuokaPhotos(nextPlaces);if(version!==loadVersion)return;places=nextPlaces;if(window.MUSUBU_COMMUNITY)await window.MUSUBU_COMMUNITY.decorate(places);for(const r of b.data)C.regions[r.id]=r;
+  const nextPlaces=window.MUSUBU_PLACE_SCOPE?window.MUSUBU_PLACE_SCOPE.apply(a.data):a.data;await attachNonsanPhotos(nextPlaces);attachFukuokaPhotos(nextPlaces);if(version!==loadVersion)return;places=nextPlaces;if(window.MUSUBU_COMMUNITY)await window.MUSUBU_COMMUNITY.decorate(places);for(const r of b.data)C.regions[r.id]=r;
   if(directoryEnabled){
    try{
     const {refreshShops}=await import('./approved-shops.js');

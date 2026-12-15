@@ -44,7 +44,16 @@ async function updateAddress(){
  refreshSummary();const p=R.point,key=p&&p.lat+','+p.lng;if(!p||key===pointKey)return;pointKey=key;addressRequest?.abort();const controller=new AbortController();addressRequest=controller;const timer=setTimeout(()=>controller.abort(),10000);
  try{const a=await window.MUSUBU_GEOCODE(p,I.lang,controller.signal);if(!controller.signal.aborted&&X.picking)R.setAddress(p,a.address);}catch{/* Coordinates remain usable when address lookup fails. */}finally{clearTimeout(timer);}
 }
+// PHASE 05 §14: GPS shows a separate blue dot (shared tracker); it never moves the selected point R.point.
+const tracker=window.MUSUBU_USER_LOCATION?.attach(map);
+tracker?.on(kind=>{
+ if(!active)return;
+ const key={working:'locationWorking',following:'r42Intro',paused:'r42Intro',low:'locationApproximate',approximate:'locationApproximate',denied:'locationDenied',unavailable:'locationUnavailable'}[kind];
+ if(key)status.textContent=t(key);
+ locate.classList.toggle('p5-tracking',!!tracker.watching);
+});
 function locateMe(){
+ if(tracker){tracker.start();return;}
  const version=++locationVersion;if(!navigator.geolocation){status.textContent=t('locationUnavailable');return;}
  locate.disabled=true;status.textContent=t('locationWorking');
  navigator.geolocation.getCurrentPosition(p=>{if(version!==locationVersion)return;locate.disabled=false;map.setView([p.coords.latitude,p.coords.longitude],16);status.textContent=t('r42Intro');},e=>{if(version!==locationVersion)return;locate.disabled=false;status.textContent=t(e.code===1?'locationDenied':'locationUnavailable');},{enableHighAccuracy:false,timeout:10000,maximumAge:60000});

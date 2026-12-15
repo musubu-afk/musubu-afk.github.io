@@ -273,7 +273,7 @@ window.MUSUBU_LOCALES={
     "mapCategory_photo": "📷 Photo spot",
     "mapCategory_rest": "🌿 Relaxation",
     "mapCategory_local": "🍓 Local life",
-    "mapCategory_other": "💡 Other",
+    "mapCategory_other": "Other",
     "mapAddress": "Address",
     "mapAddressHint": "Check or enter the address",
     "mapAddressLoading": "Looking up the address…",

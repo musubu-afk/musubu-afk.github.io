@@ -393,6 +393,7 @@ $('showReviews').addEventListener('click',()=>shop.selectShopTab('reviews'),true
 $('openReview').addEventListener('click',()=>{if($('shopDialog').open)shop.openShopReviewForm();});
 function refresh(){if(place.p)place.render(place.p);if(shop.p)shop.render(shop.p);close.setAttribute('aria-label',t('mapClose'));close.title=t('mapClose');}
 document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>place.render(e.detail.place)));
+document.addEventListener('musubu:place-photos',e=>{if(place.p&&place.p.id===e.detail?.id&&place.dialog.open)place.render(place.p);});
 document.addEventListener('musubu:shop-detail',e=>queueMicrotask(()=>shop.render(e.detail.shop)));
 document.addEventListener('musubu:preview-stats',e=>{stats=e.detail.rows;place.updateStats();});
 document.addEventListener('musubu:shop-stats',()=>shop.updateStats());

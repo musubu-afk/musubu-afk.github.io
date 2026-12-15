@@ -181,6 +181,7 @@ phase-three.js
 phase-two-locales.js
 phase-two.css
 phase-two.js
+place-photos.js
 place-scope.js
 qr-region.js
 qr.html

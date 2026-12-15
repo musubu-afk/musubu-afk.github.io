@@ -448,6 +448,11 @@ revoke all on function public.place_photo_list(uuid), public.place_photo_add(uui
 grant execute on function public.place_photo_list(uuid) to anon, authenticated;
 grant execute on function public.place_photo_add(uuid,text), public.place_photo_remove(uuid), public.place_photo_request_removal(uuid,text),
   public.place_photo_review(uuid,boolean), public.place_photo_set_cover(uuid), public.place_photo_restore(uuid), public.place_photo_requests() to authenticated;
+-- Supabase grants EXECUTE on new public functions to anon by default (revoking from PUBLIC does not remove it):
+-- remove it explicitly so guests without a session can only list. Applied to production with A단계 (2026-12-15).
+revoke all on function public.place_photo_add(uuid,text), public.place_photo_remove(uuid),
+  public.place_photo_request_removal(uuid,text), public.place_photo_review(uuid,boolean), public.place_photo_set_cover(uuid),
+  public.place_photo_restore(uuid), public.place_photo_requests() from anon;
 
 -- Uploads: signed-in non-guest users, into places/{approved place}/{own uid}/{uuid}.jpg (the bucket itself stays
 -- public, JPEG only, 1 MB; place_photo_add re-checks size, type and owner on the stored object).

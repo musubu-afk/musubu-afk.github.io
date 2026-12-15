@@ -86,10 +86,13 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
   const box=document.createElement('section'),stopButton=document.createElement('button');
   const status=document.createElement('div'),rail=document.createElement('div');
   box.className='location-progress';box.hidden=true;
-  box.style.cssText='position:absolute;z-index:1500;max-width:min(65%,340px);background:white;color:#15384c;padding:8px;border-radius:12px;box-shadow:0 2px 10px #1233;font-size:13px;line-height:1.45';
-  stopButton.type='button';stopButton.textContent=t('종료','終了','Stop');
-  stopButton.style.cssText='float:right;padding:5px 9px;border-radius:12px;background:#184c61;color:white';
-  rail.style.cssText='max-height:15dvh;overflow:auto;clear:both';
+  // PHASE 05: a small status pill on the map (no accuracy, heading or distance numbers); the remaining distance
+  // and time go to the steps panel through the musubu:follow-progress event.
+  box.style.cssText='position:absolute;z-index:1500;max-width:min(70%,300px);background:#fffffff2;color:#15384c;padding:4px 4px 4px 12px;border-radius:999px;box-shadow:0 1px 6px #1233;font-size:13px;line-height:1.35;display:flex;flex-wrap:wrap;align-items:center;gap:6px';
+  stopButton.type='button';stopButton.textContent=t('위치 끄기','追跡終了','Stop');
+  stopButton.style.cssText='order:2;margin-left:auto;min-height:32px;padding:4px 12px;border-radius:999px;background:#184c61;color:white;border:0';
+  status.style.cssText='order:1;display:flex;align-items:center;gap:6px';
+  rail.style.cssText='order:3;flex-basis:100%;max-height:15dvh;overflow:auto;padding-right:8px';
   box.append(stopButton,status,rail);dlg.append(box);
   const geo=navigator.geolocation,original=locate.title;
   let watch=null,epoch=0,following=false,last=null,timer,state;
@@ -104,8 +107,10 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
     epoch++;clearTimeout(timer);
     if(watch!==null)geo.clearWatch(watch);
     if(state)notifyRide(route,null);watch=null;last=null;state=null;label(original);box.hidden=true;
-    rail.replaceChildren();status.textContent='';draw(null,false);
+    rail.replaceChildren();status.textContent='';draw(null,false);progressEvent(null);
   }
+  function progressEvent(info){dlg.dispatchEvent(new CustomEvent('musubu:follow-progress',{detail:info&&{meters:info.meters,minutes:info.minutes,off:!!info.off}}));}
+  function say(text,tone){const dot=document.createElement('i');dot.setAttribute('aria-hidden','true');dot.style.cssText='width:10px;height:10px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #2878e9;background:'+(tone==='warn'?'#d97a1e':tone==='off'?'#9aa5ad':'#2878e9');status.replaceChildren(dot,document.createTextNode(text));}
   dlg.addEventListener('musubu:ride-state',e=>{
     if(watch!==null)rail.textContent=e.detail||t('상세에서 탑승 확인','詳細で乗車確認','Confirm boarding in details');
   });
@@ -114,7 +119,7 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
     rail.textContent=notifyRide(route,sample)||t('열차 위치 정보 없음 · 상세에서 탑승 확인','列車位置情報なし · 詳細で乗車確認','No live train data · confirm boarding in details');
   }
   function unknown(){
-    last=null;draw(null,false);status.textContent=t('위치 미확인','位置未確認','Location unknown');
+    last=null;draw(null,false);say(t('위치 미확인','位置未確認','Location unknown'),'off');progressEvent(null);
     state.uncertain();stations(null);
   }
   function pause(e){
@@ -135,7 +140,7 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
     if(watch!==null){following=true;label(original);if(last)draw(last,true);return;}
     if(!geo){window.alert(retry(lang));return;}
     if(!window.confirm(t('이 지도를 보는 동안 위치를 계속 확인할까요? 화면을 벗어나면 종료됩니다.','この地図の表示中に現在地を追跡しますか？画面を離れると終了します。','Follow your location while this map is visible? Leaving stops tracking.')))return;
-    state=progress(route,mode);following=true;box.hidden=false;anchor();status.textContent=locating(lang);
+    state=progress(route,mode);following=true;box.hidden=false;anchor();say(locating(lang),'off');
     const id=++epoch;
     function error(e){
       if(epoch!==id)return;
@@ -151,11 +156,10 @@ export function followMap({dlg,canvas,locate,route,mode,lang,draw,enabled}){
         clearTimeout(timer);timer=setTimeout(()=>{if(epoch===id)unknown();},15000);
         if(info.unknown&&!info.accepted)return unknown();
         last=p;draw(p,following);
-        const parts=['GPS ±'+Math.ceil(p.accuracy)+' m'];
-        if(p.heading!=null)parts.push('↑ '+p.heading+'°');
-        if(info.off)parts.push(t('경로 이탈 가능 · 다시 검색하세요','経路外の可能性 · 再検索してください','Possibly off route · search again'));
-        if(info.meters!=null)parts.push(t('남은 거리 약 ','残り約 ','Est. remaining ')+info.meters+' m'+(info.minutes==null?'':' · '+info.minutes+t('분','分',' min')));
-        status.textContent=parts.join(' · ');stations(p);
+        if(info.off)say(t('경로 이탈 가능 · 다시 검색하세요','経路外の可能性 · 再検索してください','Possibly off route · search again'),'warn');
+        else say(t('내 위치 표시 중','現在地を表示中','Showing your location'));
+        status.title=p.accuracy>50?t('위치 정확도 낮음','位置の精度が低い','Low location accuracy'):'';
+        progressEvent(info);stations(p);
       },error,geoOptions);
     }catch{stop();window.alert(retry(lang));}
   };

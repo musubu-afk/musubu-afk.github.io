@@ -38,7 +38,9 @@ function css() {
   doc.head.append(link, st);
 }
 
-// Weather: one forecast per region per page, for the region centre. A failure leaves the day "unknown".
+// Weather: one forecast per region per page, for the region centre, asked only for the region the course form
+// uses (PHASE 05 §18: lazy, no both-region prefetch). A failure (Open-Meteo 429 included) is not retried on this
+// page and leaves the day "unknown".
 const weatherBy = {}, asked = {};
 function askWeather(r) {
   if (!r || asked[r]) return;
@@ -51,6 +53,7 @@ function askWeather(r) {
 }
 const weather = date => {
   const r = planner?.state?.form?.region || region();
+  askWeather(r);
   return weatherBy[r]?.(date) || null;
 };
 
@@ -70,7 +73,6 @@ function mount() {
   if (!root || !explore || planner) return;
   css();
   const r = region();
-  askWeather(r);
   const options = createHostOptions({
     explore: () => ({places: withPageNames(liveRows(X()?.places), X()?.view, lang())}),
     shops: [], // no approved merchant list exists; demo shops never become stops
@@ -91,9 +93,13 @@ function mount() {
   });
   planner = mountCoursePlanner(root, options);
   connectHost(planner);
+  const formWeather = () => askWeather(planner?.state?.form?.region || region());
+  formWeather();
+  // The course's own region chips: ask the newly chosen region once (cached per page).
+  root.addEventListener('click', () => queueMicrotask(formWeather));
   // Names come from the page language: re-read them after the planner switched its labels.
   doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());
-  doc.addEventListener('musubu:regionchange', e => askWeather(e?.detail?.region || region()));
+  doc.addEventListener('musubu:regionchange', () => queueMicrotask(formWeather));
 }
 
 // Re-entry: one load() so a place approved or withdrawn since the last visit shows; the planner follows

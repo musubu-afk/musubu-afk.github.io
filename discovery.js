@@ -55,16 +55,9 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
  const U=window.MUSUBU_PHASE_ONE;
 
  const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_other')));
- if(p.shop_id||M.business(p)||M.userPlace(p)){
-  const origin=M.origin(p),label=t(origin),badge=el('span','phase-origin');
-  if(options.mobileListing&&I.lang==='en'&&origin==='p3Operator'){
-   badge.append(el('span','discovery-desktop-note',label),el('span','discovery-mobile-label','Staff'));
-  }else badge.textContent=label;
-  text.append(badge);
- }
- const demo=!options.story&&(p.is_demo||p.is_example)?t(p.is_demo?'phaseDemoShop':'phaseDemo'):'';
- const reference=p.shop_id&&p.reference_photo?(I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지'):'';
- if(demo)cat.append(el('span','phase-demo discovery-desktop-note',demo));
+ // PHASE 05: no origin badge on cards (the source stays in the data and the detail); a fictional shop and an
+ // example place get one plain grey line at the bottom of the card, never a coloured badge.
+ const demoNote=!options.story&&p.shop_id&&p.is_demo?t('phaseDemoShop'):!options.story&&p.is_example&&!p.shop_id&&p.photoReference?(I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지'):'';
  const meta=el('span','phase-card-meta'),rawDistance=distance(p),dist=el('small','phase-distance');dist.dataset.unavailable=String(!window.MUSUBU_LOCATION?.available(p));dist.title=rawDistance;dist.setAttribute('aria-label',rawDistance);dist.append(U.icon('pin'),document.createTextNode(U.distance(rawDistance)));
  const stat=el('span','discovery-summary',U.stats(summary(p)));stat.title=summary(p);
  if(options.story||options.shopGallery||options.newListing){
@@ -79,26 +72,8 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
  }else meta.append(stat,dist);
  const title=el('strong','',v.name);
  text.append(title,cat,meta);
- if(reference){
-  const ref=el('small','phase-demo discovery-desktop-note',reference);
-  ref.title=t('referencePhoto');text.append(ref);
- }
  const footer=el('span','discovery-card-footer');
- if(options.mobileListing&&(demo||reference)){
-  const shortDemo=I.lang==='en'&&p.is_demo?'Demo shop':demo;
-  const note=el('small','discovery-mobile-note',[shortDemo,I.lang==='en'&&reference?'Ref. photo':reference].filter(Boolean).join(' · '));
-  if(reference)note.title=t('referencePhoto');
-  footer.append(note);
- }
- if(p.photoReference){
-  const ref=el('small','phase-demo',I.lang==='ja'?'参考写真・体験用の架空スポット':I.lang==='en'?'Reference photo · fictional demo':'참고 이미지 · 체험용 예시 장소');
-  ref.title=p.photoReference[I.lang]||p.photoReference.ko;text.append(ref);
-  if(options.mobileListing){
-   ref.classList.add('discovery-desktop-note');
-   const note=el('small','discovery-mobile-note',ref.textContent);
-   note.title=ref.title;footer.append(note);
-  }
- }
+ if(demoNote){const note=el('small','p5-card-note',demoNote);if(p.photoReference)note.title=p.photoReference[I.lang]||p.photoReference.ko;footer.append(note);}
  if(showNew&&M.userPlace(p)){
   const ms=newDate(p),now=Date.now();
   if(ms!==null&&now>=ms&&now-ms<30*86400000){

@@ -23,6 +23,23 @@ export function coursePlaces(rows) {
 const onlyNames = t => t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).filter(([l]) => ['ko', 'ja', 'en'].includes(l))
   .map(([l, v]) => [l, {...(typeof v?.name === 'string' ? {name: v.name} : {})}])) : undefined;
 
+// PHASE 04-C (live page). Rows the course may use: approved, a valid id and position, never an example, demo or test row.
+export function liveRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter(r => r && typeof r.id === 'string' && r.id && r.status === 'approved' &&
+    !r.is_example && !r.is_demo && !r.is_test && !r.deleted_at && ['nonsan', 'fukuoka'].includes(r.region) &&
+    coord(r.latitude, 90) && coord(r.longitude, 180));
+}
+const coord = (v, max) => v !== null && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= max;
+// The page's own display name for the current language (explore.js view()); never stored anywhere.
+export function withPageNames(rows, view, l) {
+  return rows.map(r => {
+    let name = null;
+    try { name = view?.(r)?.name; } catch { name = null; }
+    if (typeof name !== 'string' || !name.trim()) return r;
+    return {...r, translations: {...(r.translations || {}), [l]: {...(r.translations?.[l] || {}), name: name.trim()}}};
+  });
+}
+
 // One position, only when the visitor presses 현재 위치. With main's fix() the same accuracy and
 // freshness rules as directions apply; a rejected or late fix gives null (the course then asks to choose).
 export function locateOnce({geolocation, options = {enableHighAccuracy: true, timeout: 12000, maximumAge: 0}, fix = null, now = () => Date.now()} = {}) {
@@ -54,11 +71,11 @@ export function createHostOptions({explore = null, shops = [], routes = null, we
   const places = () => coursePlaces(typeof explore === 'function' ? explore()?.places : explore?.places);
   let ctxInfo = null;
   const options = {
-    places, shops, routes, weather, lang, production: true, banner: false, designSwitch: false, hub: 'c', includeUserPlaces: true,
+    places, shops, routes, weather, lang, production: true, banner: false, designSwitch: false, languageSwitch: false, hub: 'c', includeUserPlaces: true,
     region: ['nonsan', 'fukuoka'].includes(region) ? region : null,
     locate: geolocation ? locateOnce({geolocation, options: geo.options, fix: geo.fix}) : null,
     mountMap: map?.L ? createLeafletCourseMap({L: map.L, map: map.map || null, tiles: map.tiles || null, photos: map.photos !== false,
-      preview: map.preview !== false, labels: map.labels}) : null,
+      preview: map.preview !== false, labels: map.labels, marker: map.marker || null}) : null,
     onOpenPlace: open.place ? id => open.place(id) : null,
     onDirections: open.directions ? (id, at) => open.directions(directionsRequest(ctxInfo?.(id) || {id, region: at?.region, point: at, names: {}})) : null,
     onOpenShop: open.shop ? (id, kind) => open.shop(id, kind) : null,

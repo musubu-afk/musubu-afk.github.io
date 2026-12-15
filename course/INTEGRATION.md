@@ -403,3 +403,16 @@ const off = connectHost(planner);   // 화면을 내릴 때 off()
 2. 10-4 코드로 마운트 + `connectHost`. `region`은 방문자가 고른 경우만, 홈에서 논산으로 들어오면 `'nonsan'`.
 3. `createCourseRoutes()`·`courseTiming`, 기존 지도 객체(사진 마커), 장소 상세·운영시간/요금(`visit_details` 플래그가 켜진 뒤), 날씨, 실제 가맹점, 계정(공유 코스 테이블·RLS 승인 후) 순으로 연결.
 4. 결합 트리 테스트 + 공통 페이지 URL로 p04/p04b/preview-check 재실행, 실제 iOS Safari·Android Chrome 확인.
+
+## 11. PHASE 04-C — 운영 홈페이지 통합(통합 Draft PR)
+
+- 진입: `browse-ui.js`에 view `course`(메뉴 버튼 `data-phase-menu="course"`, 아이콘 calendar, 제목 「여행 코스 / 旅行コース / Travel courses」). `?view=course` 복원, 뒤로 가기 → 홈, 지역·언어 전환 시 course 화면 유지(screenchange 가드). `index.html`의 `#courseScreen`과 모듈 `course/integration/main.js?v=c04` 하나만 추가.
+- 마운트: 첫 진입 때 한 번만 `createHostOptions()` → `mountCoursePlanner()` → `connectHost(planner)`. production, banner·designSwitch·languageSwitch 끔(홈페이지 언어 메뉴만 사용). course.css는 첫 진입 때만 불러옴.
+- 장소: `MUSUBU_EXPLORE.places` → `liveRows()`(approved·유효 id·좌표, example/demo/test/삭제 제외) → `withPageNames()`(현재 언어의 `X.view(p).name`, 메모리만). `musubu:places-loaded`마다 다시 읽음. 재진입 때 `X.load()` 1회(이벤트 핸들러 안에서는 호출하지 않음). 스냅샷 미사용.
+- 상세: `X.choose(row,false)` + `X.openDetail()`(최신 원본 행). 길찾기: `MUSUBU_OPEN_INTERNAL_DIRECTIONS(row)`. 코스의 출발지·이동수단은 전달하지 않음.
+- 경로: 페이지당 `createCourseRoutes({account: MUSUBU_ACCOUNT, maxCalls: 6})` 1개. 실패 사유는 문구로 표시(원시 코드 노출 안 함). 경로선은 실제 geometry가 있을 때만(현재 없음 → 그리지 않음).
+- 지도: 코스 전용 Leaflet 지도 1개를 코스 지도 패널이 처음 보일 때 생성(사이트 `MUSUBU_MAP_CONFIG.tileUrl`·출처). 기존 `X.map`(#storyMap)은 등록·탐색 핸들러와 마커가 얽혀 있어 옮기거나 레이어를 더하지 않고 그대로 둠. 정류 마커는 `MUSUBU_MAP_PREVIEW.markerContent(row)` + 번호 배지.
+- 위치: 버튼을 눌렀을 때만 `getCurrentPosition` 1회 + `geoOptions`/`fix()`(100 m·15 초 초과 거부). watch 없음. 기기 좌표(`points.here`)는 저장·공유하지 않음(storage.js `sanitizePlan`), 현재 세션 메모리에서만 사용.
+- 날씨: 지역 중심 좌표로 `forecast()` 1회/지역(Asia/Tokyo, Asia/Seoul). 실패 시 미확인.
+- 가맹점 0, 커뮤니티 `[]`(준비 중). DB·RLS·Edge·플래그 변경 없음.
+- 배포 목록: `course/` 중 런타임 27개만 `.github/release/runtime.txt`에 추가(미리보기 HTML·비교 화면·스냅샷·테스트·문서 제외).

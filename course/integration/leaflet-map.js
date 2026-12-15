@@ -10,7 +10,8 @@
 // PHASE 04 (opt-in, for the RELEASE 02-F map look): photos: true draws a round photo marker with the
 // stop number as a badge (pin.image from the registered place; no photo → the numbered marker), and
 // preview: true opens a small card (photo, name, time) on marker click with a button that selects the
-// stop in the timeline. Both read only the pin data the planner already passes.
+// stop in the timeline. Both read only the pin data the planner already passes. marker(pin, selected) → element
+// lets the host draw a stop with its own marker (PHASE 04-C: MUSUBU_MAP_PREVIEW.markerContent + number badge).
 const KIND_CLASS = {start: 'cp-lm-start', end: 'cp-lm-end', visit: 'cp-lm-visit'};
 
 export function validGeometry(g) {
@@ -26,7 +27,7 @@ export function routeLines(itinerary) {
 }
 
 export function createLeafletCourseMap({L, map = null, tiles = null, doc = globalThis.document, fitPadding = [28, 28],
-  photos = false, preview = false, labels = {open: '일정에서 보기'}} = {}) {
+  photos = false, preview = false, labels = {open: '일정에서 보기'}, marker = null} = {}) {
   if (!L) throw new Error('Leaflet (L) is required');
   return function mountMap(container) {
     let own = null, layer = null, last = null;
@@ -41,6 +42,9 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
     };
     const safeImage = u => typeof u === 'string' && /^(https:\/\/|\.{0,2}\/|assets\/)[^\s"'<>()]+$/.test(u) ? u : null;
     const icon = (pin, selected) => {
+      // PHASE 04-C: the host's own marker (main's round photo marker) for a stop; null → the course marker.
+      const own = marker && pin.kind === 'visit' ? marker(pin, selected) : null;
+      if (own) return L.divIcon({html: own, className: 'cp-lm-wrap cp-lm-host', iconSize: [52, 52], iconAnchor: [26, 26]});
       const el = doc.createElement('span');
       el.className = 'cp-lm ' + (KIND_CLASS[pin.kind] || '') + (selected ? ' sel' : '') + (pin.issue ? ' bad' : '');
       const img = photos && pin.kind === 'visit' ? safeImage(pin.image) : null;
@@ -86,12 +90,15 @@ export function createLeafletCourseMap({L, map = null, tiles = null, doc = globa
         }
         layer.addTo(m);
         // Fit only when the set of stops changes (not on every selection), so the visitor's zoom stays.
+        // PHASE 04-C: a hidden panel (mobile tab) has no size; fit once it is shown (the next update).
         const key = pins.map(p => p.kind + p.point?.lat + ',' + p.point?.lng).join('|');
-        if (key && key !== last && markers.length) {
+        const shown = !own || !('clientWidth' in container) || (container.clientWidth > 0 && container.clientHeight > 0);
+        if (own && shown) own.invalidateSize?.();
+        if (key && key !== last && markers.length && shown) {
           const pts = pins.filter(p => Number.isFinite(p.point?.lat)).map(p => [p.point.lat, p.point.lng]);
           pts.length === 1 ? m.setView(pts[0], Math.max(m.getZoom?.() || 0, 14)) : m.fitBounds(pts, {padding: fitPadding});
         }
-        last = key;
+        if (shown) last = key;
         if (selected) { const p = pins.find(x => x.uid === selected); if (p && m.getBounds && !m.getBounds().contains([p.point.lat, p.point.lng])) m.panTo([p.point.lat, p.point.lng]); }
         // The panel may have just become visible; re-measure once (skipped if destroyed meanwhile).
         if (own) { const mine = own; setTimeout(() => { if (own === mine) mine.invalidateSize?.(); }, 0); }

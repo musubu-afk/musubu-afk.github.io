@@ -28,6 +28,7 @@ export function sanitizePlan(input) {
   if (!days.length) throw new Error('invalid');
   const points = {};
   for (const [k, p] of Object.entries(input.points && typeof input.points === 'object' ? input.points : {}).slice(0, 10)) {
+    if (k === 'here') continue; // PHASE 04-C: the device position is used in memory only, never stored or shared
     const lat = Number(p?.lat), lng = Number(p?.lng);
     if (/^[\w-]{1,24}$/.test(k) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && Number.isFinite(lat) && Number.isFinite(lng))
       points[k] = {lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, name: String(p.name || '').slice(0, 40)};

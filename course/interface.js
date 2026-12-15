@@ -272,7 +272,8 @@ export function mountCoursePlanner(root, options = {}) {
         h('div', {class: 'cp-head-r'},
           h('button', {type: 'button', class: 'cp-ghost', 'aria-haspopup': 'dialog', onclick: () => { state.dialog = true; render(); },
             text: Lx.myCourses + (store.list().length ? ' ' + store.list().length : '')}),
-          h('div', {class: 'cp-langs', role: 'group', 'aria-label': Lx.language}, LANGS.map(l => h('button', {type: 'button', lang: l,
+          // PHASE 04-C: on the live site the page's own language menu is the only one (languageSwitch: false).
+          options.languageSwitch === false ? null : h('div', {class: 'cp-langs', role: 'group', 'aria-label': Lx.language}, LANGS.map(l => h('button', {type: 'button', lang: l,
             class: l === state.lang ? 'on' : '', 'aria-pressed': String(l === state.lang), text: {ko: '한국어', ja: '日本語', en: 'EN'}[l],
             onclick: () => { state.lang = l; options.onLanguage?.(l); render(); }}))))),
       options.banner !== false ? h('p', {class: 'cp-dev', text: Lx.devBanner + (options.snapshot ? ' · ' + (typeof options.snapshot === 'string' ? Lx.snapshotAt(options.snapshot) : Lx.snapshotNote) : '')}) : null,
@@ -385,7 +386,7 @@ export function mountCoursePlanner(root, options = {}) {
           h('span', {class: 'cp-dot', text: String(visitNumber(e.uid))}), h('span', {text: nameOf(e.info.names)})))])) : null,
       it && start != null ? h('p', {class: 'cp-small', text: Lx.startEnd(at(start, 0), it.days.at(-1).finish == null ? Lx.unknownTime : at(it.days.at(-1).finish, it.days.length - 1))}) : null,
       pending ? h('p', {class: 'cp-note', text: Lx.engineNote}) : null,
-      otherUnknown.length ? h('p', {class: 'cp-note', text: Lx.legsUnknown(otherUnknown.map(r => Lx.legReason[r] || r).join(', '))}) : null,
+      otherUnknown.length ? h('p', {class: 'cp-note', text: Lx.legsUnknown([...new Set(otherUnknown.map(r => Lx.legReason[r] || Lx.legReason.error))].join(', '))}) : null,
       state.rec?.short ? h('p', {class: 'cp-note', text: Lx.short(state.rec.short)}) : null,
       it && !visits.length ? (plan.kind === 'custom'
         ? h('div', {class: 'cp-note cp-empty-plan'}, h('span', {text: Lx.emptyPlanHint}),
@@ -394,7 +395,10 @@ export function mountCoursePlanner(root, options = {}) {
         : h('p', {class: 'cp-note', text: Lx.noVisits})) : null,
       h('div', {class: 'cp-save-row'}, name,
         h('button', {type: 'button', text: Lx.save, onclick: () => {
-          try { state.plan = store.save({...state.plan, name: name.value}); state.notice = Lx.savedOk; state.error = null; }
+          try { const mem = state.plan; state.plan = store.save({...mem, name: name.value});
+            // The current-location start is not stored (storage.js); this session keeps using it.
+            if (mem.points?.here) state.plan = {...state.plan, points: {...state.plan.points, here: mem.points.here}, origin: mem.origin, destination: mem.destination};
+            state.notice = Lx.savedOk; state.error = null; }
           catch (e) { state.error = Lx.errors[e.message] || e.message; }
           render(); }})),
       h('p', {class: 'cp-small cp-autosave', text: [state.notice, state.savedAt ? Lx.autosaved(clock(state.savedAt.getHours() * 60 + state.savedAt.getMinutes())) : null].filter(Boolean).join(' · ')}));
@@ -658,7 +662,7 @@ export function mountCoursePlanner(root, options = {}) {
     it.days.forEach(d => {
       if (d.startPoint?.point && d.index === 0) pins.push({kind: 'start', point: d.startPoint.point, label: 'S', name: nameOf(d.startPoint.names), day: d.index});
       for (const e of d.entries) if (e.type === 'visit' && e.info.point)
-        pins.push({kind: 'visit', uid: e.uid, point: e.info.point, label: String(visitNumber(e.uid)), name: nameOf(e.info.names), day: d.index, issue: e.issue || null,
+        pins.push({kind: 'visit', uid: e.uid, id: e.info.id, point: e.info.point, label: String(visitNumber(e.uid)), name: nameOf(e.info.names), day: d.index, issue: e.issue || null,
           // PHASE 04: for photo markers and preview cards on a host map (integration/leaflet-map.js).
           image: imgOf(e.info), time: e.start == null ? null : at(e.start, d.index) + '–' + at(e.end, d.index)});
       if (d.endTarget?.point && d.index === it.days.length - 1 && !(d.endTarget.id === it.days[0].startPoint?.id))

@@ -15,3 +15,29 @@
 - e47c2d6914dfc489ac73444a881077dcb1634494 이후 공개 추천 필터·상세 지도·복사 확인 및 공개 파일 필드 제한. 당첨 카드는 일정과 DAY를 바로 선택. course/community.js, features-ui.js, interface.js, course/proposals/sharing.{mjs,sql} (오프라인 제안, ROLLBACK), tests/p07b.test.mjs. 138/138 단위 통과. 실제 공개·소유권 서버 검증과 DB 적용은 비활성. 기존 브라우저 228/228 통과.
 - ce5341527c24b6caf724a588ba53ce443bee6910 이후 course/visit-adapter.js 및 의존 태그, 제한 없는 확인된 주민 운영시간만 적용. p07b-flow.mjs로 DAY 2 전달·저장·메모 복원·날짜 삭제·공개 지도/복사·후보 1/0 확인. 단위 138 통과. 다음은 패키징 및 최신 main 대조.
 - 5fa3ec4c401141c16c79e0aa1e81219f54146f2e 이후 후쿠오카 일본어 통합 화면에서 X().view(row).reason 연동 및 기존 계정 대화상자 접근 확인. 프로필 상태 반영, 총 체류시간 추가. 최종 검증 및 인수인계 예정.
+
+## 최종 체크포인트
+
+[Draft PR #86](https://github.com/musubu-afk/musubu-afk.github.io/pull/86) · 구현 SHA `b6c5ca3de894b196825404cb4761683e635f31e8`. 이후 문서 커밋은 PR head 참조. 재확인한 main은 위 기준과 동일. #84 병합 완료, #85 사진 관리는 OPEN. #85와 최종 변경 파일 교집합 없음. PHASE 07-A의 MUSUBU_EXPLORE.view, 계정 창, 분류, 사진·장소 갱신 이벤트를 재사용한다.
+
+### 검증과 재현
+
+- Node와 Playwright, Chromium 사용. 루트 8770 서버에서 위 명령과 아래 검사를 실행한다. preview-check는 Playwright 관리 Chromium을 요구하므로 이 환경에서는 실행 파일만 /usr/bin/chromium으로 지정했다.
+- 코스 단위 138/138(기존 134 포함), integration-main 7/7, preview-check 228/228. p06-check 360·390·412·430·768·1280px × 한·일·영 × 두 지역, 5개 화면, 429·신규 승인·상세·길찾기·드래그·저장 복원 통과. 개발 단계별 검사이며 모든 검사를 문서 커밋에서 다시 실행하지 않았다.
+- p07b-check 정상 모션 Chromium 기본 애니메이션. 320px 193·249 프레임, 1280px 198·178 프레임. 각각 2002.5°, 2047.5°, 1867.5°, 2047.5°에서 정지. DOM 변환, 감속, 표시 후보와 포인터 일치, 중복 제외, 새로고침 중 잠금, 초기화 확인. p07b-flow에서 모션 감소, 후보 0·1, 선택 일정 2일 차 전달, 편집·삭제·복원, 공개 샘플 지도·가져오기 확인.
+- 후쿠오카 일본어 통합 화면에서 기존 계정 창 열기, 공통 설명 번역, 장소 필터, 실제 등록 이미지, 지도 마커 확인. 장소 목록·날씨·경로는 로컬 스냅숏 또는 모의 응답. 스마트폰 현장 GPS, 실계정 로그인 및 실제 경로·날씨 응답은 미검증.
+- 구현 SHA에서 package.sh 공통 353/353, 299개 파일 검증 통과. 새 런타임 파일 없음. SQL·제안 어댑터·테스트는 배포 제외. 최종 런타임 변경은 course/ 안에만 있다.
+
+```sh
+COURSE_URL=http://127.0.0.1:8770/course/index.html node course/tests/preview-check.mjs
+CHROMIUM=/usr/bin/chromium node course/tests/p07b-check.mjs /tmp/musubu-frames
+CHROMIUM=/usr/bin/chromium node course/tests/p07b-flow.mjs
+RUNNER_TEMP=$(mktemp -d) GITHUB_SHA=$(git rev-parse HEAD) bash .github/release/package.sh
+```
+
+### 남은 작업 및 제한
+
+1. #85 처리 후 원격 main과 다시 비교하고, 공통 진입 태그만 별도로 갱신한 뒤 캐시·레이아웃을 확인한다. 현재 루트의 기존 태그에서는 이전 파일이 캐시될 수 있다. 운영 병합·배포는 별도 승인 후 진행한다.
+2. 기기 간 동기화 없음. 기기 로컬 저장과 기존 즐겨찾기(장소 상세 경유)를 유지했다. 네이티브 공유나 공개 추천 서버는 연결하지 않았다. 사용자 추천은 운영에서 빈 상태이며 개발 전용 /course/?test=1 에서만 테스트 게시물로 복사를 검사한다. 공유용 JSON은 공개 항목만 제공하고 개인 백업 가져오기와 형식이 다르다.
+3. course/proposals/는 실행하지 않는다. 실제 게시 전에 운영자 승인, 공개 범위와 작성자 검증, 장소별 공개 가능 여부 재검증, 신고·철회·삭제, 비공개 원본 차단 및 별도 격리 DB에서 계정 간 RLS 검증이 필요하다. 현재 SQL은 비공개 접수함 제안만 포함한다.
+4. 짧은 추천도 운영시간·체류·경로에 따라 초과 경고가 생길 수 있다. 경로가 미확인인 경우 도착을 보장하지 않는다. 새 무무의 표정·팔·눈은 SVG와 CSS로 제작했고 일부 화면에서는 같은 자세를 재사용한다. 시안의 예시 비용·장소·작성자는 표시하지 않는다.

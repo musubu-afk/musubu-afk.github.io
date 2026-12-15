@@ -4,6 +4,67 @@ const I=window.MUSUBU_I18N, db=()=>window.MUSUBU_EXPLORE.db;
 const label=(ko,ja,en)=>I.lang==='ja'?ja:I.lang==='en'?en:ko;
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;};
 function button(text,action){const b=make('button','',text);b.type='button';b.onclick=action;return b;}
+// On-device only. Cache the public body revision, never account or location data.
+const translations=new Map(),capabilities=new Map();
+function sourceLanguage(text,hint){
+ if(/[가-힣]/u.test(text))return 'ko';
+ if(/[ぁ-ヿ]/u.test(text))return 'ja';
+ if(/[A-Za-z]/.test(text)&&!/[一-龯]/u.test(text))return 'en';
+ return hint;
+}
+async function translateBody(text,sourceLanguage,targetLanguage){
+ const options={sourceLanguage,targetLanguage};
+ const engine=window.Translator;
+ if(!engine)throw Error('unavailable');
+ const model=await engine.create(options);
+ try{
+  const result=await model.translate(text);
+  if(!result?.trim())throw Error('empty');
+  return result;
+ }finally{model.destroy?.();}
+}
+function translationControls(row,kind,body,foot){
+ const text=row.review_text,source=sourceLanguage(text,row.language),target=I.lang;
+ if(!text||source===target||![source,target].every(l=>['ko','ja','en'].includes(l)))return;
+ const key=JSON.stringify([kind,row.id,source,target]);
+ const note=make('small');note.setAttribute('role','status');
+ const show=label('번역 보기','翻訳を見る','Translate');
+ let translated=false;
+ const toggle=button(show,async()=>{
+  if(toggle.disabled)return;
+  if(translated){
+   body.textContent=text;body.lang=source;translated=false;toggle.textContent=show;note.textContent='';return;
+  }
+  toggle.disabled=true;note.textContent=label('번역 중…','翻訳中…','Translating…');
+  let entry=translations.get(key);
+  try{
+   if(!entry||entry.text!==text){
+    if(translations.size>=100)translations.delete(translations.keys().next().value);
+    entry={text,task:translateBody(text,source,target)};translations.set(key,entry);
+   }
+   const result=await entry.task;
+   if(I.lang!==target||row.review_text!==text||translations.get(key)!==entry){note.textContent='';return;}
+   body.textContent=result;body.lang=target;translated=true;
+   note.textContent=label('기계 번역','機械翻訳','Machine translation');
+   toggle.textContent=label('원문 보기','原文を見る','Show original');
+  }catch{
+   if(translations.get(key)===entry)translations.delete(key);
+   note.textContent=label('이 기기에서 번역할 수 없어 원문을 표시합니다.','翻訳できないため原文を表示しています。','Translation unavailable on this device. Showing original.');
+  }finally{toggle.disabled=false;}
+ });
+ const controls=make('div','review-translation');controls.append(note);foot.append(controls);
+ const unsupported=()=>{note.textContent=label('이 기기에서는 원문만 표시됩니다.','この端末では原文のみ表示します。','Only the original is available on this device.');};
+ const engine=window.Translator;
+ if(!engine?.availability||!engine.create)return unsupported();
+ const pair=source+'-'+target;
+ if(!capabilities.has(pair))capabilities.set(pair,Promise.resolve().then(()=>engine.availability({sourceLanguage:source,targetLanguage:target})));
+ capabilities.get(pair).then(status=>{
+  if(!['available','downloadable','downloading'].includes(status))return unsupported();
+  if(status!=='available')note.textContent=label('번역 모델 다운로드가 필요합니다.','翻訳モデルのダウンロードが必要です。','Translation model download required.');
+  controls.prepend(toggle);
+  if(status!=='available')capabilities.delete(pair);
+ }).catch(()=>{capabilities.delete(pair);unsupported();});
+}
 const key='musubu.review.credential.v1';
 let owners=null;
 function stored(){try{return localStorage.getItem(key)||'';}catch{return '';}}
@@ -47,7 +108,7 @@ function edit(row,kind){
  const pick=window.MUSUBU_REVIEW_PHOTOS.picker(save,row.photo_paths||[]);
  f.onsubmit=async e=>{e.preventDefault();if(f.inert)return;f.inert=true;d.querySelector('button').disabled=true;
   try{const account=window.MUSUBU_ACCOUNT;await account.ensure();const photos=await pick.paths();const {error}=await withLegacyCredential(account.db.rpc('revise_visitor_review',{k:kind,rid:row.id,old_text:row.review_text,old_rating:row.rating,old_photos:row.photo_paths||[],body:body.value,stars:Number(rating.value),photos,lang:I.lang}));
-   if(error)throw error;d.close();changed();
+   if(error)throw error;translations.clear();d.close();changed();
   }catch(e){msg.textContent=I.t(e.code==='musubu_auth_required'?'accountAuthError':e.message?.includes('version_conflict')?'editConflict':'mapSaveError');}finally{f.inert=false;d.querySelector('button').disabled=false;}
  };
  d.oncancel=e=>{if(f.inert)e.preventDefault();};d.onclose=()=>pick.clear();d.showModal();
@@ -64,6 +125,7 @@ function card(row,kind){
  source.append(summary,button(I.t('history'),()=>history(row,kind)));
  const remove=button(I.t('deleteReview'),()=>window.MUSUBU_COMMUNITY.requestReviewDelete(row,kind));actions.append(remove);
  mine().then(ids=>{if(ids.has(kind+'/'+row.id))actions.prepend(button(I.t('editReview'),()=>edit(row,kind)));});
+ translationControls(row,kind,body,foot);
  foot.append(source,actions);c.append(content,foot);return c;
 }
 const pageSize=2, listState=new WeakMap();

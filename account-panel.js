@@ -43,38 +43,54 @@ function makePanel({balance,hasHistory}){
   const title=el('h2','',t(key));title.id='couponAccountTitle';title.tabIndex=-1;
   body.append(avatar,title);
  }
- function google(next){run(()=>A.google(next,rewardId),'accountOAuthFailed');}
- function login(){
-  if(A.account&&hasHistory()!==false){change('login');return;}
-  google('login');
+ let expected;
+ function google(mode){run(()=>A.google(mode,rewardId,expected),'accountOAuthFailed');}
+ function continueGoogle(){
+  expected=A.account?.id;
+  if(!expected)return google('login');
+  // Coupon history says nothing about reviews, favorites or registered places.
+  change(A.account.is_anonymous?'choice':'link');
+ }
+ function entry(){
+  body.append(action('accountContinue',continueGoogle,'google','google'));
+  if(!A.currentPolicy.google)body.append(el('p','account-provider-note',t('accountGooglePending')));
  }
  function render(){
   if(!dialog.open&&body.childElementCount) return;
   body.replaceChildren();
   close.setAttribute('aria-label',t('mapClose'));close.disabled=busy;
   const {kind,google:hasGoogle}=A.currentPolicy;
-  if(view==='login'){
+  if(view!=='profile'&&expected!==A.account?.id){view='profile';notice='accountAuthError';}
+  if(view==='choice'||view==='link'){
+   heading('accountContinue');
+   if(view==='choice'){
+    body.append(el('p','',t('accountChoose')),
+      el('p','',t('accountSwitchWarning')),
+      button('accountExisting',()=>google('login')));
+   }
+   body.append(el('p','',t('accountLinkConsent')),
+    button('accountLink',()=>google('link')),
+    button('accountBack',()=>change('profile'),'account-text-button'));
+  }else if(view==='login'){
    heading('accountLoginShort');
    const amount=balance();
    if(amount!==null&&amount>0)body.append(el('p','',t('accountGuestBalance')+' '+new Intl.NumberFormat(I.locale,{style:'currency',currency:'KRW'}).format(amount)));
    body.append(el('p','',t('accountSwitchWarning')),
-    action('accountLogin',()=>google('login'),'google','google'),
+    action('accountContinue',()=>google('login'),'google','google'),
     button('accountBack',()=>change('profile'),'account-text-button'));
    if(!hasGoogle)body.append(el('p','account-provider-note',t('accountGooglePending')));
   }else if(kind==='email'||kind==='google'){
    heading(kind==='google'?'accountGoogleMember':'accountEmailMember');
    if(A.account?.email)body.append(el('p','coupon-identity',A.account.email));
-   body.append(el('p','',t('accountRestorable')),
+   if(kind==='email'&&!A.account?.identities?.some(i=>i.provider==='google'))entry();
+   else body.append(el('p','',t('accountRestorable')));
+   body.append(
     button('accountSignOut',()=>run(async()=>{await A.signOut();dialog.close();},'accountAuthError')));
   }else{
    heading(A.account?'accountGuest':'accountSignedOut');
-   body.append(el('p','',t('accountConnectHelp')),
-    action('accountLink',()=>google('link'),'google','google'));
-   if(!hasGoogle)body.append(el('p','account-provider-note',t('accountGooglePending')));
-   const loginLine=el('p','account-login-line');
-   const loginButton=button('accountLogin',login,'account-text-button');
-   loginButton.disabled=busy||!hasGoogle;
-   loginLine.append(loginButton);body.append(loginLine,el('hr'),
+   body.append(el('p','',t('accountConnectHelp')));
+   entry();
+   body.append(el('hr'),
     button('accountKeepGuest',()=>dialog.close(),'account-text-button'));
   }
   if(notice){
@@ -86,7 +102,7 @@ function makePanel({balance,hasHistory}){
   busy=true;notice='';render();
   try{await task();}
   catch(error){
-   if(['identity_already_exists','email_exists','user_already_exists'].includes(error?.code))notice='accountConflict';
+   if(['identity_already_exists','email_exists','user_already_exists'].includes(error?.code)){notice='accountConflict';rewardId=null;view=A.account?.is_anonymous?'login':'profile';}
    else if(error?.code==='otp_expired')notice='accountCodeInvalid';
    else if(error?.status===429)notice='accountTryLater';
    else notice=errorKey;
@@ -99,10 +115,13 @@ function makePanel({balance,hasHistory}){
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  dialog.addEventListener('close',()=>{if(!dialog.open){rewardId=null;body.replaceChildren();}});
  return {render,open(options={}){
-  view='profile';notice=options.notice||'';rewardId=options.rewardId||null;
+  view='profile';notice=options.notice||'';
+  if(notice==='accountConflict'&&A.account?.is_anonymous){expected=A.account.id;view='login';}
+  rewardId=notice==='accountConflict'?null:options.rewardId||null;
   if(!dialog.open){body.replaceChildren();render();dialog.showModal();close.focus();}
   else render();
-  A.policy().then(()=>{if(dialog.open&&!busy&&view==='profile')render();});
+  // The provider policy can finish after a conflict redirect has opened the login view.
+  A.policy().then(()=>{if(dialog.open&&!busy&&(view==='profile'||view==='login'))render();});
  }};
 }
 window.MUSUBU_ACCOUNT_PANEL={makePanel,icon};

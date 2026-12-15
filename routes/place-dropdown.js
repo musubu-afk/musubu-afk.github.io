@@ -3,16 +3,19 @@
 // already carries (landmark type, station list entry, MUSUBU place category, Geoapify category/result type); when
 // none of these says what the place is, the row shows a plain pin. Nothing is guessed from the name.
 const ns='http://www.w3.org/2000/svg';
-export const PLACE_KINDS=['train','subway','airport','hotel','university','attraction','park','shop','bus','address','user','place'];
+export const PLACE_KINDS=['train','subway','airport','hotel','university','attraction','park','shop','bus','address','place'];
 const LANDMARK={hotel:'hotel',university:'university',airport:'airport',park:'park',subwayStation:'subway',railStation:'train',landmark:'attraction'};
-// MUSUBU places: residents' picks are user places; official ones by their category.
-const CATEGORY={scenery:'park',local:'attraction',rest:'attraction',meal:'shop'};
+// Registration source stays on the record and never overrides the place type.
+const CATEGORY=new Map([
+  ['scenery','park'],['walk','attraction'],['photo','attraction'],['local','attraction'],['rest','attraction'],
+  ['meal','shop'],['dessert','shop'],['gift','shop'],['stay','hotel']
+]);
 export function placeKind(p){
   if(!p)return 'place';
   if(p.landmark)return LANDMARK[p.type]||'place';
   if(p.stationType)return p.stationType;
   if(p.names)return 'train';
-  if(p.musubu)return p.resident?'user':CATEGORY[p.category]||'place';
+  if(p.musubu)return CATEGORY.get(p.category)||'place';
   const c=String(p.category||'');
   if(/^public_transport\.bus/.test(c))return 'bus';
   if(/^public_transport\.subway/.test(c))return 'subway';
@@ -37,7 +40,6 @@ const PATHS={
   shop:'M4 9l1.5-5h13L20 9M4 9h16M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M5.5 12v8h13v-8M10 20v-4.5h4V20',
   bus:'M6 3h12a2 2 0 0 1 2 2v11H4V5a2 2 0 0 1 2-2zM4 10h16M7 16v3m10-3v3M7.5 13h.5m8 0h.5',
   address:'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5',
-  user:'M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21zM12 7.5a2 2 0 1 0 0 .01M9 13.5c.7-1.3 1.8-2 3-2s2.3.7 3 2',
   place:'M12 21s7-6 7-11.5a7 7 0 0 0-14 0C5 15 12 21 12 21zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'
 };
 export function kindIcon(kind){

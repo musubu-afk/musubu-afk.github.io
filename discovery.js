@@ -19,12 +19,12 @@ const mapBack=el('button','community-button');mapBack.type='button';mapBack.id='
 function setMapMode(on){mapMode=on;mapPane.hidden=!on;section.hidden=on;if(on)requestAnimationFrame(()=>X.map?.invalidateSize());document.dispatchEvent(new CustomEvent('musubu:map-mode',{detail:{on}}));}
 mapBack.onclick=()=>{$('browsePlaces').click();setMapMode(false);section.scrollIntoView({block:'start'});};
 const mapFilters=el('div','discovery-filters map-category-filters');$('storyMap').parentElement.before(mapFilters);
-const placeCategories=[['all','discoverAll'],['history','phaseHistory'],['nature','phaseNature'],['walk','phaseWalk'],['local','phaseExperience']];
+const placeCategories=[['all','discoverAll'],['history','phaseHistory'],['nature','phaseNature'],['walk','phaseWalk'],['local','phaseExperience'],['other','mapCategory_other']];
 const shopCategories=[['all','discoverAll'],['meal','phaseMeal'],['dessert','phaseDessert'],['gift','phaseGift'],['stay','phaseStay']];
 const newCategories=[['all','discoverAll'],['attractions','uxNewAttractions'],['businesses','uxNewBusinesses']];
 const listCategories=()=>['new','bookmarks'].includes(source)?newCategories:source==='shops'?shopCategories:placeCategories;
-const categories=[['all','discoverAll'],['history','discoverHistory'],['nature','discoverNature'],['walk','discoverWalk'],['local','mapCategory_local'],['meal','category_meal'],['dessert','category_dessert'],['gift','category_gift'],['stay','category_stay'],['saved','discoverSaved']];
-function group(p){if(M.business(p))return p.category;if(p.story_key==='donam')return 'history';if(['walk','photo'].includes(p.category))return 'walk';return ['scenery','rest'].includes(p.category)?'nature':'local';}
+const categories=[['all','discoverAll'],['history','discoverHistory'],['nature','discoverNature'],['walk','discoverWalk'],['local','mapCategory_local'],['other','mapCategory_other'],['meal','category_meal'],['dessert','category_dessert'],['gift','category_gift'],['stay','category_stay'],['saved','discoverSaved']];
+function group(p){if(M.business(p))return ['meal','dessert','gift','stay'].includes(p.category)?p.category:'other';if(p.story_key==='donam'&&!p.category_manual)return 'history';if(['walk','photo'].includes(p.category))return 'walk';return ['scenery','rest'].includes(p.category)?'nature':p.category==='local'?'local':'other';}
 function newEligible(p){return M.userPlace(p)&&!M.testPlace(p);}
 function newDate(p){const ms=M.publicDate(p)??Date.parse(p.created_at||'');return Number.isFinite(ms)?ms:null;}
 function matches(p){if(source==='bookmarks')return favorite(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source==='new')return newEligible(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source!=='shops'&&M.business(p))return false;if(source==='shops'&&!M.business(p))return false;if(source==='shops'&&recommendation==='business'&&!M.business(p))return false;if(source==='shops'&&recommendation==='new'&&!M.userPlace(p))return false;return filter==='all'||group(p)===filter;}
@@ -54,13 +54,13 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
  if(options.mobileListing)content.append(media);
  const U=window.MUSUBU_PHASE_ONE;
 
- const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_local')));
+ const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_other')));
  if(p.shop_id||M.business(p)||M.userPlace(p)){
   const origin=M.origin(p),label=t(origin),badge=el('span','phase-origin');
   if(options.mobileListing&&I.lang==='en'&&origin==='p3Operator'){
    badge.append(el('span','discovery-desktop-note',label),el('span','discovery-mobile-label','Staff'));
   }else badge.textContent=label;
-  cat.append(badge);
+  text.append(badge);
  }
  const demo=!options.story&&(p.is_demo||p.is_example)?t(p.is_demo?'phaseDemoShop':'phaseDemo'):'';
  const reference=p.shop_id&&p.reference_photo?(I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지'):'';

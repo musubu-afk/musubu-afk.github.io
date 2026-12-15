@@ -33,7 +33,7 @@ import {createClock,nextSameRoute,rideWord,routeShape} from './journey-time.js?v
 import {loadBusGtfs,busStopChoices} from './bus-gtfs.js?v=final1';
 import {loadHistoricalStops,historicalStops} from './bus-reference.js?v=final1';
 import {createRouteCache,routeKey} from './route-cache.js?v=opt5-ni1';
-import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=u1';
+import {placeKind,kindIcon,uiIcon,dropdownPlace} from './place-dropdown.js?v=category2';
 import {modeStrip} from './mode-strip.js?v=u11';
 import {locateCautions} from './bike-segments.js?v=u23';
 import {verifiedPortNear,portsNear,noticesNear,compoundBikePlan,loadBikePorts,GRADE_LABEL} from './bike-ports.js?v=u13';

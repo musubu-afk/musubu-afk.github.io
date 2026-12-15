@@ -28,3 +28,15 @@ body>.r42-full #storyMap{height:100%!important;min-height:0!important;width:100%
 @media(max-height:500px){.r42-full .r42-selection{left:12px;right:70px;bottom:26px;max-height:125px}.r42-full .r42-help{display:none}.r42-full .r42-selection>p:not(#selectedAddress){display:none}}
 
 .r42-map .r42-selected-pin span{width:28px;height:28px;box-sizing:border-box;margin:6px auto 0;border-width:2px;box-shadow:0 2px 5px #173b4140}
+
+/* Keep facts and their sources next to the fields they can populate. */
+#visitEntry{min-width:0;overflow-wrap:anywhere;margin:14px 0;padding:12px;border:1px solid #cbded2;border-radius:14px}
+#visitEntry summary{cursor:pointer;font-size:.96rem;color:#214f3e;font-weight:700}
+#visitEntry>p,.visit-candidates,.visit-candidates summary{font-size:.86rem;line-height:1.5;margin:8px 0;color:#456252}
+.visit-candidates a{display:inline-block;color:#20664b;margin:4px 0}
+#visitEntry button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:10px;border:none;border-radius:10px;background:#edf5ee;color:#1e4536;padding:10px 12px;margin:6px 0;text-align:start;white-space:normal;font:inherit;font-size:.88rem;line-height:1.45;cursor:pointer}
+#visitEntry button strong{display:block;font-size:.8rem;color:#486755}
+#visitEntry button b{flex:none;color:#145b40}
+#visitEntry>button{background:#245e45;color:white;justify-content:center;margin-top:14px;font-weight:700}
+#visitEntry>button[hidden]{display:none}
+#visitEntry button:focus-visible{outline:3px solid #4d8874;outline-offset:2px}

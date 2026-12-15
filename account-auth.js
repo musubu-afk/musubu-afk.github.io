@@ -86,17 +86,22 @@ async function verifyEmail(mode,email,token,expected){
  return verified;
 }
 const hasGoogle=identity=>identity?.identities?.some(candidate=>candidate.provider==='google')===true;
-async function google(mode,rewardId){
+async function google(mode,rewardId,expectedId){
+ if(!['login','link'].includes(mode)||expectedId!==account?.id)throw authError();
  if(!(await policy()).google)throw authError();
- const identity=mode==='link'?await ensure():await user();
- if(mode==='link'&&(!identity.is_anonymous||hasGoogle(identity)))throw authError();
- const state={mode,userId:identity?.id,rewardId:mode==='link'?rewardId:null,lang:window.MUSUBU_I18N.lang,region:window.MUSUBU_REGION.current};
+ // Never create a replacement guest after a session expires.
+ const identity=await user();
+ if(identity?.id!==expectedId||account?.id!==expectedId||hasGoogle(identity))throw authError();
+ if(mode==='link'&&(!identity?.id||(!identity.is_anonymous&&currentPolicy.kind!=='email')))throw authError();
+ if(mode==='login'&&identity&&!identity.is_anonymous)throw authError();
+ const state={mode,started:Date.now(),userId:identity?.id,rewardId:mode==='link'?rewardId:null,lang:window.MUSUBU_I18N.lang,region:window.MUSUBU_REGION.current};
  sessionStorage.setItem(intentKey,JSON.stringify(state));
- const options={redirectTo:location.origin+'/index.html',scopes:'openid email',skipBrowserRedirect:true};
+ const options={redirectTo:location.origin+'/index.html',scopes:'openid email',skipBrowserRedirect:true,queryParams:{prompt:'select_account'}};
  try{
   const result=mode==='link'?await db.auth.linkIdentity({provider:'google',options}):
-   await db.auth.signInWithOAuth({provider:'google',options:{...options,queryParams:{prompt:'select_account'}}});
+   await db.auth.signInWithOAuth({provider:'google',options});
   if(result.error||!result.data.url)throw result.error||authError();
+  if(account?.id!==expectedId)throw authError();
   location.assign(result.data.url);
  }catch(error){
   sessionStorage.removeItem(intentKey);
@@ -122,8 +127,9 @@ async function finishOAuth(){
  let outcome='accountOAuthFailed';
  try{
   const result=await user();
-  if(callbackError==='identity_already_exists')outcome='accountConflict';
-  else if(!callbackError&&result&&!result.is_anonymous&&hasGoogle(result)&&(intent.mode!=='link'||result.id===intent.userId)){
+  if(!['login','link'].includes(intent.mode)||!Number.isFinite(intent.started)||intent.started>Date.now()||Date.now()-intent.started>900000)throw authError();
+  if(['identity_already_exists','email_exists','user_already_exists'].includes(callbackError))outcome='accountConflict';
+  else if(!callbackError&&result?.id&&!result.is_anonymous&&hasGoogle(result)&&(intent.mode!=='link'||result.id===intent.userId)){
    outcome=intent.mode==='link'?'accountLinked':'accountRestored';
   }
  }catch{}

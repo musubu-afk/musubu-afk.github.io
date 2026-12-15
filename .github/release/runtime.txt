@@ -262,5 +262,6 @@ visit/interface.js
 visit/labels.js
 visit/parking.js
 visit/planning.js
+visit/registration.js
 visit/visit.css
 visit/weather.js

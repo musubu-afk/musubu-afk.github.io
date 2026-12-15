@@ -12,3 +12,4 @@
 - db7c6c6b0d6608468c7f3e5639c1aa9571d83209 이후 course/features-ui.js·interface.js 및 p07b-check.mjs. rAF 4.2초, 최대 8개 후보, 일별 지역 기록과 제외, 고정 포인터, 당첨·상세·길찾기. 320/1280 회전 실측. 미리보기에서도 제한 장소 제외하도록 liveRows 적용. 이전 메뉴 API는 보존하고 travelMenu 사용.
 - fb79b5b297249ba069e910d5cd1e54da225a9436 이후 편집기·목록·기기 로컬 설명(storage.js 선택 필드), 일자 삭제 확인, 장소 필터와 당첨 일정/DAY 선택 추가. 기존 코스 단위 134/134, integration-main 7/7. 공개 추천은 아직 미연결.
 - b2b1c4419c6bed1dd91177fd267edc6b48b221eb 이후 Draft https://github.com/musubu-afk/musubu-afk.github.io/pull/86. 새로 확인한 claude/phase07a-photos #85 OPEN, proposals/PHASE07-HANDOFF.md 확인. runtime.txt가 겹쳐 무무·배경을 features-ui.js에 내장하고 허용 목록을 기준과 동일하게 복원. index.html 보류 유지. 공통 변경 없음.
+- e47c2d6914dfc489ac73444a881077dcb1634494 이후 공개 추천 필터·상세 지도·복사 확인 및 공개 파일 필드 제한. 당첨 카드는 일정과 DAY를 바로 선택. course/community.js, features-ui.js, interface.js, course/proposals/sharing.{mjs,sql} (오프라인 제안, ROLLBACK), tests/p07b.test.mjs. 138/138 단위 통과. 실제 공개·소유권 서버 검증과 DB 적용은 비활성. 기존 브라우저 228/228 통과.

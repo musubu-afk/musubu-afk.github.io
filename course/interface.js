@@ -258,7 +258,7 @@ export function mountCoursePlanner(root, options = {}) {
     Object.assign(state,{stage:2,view:'setup'});
     go('recommend');
   }
-  const features = createFeatures({h, L, suggest, forecastText, state, ctx, root, options, nameOf, render: () => render(), go, startPlan, planScreen,
+  const features = createFeatures({h, L, suggest, forecastText, state, ctx, root, mapHost, options, nameOf, render: () => render(), go, startPlan, planScreen,
     resume(p) {
       if (p !== state.plan || p.region !== state.form.region) openPlan(p);
       else { state.view='result'; state.screen=planScreen(p); render(); }
@@ -290,6 +290,7 @@ export function mountCoursePlanner(root, options = {}) {
     const sideTop = !['recommend','walk','custom'].includes(screen) ? null : screen === 'walk' ? (!hasPlan || state.view === 'setup' ? features.walkForm() : [conditionsBar(), features.walkCard()])
       : screen === 'custom' ? (!hasPlan ? features.customForm() : conditionsBar())
         : !hasPlan || state.view === 'setup' ? setupCard() : conditionsBar();
+    state.publicPins=null;
     const body = screen === 'hub' ? features.hub() : screen === 'roulette' ? features.rouletteScreen()
       : screen === 'community' ? features.communityScreen()
         : h('div', {class: 'cp-layout' + (hasPlan ? ' has-plan' : '')},
@@ -815,9 +816,11 @@ export function mountCoursePlanner(root, options = {}) {
   // A host map (existing map object, injected) gets the pins; otherwise a schematic layout with no
   // basemap and no lines between stops (never a fake route).
   function syncMap() {
-    const pins = mapPins(), onSelect = uid => { state.day = pins.find(p=>p.uid===uid)?.day ?? state.day; state.selected = uid; state.tab = 'plan'; state.open.add(uid); render(); root.querySelector('.cp-visit.sel')?.scrollIntoView({block:'nearest'}); };
+    const pins = state.publicPins || mapPins(), onSelect = uid => {
+      if(state.publicPins) { features.openDetail(uid); return; }
+      state.day = pins.find(p=>p.uid===uid)?.day ?? state.day; state.selected = uid; state.tab = 'plan'; state.open.add(uid); render(); root.querySelector('.cp-visit.sel')?.scrollIntoView({block:'nearest'}); };
     // Lines only for legs with real route geometry (none today: see integration/leaflet-map.js).
-    if (mapApi) { mapApi.update?.({pins, selected: state.selected, onSelect, region: state.plan?.region, lines: routeLines(state.it)}); return; }
+    if (mapApi) { mapApi.update?.({pins, selected: state.publicPins?null:state.selected, onSelect, region: state.publicPins?state.form.region:state.plan?.region, lines: state.publicPins?[]:routeLines(state.it)}); return; }
     mapHost.replaceChildren();
     mapHost.setAttribute('role', 'group'); mapHost.setAttribute('aria-label', L().mapSchematic);
     if (!pins.length) { mapHost.append(h('p', {class: 'cp-empty', text: L().noPins})); return; }

@@ -668,7 +668,7 @@
 .cp-dial .cp-wheel-box{width:100%;background:#155639;box-shadow:0 0 0 5px #c4e2ce,0 12px 20px #133a2426}
 .cp-dial .cp-seg-0{fill:#ffdb87}.cp-dial .cp-seg-1{fill:#ffb5a9}.cp-dial .cp-seg-2{fill:#accafa}
 .cp-dial .cp-seg-3{fill:#a4dfb3}.cp-dial .cp-seg-4{fill:#d6b5fa}.cp-dial .cp-seg-5{fill:#ff9d9f}
-.cp-dial .cp-seg-text{fill:#263b34;stroke:none;font-size:11px;font-weight:700}
+.cp-dial .cp-seg-text{fill:#004820;stroke:none;font:bold 48px Arial,sans-serif;transform-origin:0 0;transform:rotate(var(--cp-upright))}
 .cp-dial .cp-pointer{fill:white;stroke:#165c42;stroke-width:2}
 .course-planner .cp-dial .cp-spin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32%;aspect-ratio:1;min-width:0;border-radius:50%;padding:5px;background:white;color:var(--cp-green);font-size:14px;box-shadow:0 4px 10px #173c3450;opacity:1}
 .cp-dial .cp-spin:before{content:'▶';display:block}
@@ -920,10 +920,12 @@
 
 /* Keep the disc within the viewport even while its SVG rotates. */
 .cp-wheel-wrap{grid-template-columns:minmax(0,1fr);min-width:0}
-.cp-roulette .cp-dial{min-width:0;max-width:100%;margin:20% auto 9%}
+.cp-roulette .cp-dial{min-width:0;max-width:100%;margin:clamp(32px,7vh,60px) auto 0}
 .cp-dial .cp-wheel{overflow:visible}
 .cp-dial .cp-wheel-g{transform-box:view-box}
 .cp-dial .cp-spin:before{content:none}
+.cp-dial .cp-spin .cp-mumu>span{animation:none}
+.wheel-spin .cp-live{margin:12px auto;width:min(95%,470px);padding:16px 8px}
 .cp-dial .cp-spin .cp-mumu{top:0;bottom:auto;width:142%;right:-21%}
 .cp-roulette.wheel-spin{min-height:clamp(580px,165vw,860px);background:linear-gradient(#eefaff,#fff 38%,#ecfbff 86%,#cbf3a2)}
 .cp-timeline .cp-pause{padding-left:56px}

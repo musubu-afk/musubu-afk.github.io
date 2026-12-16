@@ -28,6 +28,8 @@
   'e52f94c9-6f37-4873-96d7-b47dc01986c9':{ja:{name:['星乃珈琲店',O],reason:'星乃珈琲店、雰囲気のいいカフェ。'},en:{name:['Hoshino Coffee',O],reason:'Hoshino Coffee — a café with a nice atmosphere.'}},
   // Written in Japanese by its author. 博多一幸舎 is the chain's name (ikkousha.com); ko/en are MUSUBU readings.
   '73c792f6-8c34-4d69-9349-f9bef42413a6':{ko:{name:['하카타 잇코샤',R],reason:'회전율이 좋아서 부담 없이 맛있는 돈코츠 라멘을 먹을 수 있어요. 돈코츠 라멘 말고도 시오 돈코츠 라멘이나 한입 교자 같은 단품 메뉴도 많아요🍜'},en:{name:['Hakata Ikkousha',R],reason:'Quick turnover, so you can casually enjoy a tasty tonkotsu ramen. Besides tonkotsu there are plenty of extras such as salt tonkotsu ramen and bite-size gyoza 🍜'}},
+  // 肉ちゃんうどん 博多駅南店: the sign on the registered photo and Japanese restaurant listings.
+  '7be6eb2a-dcdb-4cd1-bf0b-856baaff2fa6':{ja:{name:['肉ちゃんうどん 博多駅南店',O],reason:'北九州・小倉の郷土料理「小倉肉うどん（どきどきうどん）」の専門店です。濃いしょうゆベースのつゆに、大きめの角切りにした国産牛（ほほ肉やすじ肉など）をたっぷりのせ、お好みで刻みしょうがを加えて、ピリッとさっぱり味わうのが特徴です。'},en:{name:['Nikuchan Udon, Hakata-eki Minami',R],reason:'A specialist in Kokura-style beef udon (“dokidoki udon”), a local dish of the Kokura area in Kitakyushu. A rich soy-based broth is piled with large cubes of Japanese beef (cheek, tendon and more), and you can add chopped ginger to taste for a sharp, clean finish.'}},
   // The row is named only “이자카야” (izakaya): a common noun, translated as such; the shop itself is unidentified.
   'd681ab9c-2adf-481b-a2b2-6c33a7fa7685':{ja:{name:['居酒屋',T],reason:'史上最高においしいお店です。絶対また行きます！！'},en:{name:['Izakaya',T],reason:'The best food spot ever — I am definitely going back!!'}},
   // Konyang University (건양대학교) campus building; no Japanese or English building name is published.
@@ -41,6 +43,32 @@
   'd6d73807-2a85-43d4-b148-72ad484f0d36':{en:{name:['Gaetaesa Temple',T],reason:'Built by Wang Geon, founder of Goryeo, to mark the defeat of Later Baekje and the unification of the Later Three Kingdoms. Its name carries the wish to end war and open an age of peace.'}},
   'ae611a9c-ec22-4fd6-8d3d-5e89fe473b58':{en:{name:['Ssanggyesa Temple (Nonsan)',T],reason:'A temple at the foot of Bulmyeongsan in the Daedunsan range. Its main hall, Daeungjeon, is a designated Treasure, famous for its ornate flower-lattice doors.'}}
  };
+ // Texts that exist only in a community edit (place_edits), keyed by the exact edited text: a later edit with other
+ // words no longer matches and is shown as written, never with an outdated translation.
+ const editedText={
+  'd681ab9c-2adf-481b-a2b2-6c33a7fa7685':{name:{'이자카야 - Enya':{ja:['居酒屋 Enya',T],en:['Izakaya Enya',T]}}}
+ };
+ // MUSUBU translations of the visitor reviews registered so far, keyed by the exact review text (closing
+ // punctuation ignored). Display only: review_text, rating, author and date stay as they are in the database.
+ const reviewText={
+  '좋아요':{ja:'いいですね。',en:'Nice.'},
+  '좋습니다':{ja:'よかったです。',en:'It was good.'},
+  '존맛':{ja:'めちゃくちゃおいしい！',en:'Insanely good!'},
+  '맛집':{ja:'ごはんがおいしいです。',en:'Great food.'},
+  'Good':{ko:'좋아요',ja:'よかったです。'},
+  '관광목적으로 좋네요':{ja:'観光で訪れるのにいいですね。',en:'Good for sightseeing.'},
+  '출렁다리는 저녁엔 입장 못하네요.. 시간 확인 바랍니다':{ja:'吊り橋は、夜は入れないんですね…。時間を確認してください。',en:'You cannot enter the suspension bridge in the evening… Please check the hours.'},
+  '포켓몬센터 방문했습니다':{ja:'ポケモンセンターに行ってきました。',en:'I visited the Pokémon Center.'},
+  '돈코츠 라멘 맛있었습니다':{ja:'豚骨ラーメン、おいしかったです！',en:'The tonkotsu ramen was delicious!'},
+  '[실시간 검증 1790664403520] A 브라우저에서 등록한 발표 테스트 후기입니다':{ja:'［リアルタイム検証 1790664403520］ブラウザAから登録した発表用テストのクチコミです。',en:'[Live check 1790664403520] A presentation test review posted from browser A.'},
+  '[실시간 검증 1790664403520] 모바일 B 세션에서 등록한 두 번째 테스트 후기입니다':{ja:'［リアルタイム検証 1790664403520］モバイルBのセッションから登録した2件目のテスト用クチコミです。',en:'[Live check 1790664403520] The second test review, posted from mobile session B.'},
+  '[다국어 검증 1790728458741] 한국어로 남긴 후기 원문입니다':{ja:'［多言語検証 1790728458741］韓国語で書いたクチコミの原文です。',en:'[Language check 1790728458741] An original review written in Korean.'},
+  '[多言語テスト 1790728458741] 日本語で書いたクチコミです':{ko:'[다국어 테스트 1790728458741] 일본어로 쓴 후기입니다.',en:'[Language test 1790728458741] A review written in Japanese.'},
+  '[기능 검증 2026-10-29] 가상 숙박시설의 후기 저장·실시간 반영 테스트입니다. 실제 숙박 후기가 아닙니다':{ja:'［機能検証 2026-10-29］架空の宿泊施設で、クチコミの保存とリアルタイム反映を確認するテストです。実際の宿泊の感想ではありません。',en:'[Feature check 2026-10-29] A test of saving and live updates for a fictional stay. Not a real guest review.'}
+ };
+ const bare=s=>String(s||'').normalize('NFC').trim().replace(/[\s.!。！~]+$/u,'');
+ const reviews=new Map(Object.entries(reviewText).map(([k,v])=>[bare(k),v]));
+ const review=(text,lang)=>reviews.get(bare(text))?.[lang]||null;
  const isHidden=p=>!!p&&hidden.some(h=>h.id===p.id&&h.region===p.region);
  // The Yufuin festival banner (travel-banners.js) stays in the data; the Fukuoka home page does not show it.
  const hiddenBanners=[{id:'yufuin',region:'fukuoka'}];
@@ -67,6 +95,20 @@
   return kept;
  }
  // What a translated field rests on, for the small note under a title or description.
- const basis=(p,lang,key)=>p?.translations?.[lang]?.musubu_basis?.[key]||null;
- window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden,showBanner,basis});
+ // A community edit (p.wiki) replaces the registered text. A field the edit left as it was keeps its translation,
+ // an edited text uses its own entry above, and anything else has none.
+ const same=(p,key)=>!p.wiki||String(p.wiki[key]||'').trim()===String(p[key]||'').trim();
+ const editedEntry=(p,lang,key)=>editedText[p.id]?.[key]?.[String(p.wiki?.[key]||'').trim()]?.[lang]||null;
+ const basis=(p,lang,key)=>!p?null:same(p,key)?p.translations?.[lang]?.musubu_basis?.[key]||null:editedEntry(p,lang,key)?.[1]||null;
+ // The fields explore.js view() shows instead of the edited text, in the page language.
+ function edited(p,lang){
+  const out={};if(!p?.wiki)return out;
+  for(const key of ['name','reason','tip']){
+   if(!String(p.wiki[key]||'').trim())continue;
+   const text=same(p,key)?p.translations?.[lang]?.[key]:editedEntry(p,lang,key)?.[0];
+   if(text)out[key]=text;
+  }
+  return out;
+ }
+ window.MUSUBU_PLACE_SCOPE=Object.freeze({apply,isHidden,showBanner,basis,edited,review});
 })();

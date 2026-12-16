@@ -91,8 +91,26 @@ function attachTranslation({text,source,target=I.lang,body,foot,key}){
  }).catch(()=>{capabilities.delete(pair);unsupported();});
  return controls;
 }
+// A review MUSUBU has translated (place-scope.js) opens in the page language; the original stays one tap away.
+function savedTranslation(text,source,body,foot){
+ const target=I.lang,result=source===target?null:window.MUSUBU_PLACE_SCOPE?.review?.(text,target);
+ if(!result)return null;
+ const controls=make('div','review-translation'),note=make('small','',label('MUSUBU 번역','MUSUBU による翻訳','Translated by MUSUBU'));
+ controls.dataset.source=source;controls.dataset.target=target;
+ let original=false;
+ const paint=()=>{
+  body.textContent=original?text:result;body.lang=original?source:target;
+  toggle.textContent=original?label('번역 보기','翻訳を見る','Show translation'):label('원문 보기','原文を見る','Show original');
+  toggle.setAttribute('aria-pressed',String(original));
+ };
+ const toggle=button('',()=>{original=!original;paint();});
+ paint();controls.append(note,toggle);foot.append(controls);
+ return controls;
+}
 function translationControls(row,kind,body,foot){
  const text=row.review_text;
+ const saved=savedTranslation(text,sourceLanguage(text||'',row.language),body,foot);
+ if(saved)return saved;
  return attachTranslation({text,source:sourceLanguage(text||'',row.language),body,foot,key:JSON.stringify([kind,row.id,sourceLanguage(text||'',row.language),I.lang])});
 }
 const key='musubu.review.credential.v1';

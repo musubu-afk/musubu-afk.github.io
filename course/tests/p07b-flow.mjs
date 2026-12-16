@@ -71,7 +71,7 @@ try {
   });
   assert.equal(await p.evaluate(()=>MUSUBU_COURSE_PREVIEW.planner.state.roulette.pool.length),1);
   await click('.cp-start-spin');
-  assert.ok(await p.isDisabled('.cp-win .cp-win-btns .cp-link'));
+  assert.ok(await p.isDisabled('.cp-win .cp-again'));
   await p.evaluate(()=>{const {places,planner}=MUSUBU_COURSE_PREVIEW;places.length=0;planner.refreshPlaces();});
   assert.equal(await p.locator('.cp-seg,.cp-win').count(),0);
   assert.deepEqual(errors,[]);

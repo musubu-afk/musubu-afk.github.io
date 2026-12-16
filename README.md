@@ -253,6 +253,12 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 여행 코스 홈(입체 무무·메뉴 그림)과 코스 추천·사용자 추천·돌림판·나만의 여행코스 4개 화면을 개편했다. 그림은 `course/art/`, 화면은 `course/features-ui.js`·`interface.js`·`course.css`다.
 - 홈 테마는 실제 등록 장소로만 만든다. 사용자 추천은 공개 데이터가 없어 빈 상태이며, 일정은 기기에만 저장한다. 자세한 내용은 [PHASE07-B-HANDOFF](proposals/PHASE07-B-HANDOFF.md).
 
+### 모바일 사용성 보완 (2026-12-16, p09)
+
+- 여행 코스의 머리글은 페이지 머리글(`.browse-title`) 하나다. 제목(「여행 코스 - 코스 추천」)·뒤로가기·프로필을 `course/integration/main.js`가 `window.MUSUBU_COURSE_NAV`와 `musubu:course-nav`로 알려 주고 `browse-ui.js`가 그린다. 뒤로가기는 결과 → 조건 → 코스 홈 → 사이트 홈 순으로 한 단계씩 간다. 「내 코스」 버튼은 없애고 저장 목록은 「나만의 여행코스」에서 연다.
+- 코스 홈은 「이런 여행은 어때요?」에서 끝난다(지역 관광지 목록·추천 장소 숨김). 돌림판 결과는 담기·상세보기·다시 돌리기 세 버튼이며, 확인되지 않은 정보는 상세 화면에서만 안내한다.
+- 목록 화면(모바일): 카테고리는 제목 바로 아래, 필터는 한 줄(넘치면 옆으로 넘김), 신규 장소의 날짜 표시는 없다. 테스트 `tests/p09-course-header.test.mjs`. DB·RLS·Storage·Edge 변경 없음.
+
 ### 테스트와 배포
 
 1. `node --test tests/*.test.mjs routes/*.test.mjs`로 자동 테스트를 실행한다.

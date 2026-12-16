@@ -1,11 +1,11 @@
 // Planner: user conditions → a plan (inputs only). Times are computed by itinerary.js.
-import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js?v=p07f';
-import {orderStops, splitDays} from './optimizer.js?v=p07f';
-import {emptyPlan, uid, itemsByDay} from './itinerary.js?v=p07f';
-import {buildRegistry} from './places.js?v=p07f';
-import {solarTimes} from './solar.js?v=p07f';
-import {parseClock, isDate, DAY, ZONES, addDays, dayState} from './constraints.js?v=p07f';
-import {anchors} from './data/anchors.js?v=p07f';
+import {TRIP_TYPES, STYLES, targetCount, recommend, modesFor} from './recommendations.js?v=p09';
+import {orderStops, splitDays} from './optimizer.js?v=p09';
+import {emptyPlan, uid, itemsByDay} from './itinerary.js?v=p09';
+import {buildRegistry} from './places.js?v=p09';
+import {solarTimes} from './solar.js?v=p09';
+import {parseClock, isDate, DAY, ZONES, addDays, dayState} from './constraints.js?v=p09';
+import {anchors} from './data/anchors.js?v=p09';
 
 // Context over the live place list. `source` is the array of place rows or a function returning it
 // (window.MUSUBU_EXPLORE.places in production, the snapshot only in the dev preview and tests).

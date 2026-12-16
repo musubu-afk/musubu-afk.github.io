@@ -167,7 +167,7 @@ for (const [label, width, height, mobile] of VIEWPORTS) {
   await p.focus('.cp-start-spin'); await p.keyboard.press('Enter');
   await p.waitForSelector('.cp-win h3');
   check(`${label}: wheel spins from the keyboard (reduced motion: no animation)`, /정해졌어요/.test(await p.textContent('.cp-win h3')));
-  check(`${label}: wheel result is a registered place`, (await p.locator('.cp-win .cp-tag').count()) >= 2);
+  check(`${label}: wheel result is a registered place`, (await p.locator('.cp-win .cp-tags .cp-category').count()) === 1 && (await p.locator('.cp-win button').count()) === 3);
   await shot('12-wheel');
   await p.click('.cp-win .cp-primary');
   await p.click('.cp-add-spot');

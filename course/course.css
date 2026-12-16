@@ -961,7 +961,6 @@
 .cp-reader .cp-ccard-stops li{position:relative}
 .cp-reader .cp-ccard-stops li:before{content:'';position:absolute;left:-8px;top:45%;border:3px solid #008136;background:white;border-radius:50%;width:9px;height:9px}
 .cp-import .cp-win-btns .cp-primary{order:-1;flex-basis:100%}
-.cp-win .cp-win-btns .cp-link:first-child{border:1px solid green;color:#00682d;border-radius:32px;text-decoration:none;font-size:18px;flex-basis:100%;padding:12px}
 .cp-win .cp-win-btns{gap:10px}
 @media(max-width:480px){
  .cp-guide.cp-welcome .cp-mumu{bottom:0}
@@ -982,3 +981,22 @@
 .cp-timeline .cp-visit-name{overflow-wrap:anywhere;line-height:1.3}
 .cp-timeline .cp-visit-head .cp-tags{gap:2px 8px}
 .cp-pause-main .cp-edit{gap:6px}
+
+/* p09 — one page header (title · back · profile), equal start fields, three result buttons. */
+#courseScreen{scroll-margin-top:200px}
+.browse-title>.cp-profile{display:grid;place-items:center;box-sizing:border-box;margin-left:auto;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:9px;border:1.5px solid #096638;border-radius:50%;background:#fff;color:#096638;cursor:pointer}
+body:not([data-browse-view=course]) .browse-title>.cp-profile{display:none}
+.cp-pin-icon{width:18px;height:18px;flex:none;color:#429827}
+.course-planner .cp-ghost:has(>.cp-pin-icon){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.cp-setup .cp-depart{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cp-setup .cp-depart>div{display:grid;gap:8px;align-content:start;min-width:0}
+.cp-setup .cp-depart .cp-field{margin:0;align-content:start}
+.course-planner .cp-setup .cp-depart :is(select,input){box-sizing:border-box;width:100%;min-width:0;height:48px;min-height:48px;margin:0;padding:0 6px 0 10px;font-size:16px;letter-spacing:-.04em;line-height:normal;text-align:left}
+.cp-setup .cp-depart input::-webkit-date-and-time-value{text-align:left;margin:0}
+.course-planner .cp-setup .cp-depart .cp-ghost{box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:6px 8px;font-size:15px}
+.cp-trip-row:not(:has(>:nth-child(3))){grid-template-columns:repeat(2,minmax(0,1fr))}
+.course-planner .cp-win-three{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px}
+.course-planner .cp-win-three button{width:100%;min-height:50px;border-radius:999px;font-size:17px;font-weight:800;margin:0}
+.course-planner .cp-win-three .cp-ghost{background:#fff;border:1px solid #cfe0d6;color:#14392b}
+.course-planner .cp-win-three .cp-again{border:1.5px solid #00682d;color:#00682d}
+.wheel-result .cp-win .cp-tags{margin:0 0 6px}

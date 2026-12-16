@@ -2,7 +2,7 @@
 // rows) into course candidates. No place list or UUID is hard-coded: a place registered and approved
 // tomorrow appears here with no code change. Supplement data (course/data/supplement.js) only enriches
 // places it knows; everything else falls back to what the row itself says.
-import {visitInfo, metres} from './visit-adapter.js?v=p07f';
+import {visitInfo, metres} from './visit-adapter.js?v=p09';
 
 // Rows that are never course stops.
 const HIDDEN_STATUS = ['pending', 'rejected', 'deleted', 'hidden', 'archived', 'draft'];

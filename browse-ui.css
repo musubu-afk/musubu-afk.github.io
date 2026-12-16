@@ -9,3 +9,8 @@
 .browse-qr{text-align:center}
 /* PHASE 04-C: 여행 코스 (course/course.css styles the planner itself). */
 .course-screen{display:none;padding:8px 24px 24px}body[data-browse-view=course] .course-screen{display:block}body[data-browse-view=course] .main,body[data-browse-view=course] #browseRegister{display:none!important}#courseScreen .cp-head-l{display:none}#courseScreen .cp-head{background:none;color:inherit;padding:0 0 8px;border-radius:0;justify-content:flex-end}#courseScreen .cp-head .cp-ghost{background:#fff;border:1px solid #cfe0d6;color:#215542}@media(max-width:600px){.course-screen{padding:6px 12px 18px}}
+
+/* p09: one header line with the profile under the language menu. */
+body[data-browse-view=course] .browse-title{align-items:center}
+body[data-browse-view=course] .browse-title h1{line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+@media(max-width:600px){body[data-browse-view=course] .browse-title h1{font-size:clamp(17px,5vw,20px)}}

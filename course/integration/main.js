@@ -7,11 +7,11 @@
 //   weather  visit/weather.js forecast() for the region centre (Asia/Tokyo, Asia/Seoul), once per region
 //   location routes/location.js geoOptions + fix(), only when the visitor presses 현재 위치
 // No snapshot, no test data, no merchants (none are approved), no community posts, no DB writes.
-import {mountCoursePlanner} from '../interface.js?v=p07f';
-import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p07f';
-import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p07f';
-import {fromVisitForecast, weatherLookup} from '../weather.js?v=p07f';
-import {labels} from '../labels.js?v=p07f';
+import {mountCoursePlanner} from '../interface.js?v=p09';
+import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p09';
+import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p09';
+import {fromVisitForecast, weatherLookup} from '../weather.js?v=p09';
+import {labels} from '../labels.js?v=p09';
 import {createCourseRoutes} from '../../routes/course-service.js';
 import {geoOptions, fix} from '../../routes/location.js';
 import {forecast} from '../../visit/weather.js';
@@ -29,7 +29,7 @@ let planner = null, root = null, entered = false, loading = false;
 function css() {
   if (doc.querySelector('link[data-course-css]')) return;
   const link = doc.createElement('link');
-  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p07f', import.meta.url).href; link.dataset.courseCss = '';
+  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p09', import.meta.url).href; link.dataset.courseCss = '';
   const st = doc.createElement('style');
   st.dataset.courseCss = '';
   st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}' +
@@ -65,6 +65,20 @@ function marker(pin, selected) {
   b.className = 'cp-lm-num'; b.textContent = pin.label; el.append(b);
   el.title = pin.label + ' ' + (pin.name || '');
   return el;
+}
+
+// The profile button sits at the right end of the page header on every course screen (course.css hides it elsewhere).
+function profile(fresh = false) {
+  const bar = doc.querySelector('.browse-title'), old = bar?.querySelector('.cp-profile');
+  if (!bar || !planner || (old && !fresh)) return;
+  const button = planner.profile();
+  if (!button) return;
+  if (old) old.replaceWith(button); else bar.append(button);
+}
+function announce() {
+  if (!planner) return;
+  profile();
+  doc.dispatchEvent(new Event('musubu:course-nav'));
 }
 
 function mount() {
@@ -106,11 +120,14 @@ function mount() {
     },
     lang: lang(), region: r, restoreDraft: true
   });
-  planner = mountCoursePlanner(root, {...options, ensureWeather:askWeather});
+  planner = mountCoursePlanner(root, {...options, ensureWeather:askWeather, hostHeader: true, onScreen: announce});
   connectHost(planner);
+  // browse-ui.js draws one header for the page and the course: this title, one step back, the profile.
+  window.MUSUBU_COURSE_NAV = {title: () => planner.title(), back: () => planner.back()};
+  announce();
   // Names come from the page language: re-read them after the planner switched its labels.
-  doc.addEventListener('musubu:account-change',()=>planner?.refreshAccount());
-  doc.addEventListener('musubu:languagechange', () => planner?.refreshPlaces());
+  doc.addEventListener('musubu:account-change',()=>profile(true));
+  doc.addEventListener('musubu:languagechange', () => { planner?.refreshPlaces(); profile(true); });
 }
 
 // Re-entry: one load() so a place approved or withdrawn since the last visit shows; the planner follows

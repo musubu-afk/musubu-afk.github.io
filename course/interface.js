@@ -3,22 +3,22 @@
 //
 // Layout: A conditions (core first, details folded) → B result summary (status, stats, order, issues)
 // → tabs 일정 / 지도 / 비용 (all shown side by side on wide screens) → C editing with an impact notice.
-import {labels, duration, LANGS} from './labels.js?v=p07f';
-import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p07f';
+import {labels, duration, LANGS} from './labels.js?v=p09';
+import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner.js?v=p09';
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
-  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p07f';
-import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js?v=p07f';
-import {createFeatures} from './features-ui.js?v=p07f';
-import {createVisitedStore} from './roulette.js?v=p07f';
-import {routeLines} from './integration/leaflet-map.js?v=p07f';
-import {computeBudget, formatMoney} from './budget.js?v=p07f';
-import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p07f';
-import {merchantsNear} from './merchants.js?v=p07f';
-import {suggestFixes, previewFix} from './fixes.js?v=p07f';
-import {weatherAdvice} from './weather.js?v=p07f';
-import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js?v=p07f';
-import {ZONES, parseClock, clock, toLocal, DAY} from './constraints.js?v=p07f';
-import {explainSelection, packReasons, unpackReasons} from './reasons.js?v=p07f';
+  setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p09';
+import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js?v=p09';
+import {placePin, createFeatures} from './features-ui.js?v=p09';
+import {createVisitedStore} from './roulette.js?v=p09';
+import {routeLines} from './integration/leaflet-map.js?v=p09';
+import {computeBudget, formatMoney} from './budget.js?v=p09';
+import {createStore, exportJson, importJson, missingPlaces} from './storage.js?v=p09';
+import {merchantsNear} from './merchants.js?v=p09';
+import {suggestFixes, previewFix} from './fixes.js?v=p09';
+import {weatherAdvice} from './weather.js?v=p09';
+import {modesFor, PURPOSES, TRIP_TYPES, STYLES} from './recommendations.js?v=p09';
+import {ZONES, parseClock, clock, toLocal, DAY} from './constraints.js?v=p09';
+import {explainSelection, packReasons, unpackReasons} from './reasons.js?v=p09';
 
 const LOCALE = {ko: 'ko-KR', ja: 'ja-JP', en: 'en-US'};
 const MODE_ICON = {transit: '🚌', car: '🚗', walk: '🚶', bike: '🚲'};
@@ -320,7 +320,7 @@ export function mountCoursePlanner(root, options = {}) {
               h('section', {class: 'cp-panel cp-panel-map' + (state.tab === 'map' ? ' on' : ''), id: 'cp-p-map', role: 'tabpanel', 'aria-labelledby': 'cp-t-map'}, mapPanel()),
               h('section', {class: 'cp-panel cp-panel-cost' + (state.tab === 'cost' ? ' on' : ''), id: 'cp-p-cost', role: 'tabpanel', 'aria-labelledby': 'cp-t-cost'}, costPanel()))) : null, hasPlan ? sideTop : null);
     root.replaceChildren(...[
-      h('header', {class: 'cp-head'},
+      options.hostHeader ? null : h('header', {class: 'cp-head'},
         h('div', {class: 'cp-head-l'}, h('span', {class: 'cp-brand', text: 'MUSUBU'}),
           h('h1', {text: state.lang==='en'?'Plan a trip course':Lx.title})),
         h('div', {class: 'cp-head-r'}, features.profile(),
@@ -343,6 +343,7 @@ export function mountCoursePlanner(root, options = {}) {
     if (typeof window !== 'undefined') window.scrollTo(0, scrollY);
     syncMap();
     if (state.dialog || state.detail) root.querySelector('.cp-dialog [data-autofocus]')?.focus();
+    options.onScreen?.();
   }
 
   // ---------- A. conditions ----------
@@ -370,8 +371,9 @@ export function mountCoursePlanner(root, options = {}) {
       features.step(3,Lx.mode,chips(Lx.mode,['transit','walk','car','bike'].filter(m=>modesFor(f.region).includes(m)),f.mode,v=>setForm({mode:v}),{text:v=>MODE_ICON[v]+' '+Lx[v]})),
       h('div',{class:'cp-more'},
         h('div',{class:'cp-row2 cp-depart'},
-        field(Lx.origin,h('div',{class:'cp-inline cp-wrap'},refSelect(f.region,Lx.none,f.origin,v=>setForm({origin:v})),pickBtn('origin'),
-          canLocate()?h('button',{type:'button',class:'cp-link',disabled:state.locating,text:state.locating?Lx.locating:Lx.originHere,onclick:originHere}):null)),
+        h('div',{},
+        field(Lx.origin,refSelect(f.region,Lx.none,f.origin,v=>setForm({origin:v}))),pickBtn('origin'),
+        canLocate()?h('button',{type:'button',class:'cp-ghost',disabled:state.locating,onclick:originHere},state.locating?Lx.locating:[placePin(),Lx.walkFromHere]):null),
         h('div',{},
         field(Lx.start,h('input',{type:'time',value:f.start||type.start,onchange:e=>setStart(e.target.value,f.date)})),
         h('button',{class:'cp-ghost',type:'button',text:Lx.now,onclick:()=>{
@@ -947,6 +949,8 @@ export function mountCoursePlanner(root, options = {}) {
       const el = root.querySelector('.cp-forecast');
       if (el) el.textContent = forecastText();
     },
+    // For a host page that shows the title, back button and profile in its own header (options.hostHeader).
+    title: () => features.title(), back: () => features.back(), profile: () => features.profile(),
     get state() { return state; }, adapter, ctx, go,
     setLanguage(l) { if (LANGS.includes(l)) { state.lang = l; render(); } },
     // A place approved, edited or withdrawn on the host page (musubu:places-loaded) shows up here: counts,

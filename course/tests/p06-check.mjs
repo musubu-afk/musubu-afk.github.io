@@ -37,10 +37,12 @@ try {
   }};
   const click=s=>p.locator(s).first().click();
   const go=screen=>p.evaluate(v=>window.planner.go(v),screen);
-  const spotNames = () => p.locator('.cp-spots b').allTextContents();
+  // p09: the course home no longer lists every place; the registry behind the themes and the wheel does.
+  const spotNames = () => p.evaluate(()=>{const s=planner.state;return planner.ctx.candidates(s.form.region).filter(i=>!i.outOfArea).map(i=>i.names[s.lang]||i.names.original||i.names.ko);});
   assert.ok((await spotNames()).includes('博多駅'));
   assert.ok(!(await spotNames()).some(name=>/由布院|大分/.test(name)));
-  assert.equal(await p.locator('.cp-spots .cp-category').count(),(await spotNames()).length);
+  assert.equal(await p.locator('.cp-spots').count(),0);
+  assert.ok(await p.locator('.cp-trip-card').count()>0);
   assert.equal(await p.locator('.cp-forecast').innerText(),'天気未確認');
   await p.evaluate(()=>{
     const source = MUSUBU_EXPLORE.places.find(p=>p.region==='fukuoka' && p.kind==='resident' && !p.is_example);
@@ -89,8 +91,8 @@ try {
   await p.evaluate(()=>document.querySelector('.cp-win').scrollIntoView());
   await shot('wheel-ja');
   await click('.cp-win .cp-ghost');
-  await click('.cp-win .cp-win-btns button:nth-child(4)');
-  assert.ok(await p.evaluate(()=>chosen===planner.state.roulette.result && destination===chosen));
+  assert.equal(await p.locator('.wheel-result .cp-win button').count(),3);
+  assert.ok(await p.evaluate(()=>chosen===planner.state.roulette.result));
   await go('recommend');
   await shot('wizard-ja');
   await click('.cp-step:first-of-type .cp-chips button:nth-child(2)');

@@ -2,14 +2,14 @@
 // my own course start, traveller courses, place detail. Pure DOM builders around the shared planner
 // state; the timeline, map, cost and saving are the existing ones in interface.js (no second
 // implementation). All text via textContent.
-import {planWalk, walkEstimate, WALK} from './walk.js?v=p07f';
-import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p07f';
-import {communityList, resolveStops, toPlan, shareDraft, publicCopy, findCourses, COMMUNITY_SORTS} from './community.js?v=p07f';
-import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p07f';
-import {modesFor, TRIP_TYPES} from './recommendations.js?v=p07f';
-import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js?v=p07f';
-import {fitVisit, clock} from './constraints.js?v=p07f';
-import {metres} from './visit-adapter.js?v=p07f';
+import {planWalk, walkEstimate, WALK} from './walk.js?v=p09';
+import {rouletteItems, pickIndex, landingAngle, WHEEL_FILTERS, categoryOf} from './roulette.js?v=p09';
+import {communityList, resolveStops, toPlan, shareDraft, publicCopy, findCourses, COMMUNITY_SORTS} from './community.js?v=p09';
+import {emptyPlan, addVisit, addMeal, addBreak, uid} from './itinerary.js?v=p09';
+import {modesFor, TRIP_TYPES} from './recommendations.js?v=p09';
+import {merchantEligible, MEAL_CATEGORIES, BREAK_CATEGORIES} from './merchants.js?v=p09';
+import {fitVisit, clock} from './constraints.js?v=p09';
+import {metres} from './visit-adapter.js?v=p09';
 
 
 export const FEATURES = ['recommend', 'walk', 'roulette', 'custom', 'community'];
@@ -32,6 +32,15 @@ export function menuIcon(key) {
   for (const [k, v] of Object.entries({viewBox: '0 0 24 24', width: '24', height: '24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2',
     'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false', class: 'cp-icon'})) svg.setAttribute(k, v);
   for (const d of ICON_PATHS[key] || []) { const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); svg.append(path); }
+  return svg;
+}
+// The destination pin of the directions screen (routes/routes.css .travel-to), for the 현재 위치 buttons.
+export function placePin() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  for (const [k, v] of Object.entries({viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', focusable: 'false', class: 'cp-pin-icon'})) svg.setAttribute(k, v);
+  path.setAttribute('d', 'M12 1a8 8 0 0 0-8 8c0 5 8 14 8 14s8-9 8-14a8 8 0 0 0-8-8zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z');
+  path.setAttribute('fill', 'currentColor'); path.setAttribute('fill-rule', 'evenodd');
+  svg.append(path);
   return svg;
 }
 // Decorative illustrations use fixed SVG primitives only, never place or user markup.
@@ -189,7 +198,7 @@ export function createFeatures(ui) {
       placeList(st));
   }
   // C · final candidate (PHASE 04-B): a short photo banner of a registered place (information only, not a
-  // fifth feature), the four menu items in a 2×2 grid, then the region's places (scroll row + 전체 보기).
+  // fifth feature), the four menu items in a 2×2 grid, then theme suggestions from the region's places.
   function profile() {
     const account = document.querySelector('.coupon-account-button');
     if (!account || !window.MUSUBU_ACCOUNT_PANEL) return null;
@@ -213,7 +222,9 @@ export function createFeatures(ui) {
     return h('div',{class:'cp-guide cp-scene-'+pose},landscape(region()),
       h('div',{},L().travelMenu[key]?h('h2',{},menuIcon(key),L().travelMenu[key].title):null,h('strong',{text})),mumu(pose));
   }
+  // One step back. Returns false on the course home, where the host page's own back (→ site home) applies.
   function back() {
+    if(state.screen==='hub') return false;
     if(state.screen==='community' && state.openCourse) {
       if(state.community.confirm)state.community.confirm=false;
       else { state.openCourse=null; state.community.map=null; }
@@ -226,8 +237,9 @@ export function createFeatures(ui) {
     } else if(state.screen==='recommend' && state.view==='result'){
       if(state.busy)state.controller?.abort();
       state.view='setup';
-    } else return ui.go('hub');
+    } else { ui.go('hub'); return true; }
     ui.render(); ui.root.scrollIntoView({block:'start'});
+    return true;
   }
   function hubC(head, resume, st) {
     const l=L(), M=l.travelMenu;
@@ -252,9 +264,9 @@ export function createFeatures(ui) {
         onclick:()=>ui.go(MENU_SCREEN[k])},art(k),
         h('span',{class:'cp-menu-text'},h('b',{text:M[k].title}),h('small',{text:M[k].desc})),
         h('span',{class:'cp-arr','aria-hidden':'true',text:'›'})))),
-      preview,resume,suggestions(),spots());
+      preview,resume,suggestions());
   }
-  // The region's approved places: a swipe row on phones (a grid of six on wide screens) and 전체 보기.
+  // The course home ends with these theme cards; the full place list lives in 관광지 / 가맹점.
   function suggestions() {
     const l = L(), cards = [], used = new Set(), covers = new Set();
     const candidates = shown().filter(p=>!p.outOfArea);
@@ -279,16 +291,6 @@ export function createFeatures(ui) {
       cards.length > 3 ? h('button',{type:'button',class:'cp-link',text:state.moreTrips ? l.seeLess : l.seeAllN(cards.length),
         onclick:()=>{state.moreTrips=!state.moreTrips; ui.render();}}) : null),
       h('div',{class:'cp-trip-row'},state.moreTrips ? cards : cards.slice(0,3)));
-  }
-  function spots() {
-    const Lx = L(), list = shown(), all = !!state.allSpots;
-    if (!list.length) return null;
-    return h('section', {class: 'cp-spots' + (all ? ' all' : ''), 'aria-labelledby': 'cp-spots-h'},
-      h('div', {class: 'cp-spots-head'}, h('h3', {id: 'cp-spots-h', text: Lx.spotsTitle(Lx[region()])}),
-        list.length > 2 ? h('button', {type: 'button', class: 'cp-link', 'aria-expanded': String(all), text: all ? Lx.seeLess : Lx.seeAllN(list.length),
-          onclick: () => { state.allSpots = !all; ui.render(); }}) : null),
-      h('ul', {}, list.map(p => h('li', {}, h('button', {type: 'button', class: 'cp-place-card', onclick: () => openPlace(p)},
-        photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), metadata(p))))));
   }
   const openPlace = p => options.onOpenPlace ? options.onOpenPlace(p.id) : openDetail(p.id);
   function placeStrip() {
@@ -315,15 +317,18 @@ export function createFeatures(ui) {
         photo(p, 'cp-place-card-img'), h('b', {text: ui.nameOf(p.names)}), metadata(p))))));
   }
 
+  const title = () => state.screen === 'hub' ? L().title : L().title + ' - ' + L().travelMenu[menuOf(state.screen)].title;
   // Screen title bar with a way back to the course home.
   // 코스 (recommended / walking) is one menu item: its two kinds are a switch under the title.
   const bar = key => {
-    const Lx = L(), m = menuOf(key);
+    const Lx = L(), m = menuOf(key), kinds = m === 'course' && !ui.root.classList.contains('cp-show-result');
+    // On the live site the page header carries the title, the back button and the profile (options.hostHeader).
+    if (options.hostHeader && !kinds) return null;
     return h('div', {class: 'cp-screen-bar' + (m === 'course' ? ' cp-course-bar' : '')},
-      h('div', {class: 'cp-screen-title'},
+      options.hostHeader ? null : h('div', {class: 'cp-screen-title'},
         h('button', {type: 'button', class: 'cp-back', onclick: back, 'aria-label': Lx.previousStep}, h('span', {'aria-hidden': 'true', text: '‹'}), h('span', {text: Lx.backHome})),
-        h('h2', {text: Lx.title+' - '+Lx.travelMenu[m].title}), profile()),
-      m === 'course' && !ui.root.classList.contains('cp-show-result') ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
+        h('h2', {text: title()}), profile()),
+      kinds ? h('div', {class: 'cp-course-kinds', role: 'group', 'aria-label': Lx.courseTabs}, COURSE_KINDS.map(k => h('button', {type: 'button',
         class: k === key ? 'on' : '', 'aria-pressed': String(k === key), onclick: () => { if (k !== key) ui.go(k); }},
         h('b', {text: k === 'walk' ? Lx.shortTrip : Lx.travelMenu.course.title}), h('small', {text: k === 'walk' ? [30,60,120].map(n=>ui.duration(n)).join(' · ') : Lx.kindDesc[k]})))) : null);
   };
@@ -408,8 +413,7 @@ export function createFeatures(ui) {
         ui.refSelect(region(), Lx.none, w.from, v => { w.from = v; ui.render(); }, {points: w.points}),
         ui.canPick() ? h('button', {type: 'button', class: 'cp-ghost', text: Lx.walkFromMap, onclick: async () => {
           const p = await ui.pickPoint(region()); if (p) { w.points = {...w.points, map: p}; w.from = 'pt:map'; ui.render(); } }}) : null,
-        ui.canLocate() ? h('button', {type: 'button', class: 'cp-ghost', disabled: state.locating ? true : null,
-          text: state.locating ? Lx.locating : '📍 ' + Lx.walkFromHere, onclick: locate}) : null),
+        ui.canLocate() ? h('button', {type: 'button', class: 'cp-ghost', disabled: state.locating ? true : null, onclick: locate}, state.locating ? Lx.locating : [placePin(), Lx.walkFromHere]) : null),
         ui.canLocate() ? h('small', {class: 'cp-hint', text: Lx.locateNote}) : null,
         point ? h('p', {class: 'cp-small cp-ok', text: '✓ ' + (ui.nameOf(ui.resolveNames(w.from, w.points)) || '')}) : null),
       step(2, Lx.stepHowLong,
@@ -539,9 +543,8 @@ export function createFeatures(ui) {
         h('button', {type: 'button', class: 'cp-link', text: Lx.resetPicks, onclick: () => { remember([]); redraw(); }})) : null;
 
     const panel=(phase,...parts)=>h('section',{class:'cp-card cp-form cp-roulette wheel-'+phase},parts);
-    const choose=()=>{r.phase='choose';r.result=null;r.pool=null;ui.render();};
     if(r.phase==='result' && won) return panel('result',guide('won',Lx.winner),
-      winCard(won,true,!!remaining.length),h('button',{class:'cp-ghost cp-choose',text:Lx.rouletteType,onclick:choose}),record);
+      winCard(won,!!remaining.length),record);
     if(r.phase!=='spin') {
       r.phase='choose';
       return panel('choose',guide('roulette'),
@@ -550,7 +553,8 @@ export function createFeatures(ui) {
           {text:v=>({all:'▦',sights:'⛩',nature:'🌳',food:'🍴',cafe:'☕',shopping:'🛍',history:'🏯',photo:'📷'}[v]||'')+'  '+Lx[v]}),
       h('div', {class: 'cp-inline cp-wrap'},
         h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked:r.skipRecent!==false, onchange:e=>{r.skipRecent=e.target.checked;r.pool=null;ui.render();}}), h('span',{text:Lx.recentOff})),
-        h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; r.pool=null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
+        // Only for visitors who marked places earlier; the result card no longer offers the mark.
+        !ui.visited.list().length ? null : h('label', {class: 'cp-check'}, h('input', {type: 'checkbox', checked: r.skipVisited, onchange: e => { r.skipVisited = e.target.checked; r.result = null; r.pool=null; ui.render(); }}), h('span', {text: Lx.skipVisited})),
         userToggle(r.userPlaces, v => { r.userPlaces = v; r.result = null; r.pool=null; ui.render(); })),
       all.length ? h('details', {class: 'cp-more'}, h('summary', {text: Lx.rouletteExclude + (r.exclude.length ? ' · ' + r.exclude.length : '')}),
         h('div', {class: 'cp-excl'}, all.map(p => h('label', {class: 'cp-check'},
@@ -604,29 +608,27 @@ export function createFeatures(ui) {
       g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,25 Q135,7 135,0 A15,15 0 1 1 165,0 Q165,7 150,25Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }
-  function winCard(p, drawn = true, again = true) {
-    const Lx = L(), visited = ui.visited.has(p.id);
-    const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : Lx.feeUnknownShort;
+  // The drawn place and three actions: add, details, spin again. Facts we do not have are left out here;
+  // the detail screen says what is unconfirmed.
+  function winCard(p, again = true) {
+    const Lx = L(), target = destinationPicker(p.id);
     const intro = options.placeIntro?.(p.id) || (p.intro ? ui.nameOf(p.intro) : p.residentNote || '');
-    const target=destinationPicker(p.id);
+    const fee = p.fee?.status === 'free' ? Lx.free : p.fee?.status === 'paid' ? ui.money(p.fee.amount, p.fee.currency) : null;
     return h('article', {class: 'cp-win'}, photo(p, 'cp-win-img'),
       h('div', {class: 'cp-win-body'},
-        h('h3', {tabindex: '-1', text: drawn ? Lx.rouletteResult(ui.nameOf(p.names)) : ui.nameOf(p.names)}),
-        h('p', {class: 'cp-win-intro', text: intro || Lx.noIntro}),
-        h('small',{text:hoursLine(p,state.roulette.day)}),
+        h('h3', {tabindex: '-1', text: Lx.rouletteResult(ui.nameOf(p.names))}),
         h('p', {class: 'cp-tags'}, categoryTag(p),
-          h('span', {class: 'cp-tag', text: outdoorTag(p)}), h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}),
-          visited ? h('span', {class: 'cp-tag warn', text: Lx.visitedTag}) : null),
-        ui.field(Lx.chooseTrip,target.select),
-        h('div', {class: 'cp-win-btns'},
-          drawn ? h('button',{type:'button',class:'cp-link',disabled:!again,text:Lx.again,onclick:()=>{
-            state.roulette.phase='spin';state.roulette.pool=null;ui.render();
-            ui.root.querySelector('.cp-spin')?.click();
-          }}) : null,
+          typeof p.outdoor === 'boolean' ? h('span', {class: 'cp-tag', text: outdoorTag(p)}) : null,
+          fee ? h('span', {class: 'cp-tag', text: Lx.fee + ' ' + fee}) : null),
+        intro ? h('p', {class: 'cp-win-intro', text: intro}) : null,
+        target.many ? ui.field(Lx.chooseTrip, target.select) : null,
+        h('div', {class: 'cp-win-btns cp-win-three'},
           h('button', {type: 'button', class: 'cp-primary', text: '+ ' + Lx.addToMine, onclick: target.add}),
           h('button', {type: 'button', class: 'cp-ghost', text: Lx.detail, onclick: () => openPlace(p)}),
-          directionsButton(p),
-          h('button', {type: 'button', class: 'cp-link', text: visited ? Lx.unmarkVisited : Lx.markVisited, onclick: () => { ui.visited.toggle(p.id); ui.render(); }}))));
+          h('button', {type: 'button', class: 'cp-ghost cp-again', disabled: !again, text: Lx.again, onclick: () => {
+            state.roulette.phase = 'spin'; state.roulette.pool = null; ui.render();
+            ui.root.querySelector('.cp-spin')?.click();
+          }}))));
   }
   function destinationPicker(id) {
     const l=L(), current=state.plan?.region===region()?state.plan:null;
@@ -640,7 +642,7 @@ export function createFeatures(ui) {
           plan.days.map((_,day)=>h('option',{value:i+'-'+day,disabled:duplicate,
             text:(plan.name||plan.date)+' · DAY '+(day+1)+(duplicate?' · '+l.inCourse:'')})));
       }));
-    return {select,add(){
+    return {select,many:choices.length>0,add(){
       if(!ui.ctx.info(id))return;
       if(!select.value)return startCustom([id],{notice:l.addedToMine});
       const [i,day]=select.value.split('-').map(Number), plan=choices[i];
@@ -793,7 +795,7 @@ export function createFeatures(ui) {
   }
 
   return {profile, guide, categoryTag, bar, step, menuIcon, hub, walkForm, walkCard, rouletteScreen, customForm, searchPanel, communityScreen, startCustom, outdoorTag,
-    detailDialog, openDetail, directionsButton, photo};
+    detailDialog, openDetail, directionsButton, photo, back, title};
 }
 
 // A locally rendered Blender sprite strip. The eye layer blinks independently.

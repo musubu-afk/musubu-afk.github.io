@@ -299,3 +299,18 @@ body:is([data-browse-view=coupon],[data-browse-view=story],[data-browse-view=dis
   body:is([data-browse-view=coupon],[data-browse-view=story],[data-browse-view=discover],[data-browse-view=new]) :is(#discovery,#couponShops) .discovery-card-footer{grid-row:4;padding-top:4px;align-self:end}
  }
 }
+
+/* p09 — phones: the category directly follows its title (no empty second title line), and the filter chips
+   share one line: they shrink and stretch to fill it, and scroll sideways when a language needs more room. */
+@media(max-width:767px){
+ body:is([data-browse-view=coupon],[data-browse-view=story],[data-browse-view=discover],[data-browse-view=new]) :is(#discovery,#couponShops) .discovery-copy{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;
+ }
+ body:is([data-browse-view=story],[data-browse-view=discover],[data-browse-view=new]) #discovery>.discovery-filters:not([hidden]):not(.p3-tabs){
+  flex-wrap:nowrap;gap:5px;overflow-x:auto;scrollbar-width:none;
+ }
+ body:is([data-browse-view=story],[data-browse-view=discover],[data-browse-view=new]) #discovery>.discovery-filters::-webkit-scrollbar{display:none}
+ body:is([data-browse-view=story],[data-browse-view=discover]) #discovery>.discovery-filters button{flex:1 0 auto;padding:6px 8px;font-size:clamp(12px,3.35vw,14px)}
+}
+/* p09 — the course screens end with their own content. */
+body[data-browse-view=course] .p3-preview:not([hidden]){display:none!important}

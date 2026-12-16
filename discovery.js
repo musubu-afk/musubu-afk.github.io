@@ -81,13 +81,7 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
    if(options.newListing){badge.classList.add('discovery-new-badge');content.append(badge);}
    else cat.prepend(badge);
   }
-  if(options.newListing){
-   const created=Date.parse(p.created_at||'');
-   if(Number.isFinite(created)){
-    const date=new Date(created),time=el('time','ux-date discovery-mobile-note',date.toLocaleDateString(I.locale));
-    time.dateTime=date.toISOString();footer.append(time);
-   }
-  }else{
+  if(!options.newListing){ // the 신규 장소 list reads like the other lists: title, category, rating — no date
    if(ms!==null){
     const date=new Date(ms),time=el('time','ux-date',date.toLocaleDateString(I.locale));
     time.dateTime=date.toISOString();

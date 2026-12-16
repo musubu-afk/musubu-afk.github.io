@@ -2,8 +2,8 @@
 // engine uses. Nothing is copied into new storage: names/coordinates/images come from the place row,
 // hours/fees/sourced stays from the catalog, and only gaps come from data/supplement.js.
 import {sites,community} from '../visit/catalog.js?v=p07a';
-import {supplement, DEFAULT_STAY} from './data/supplement.js?v=p07f';
-import {ZONES} from './constraints.js?v=p07f';
+import {supplement, DEFAULT_STAY} from './data/supplement.js?v=p09';
+import {ZONES} from './constraints.js?v=p09';
 
 export const STAY_BASIS = ['official', 'sourced', 'estimate', 'musubu', 'user', 'unknown'];
 const finite = v => v !== null && v !== '' && Number.isFinite(Number(v));

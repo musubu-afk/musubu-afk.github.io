@@ -1,7 +1,7 @@
 // Visit order. Minimises straight-line back-and-forth between fixed start/end points and prefers
 // visiting places that close earlier first. This decides ORDER only; times come from the route adapter.
-import {metres} from './visit-adapter.js?v=p07f';
-import {parseClock} from './constraints.js?v=p07f';
+import {metres} from './visit-adapter.js?v=p09';
+import {parseClock} from './constraints.js?v=p09';
 
 // Latest closing minute of a schedule on a typical day (for ordering preference only).
 export function closeHint(schedule) {

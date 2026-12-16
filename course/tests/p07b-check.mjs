@@ -49,7 +49,7 @@ try {
     }
     const seen=new Set();
     for(let run=0;run<2;run++){
-      await page.click(run?'.cp-win .cp-win-btns .cp-link':'.cp-start-spin');
+      await page.click(run?'.cp-win .cp-again':'.cp-start-spin');
       await page.evaluate(()=>{
         const planner=MUSUBU_COURSE_PREVIEW.planner;
         const wheel=document.querySelector('.cp-wheel-g');

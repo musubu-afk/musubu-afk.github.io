@@ -8,7 +8,7 @@ import {createContext, createPlan, reorderPlan, DEFAULT_OPTIONS} from './planner
 import {computeItinerary, uid, moveItem, moveBy, moveToDay, addVisit, removeItem, setStay, resetStay, addMeal, addBreak, setMealAmount,
   setDayTimes, itemsByDay, CourseEditError} from './itinerary.js?v=p09';
 import {createRouteAdapter, courseServiceAdapter} from './route-adapter.js?v=p09';
-import {placePin, createFeatures} from './features-ui.js?v=p09';
+import {placePin, createFeatures} from './features-ui.js?v=p12';
 import {createVisitedStore} from './roulette.js?v=p09';
 import {routeLines} from './integration/leaflet-map.js?v=p09';
 import {computeBudget, formatMoney} from './budget.js?v=p09';

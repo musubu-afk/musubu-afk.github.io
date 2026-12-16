@@ -48,14 +48,20 @@ try {
       if(key!=='roulette') await page.click('.cp-back');
     }
     const seen=new Set();
-    for(let run=0;run<2;run++){
+    for(let run=0;run<3;run++){
+      const reduced=run===2;
+      if(reduced) await page.emulateMedia({reducedMotion:'reduce'});
       await page.click(run?'.cp-win .cp-again':'.cp-start-spin');
       await page.evaluate(()=>{
         const planner=MUSUBU_COURSE_PREVIEW.planner;
         const wheel=document.querySelector('.cp-wheel-g');
         window.angles=[];
+        const fixed=[...document.querySelectorAll('.cp-pointer,.cp-dial .cp-spin')];
+        const positions=()=>fixed.map(e=>e.getBoundingClientRect().toJSON());
+        window.still=new Set();
         window.ids=[...document.querySelectorAll('.cp-seg')].map(e=>e.dataset.id);
         function sample(){
+          if(wheel.isConnected) still.add(JSON.stringify(positions()));
           angles.push([performance.now(),parseFloat(wheel.style.transform.slice(7)),getComputedStyle(wheel).transform]);
           if(wheel.isConnected)requestAnimationFrame(sample);
         }
@@ -64,6 +70,9 @@ try {
         document.querySelector('.cp-wheel-box').click();
       });
       assert.equal(await page.locator('.cp-roulette button:enabled').count(),0);
+      const marks=await page.locator('.cp-seg-text').allTextContents();
+      assert.deepEqual(marks,Array(await page.locator('.cp-seg').count()).fill('?'));
+      assert.equal(await page.locator('.cp-win').count(),0);
       const disc=await page.locator('.cp-wheel-box').boundingBox();
       assert.ok(disc.x>=0 && disc.x+disc.width<=width+1,JSON.stringify(disc));
       if(!run) {await page.waitForTimeout(720);await shot('moving');}
@@ -71,11 +80,14 @@ try {
       const {angles,ids,result,rotation}=await page.evaluate(()=>({angles:window.angles,
         ids:window.ids,
         ...MUSUBU_COURSE_PREVIEW.planner.state.roulette}));
-      assert.ok(angles.at(-1)[1]-angles[0][1]>1080);
-      assert.ok(new Set(angles.map(a=>a[2])).size>20);
+      assert.equal(await page.evaluate(()=>still.size),1);
+      const travel=angles.at(-1)[1]-angles[0][1];
+      assert.ok(reduced ? travel>0 && travel<=45 : travel>1080);
+      assert.ok(new Set(angles.map(a=>a[2])).size>(reduced?5:20));
       const mid=angles[Math.floor(angles.length/2)][1];
       assert.ok(mid-angles[0][1]>angles.at(-1)[1]-mid);
       assert.equal(ids[segmentAt(rotation,ids.length)],result);
+      assert.equal(ids[segmentAt(angles.at(-1)[1],ids.length)],result);
       assert.ok(!seen.has(result)); seen.add(result);
       console.log(width,run,angles.length,'frames',angles[0][1],mid,angles.at(-1)[1],result);
       if(out) await (await import('node:fs/promises')).writeFile(out+'/'+width+'-'+run+'.json',JSON.stringify(angles));

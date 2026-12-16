@@ -485,7 +485,7 @@ export function createFeatures(ui) {
       const bag=remaining.slice();
       r.pool=[];
       while(bag.length && r.pool.length<8) r.pool.push(bag.splice(pickIndex(bag.length),1)[0].id);
-      r.rotation=0;
+      r.rotation=r.pool.length ? -180/r.pool.length : 0;
     }
     // Keep the pointer aligned if an approval arrives during a draw. Drop withdrawn labels.
     const items=r.pool.map(id=>eligible.find(p=>p.id===id) || {id,names:{ko:'—'}});
@@ -502,7 +502,11 @@ export function createFeatures(ui) {
       const spinId=r.spinId=(r.spinId||0)+1;
       const wheel=ui.root.querySelector('.cp-wheel-g');
       const panel=ui.root.querySelector('.cp-roulette');
-      const from=r.rotation, target=landingAngle(k,n,{turns:5,from});
+      const reduced=reduceMotion();
+      const target=landingAngle(k,n,{turns:reduced ? 0 : 5,from:r.rotation});
+      // With reduced motion, show only the final short glide into the same winning sector.
+      const from=reduced ? target-45 : r.rotation;
+      const duration=reduced ? 900 : 4200;
       r.spinning=true;
       r.result=null;
       panel.querySelector('.cp-live').hidden=false;
@@ -523,14 +527,14 @@ export function createFeatures(ui) {
         ui.root.querySelector('.cp-win h3')?.focus({preventScroll:true});
         ui.root.scrollIntoView({block:'start'});
       };
-      if(reduceMotion()) return finish();
+      rotateWheel(wheel,from);
       let start=null;
       function frame(t) {
         if(r.spinId!==spinId || !wheel.isConnected) return;
         start??=t;
-        const progress=Math.min(1,(t-start)/4200);
+        const progress=Math.min(1,(t-start)/duration);
         const angle=from+(target-from)*(1-(1-progress)**3);
-        wheel.style.transform='rotate('+angle+'deg)';
+        rotateWheel(wheel,angle);
         if(progress<1) requestAnimationFrame(frame);
         else setTimeout(finish,350);
       }
@@ -579,32 +583,31 @@ export function createFeatures(ui) {
             :h('p',{role:'status',text:Lx.exhausted}))),
       h('div',{class:'cp-live',role:'status'},h('span',{class:'cp-spinner'}),Lx.spinning),record);
   }
+  function rotateWheel(wheel, angle) {
+    wheel.style.transform = `rotate(${angle}deg)`;
+    wheel.style.setProperty('--cp-upright', `${-angle}deg`);
+  }
   function wheelSvg(items, rotation, onKey, winId) {
     const n = items.length, R = 140, C = 150, ns = 'http://www.w3.org/2000/svg';
     const el = (tag, attrs, ...kids) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
     const pt = (a, r = R) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
     const g = el('g', {class: 'cp-wheel-g'});
-    g.style.transform = `rotate(${rotation}deg)`; g.style.transformOrigin = '150px 150px';
+    rotateWheel(g, rotation);
+    g.style.transformOrigin = '150px 150px';
     items.forEach((p, k) => {
       const a0 = k * 360 / n, a1 = (k + 1) * 360 / n, [x0, y0] = pt(a0), [x1, y1] = pt(a1);
       const colour = k === n - 1 && k % 6 === 0 ? 2 : k % 6; // the last segment never repeats the first one's colour
       g.append(el('path', {'data-id':p.id,d:n===1?'M150 10a140 140 0 1 1 0 280a140 140 0 1 1 0 -280':`M${C},${C} L${x0},${y0} A${R},${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1},${y1} Z`, class: 'cp-seg cp-seg-' + colour + (p.id === winId ? ' win' : '')}));
-      const mid = (a0 + a1) / 2, label = ui.nameOf(p.names);
-      // Radial label (reads from the hub outwards), so many short segments stay legible.
-      const left = mid > 180; // left half: turned the other way so the text is never upside down
-      const t = el('text', {x: left ? C - 54 : C + 54, y: C, class: 'cp-seg-text', 'text-anchor': left ? 'end' : 'start', 'dominant-baseline': 'middle',
-        transform: `rotate(${left ? mid + 90 : mid - 90} ${C} ${C})`});
-      const icon = {food:'🍴',cafe:'☕',shopping:'🛍',sights:'📷'}[categoryOf(p)] || '📍';
-      t.textContent = n > 25 ? String(k+1) : icon+' '+(label.length>5 ? label.slice(0,4)+'…' : label);
-      if (n > 35) t.style.display='none';
-      t.setAttribute('aria-label',label);
-      g.append(t);
+      const [x, y] = pt((a0 + a1) / 2, 92);
+      const mark = el('text', {class: 'cp-seg-text', 'text-anchor': 'middle', y: 16});
+      mark.textContent = '?';
+      g.append(el('g', {transform: `translate(${x} ${y})`}, mark));
     });
     // Rim studs for a livelier wheel (decoration only).
     const rim = el('g', {class: 'cp-wheel-rim', 'aria-hidden': 'true'}), studs = Math.max(12, n * 2);
     for (let k = 0; k < studs; k++) { const [x, y] = pt(k * 360 / studs, R - 3); rim.append(el('circle', {cx: x, cy: y, r: 2.4})); }
     g.append(rim);
-    const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel + ': ' + items.map(p => ui.nameOf(p.names)).join(', ')},
+    const svg = el('svg', {viewBox: '0 0 300 300', class: 'cp-wheel', role: 'img', 'aria-label': L().wheelLabel},
       g, el('circle', {cx: C, cy: C, r: 18, class: 'cp-wheel-hub'}), el('path', {d: 'M150,25 Q135,7 135,0 A15,15 0 1 1 165,0 Q165,7 150,25Z', class: 'cp-pointer'}));
     return h('div', {class: 'cp-wheel-box', onclick:()=>ui.root.querySelector('.cp-spin')?.click(), tabindex: '0', role: 'button', 'aria-label': L().spin + ' · ' + L().spinHint, onkeydown: onKey}, svg);
   }

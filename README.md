@@ -273,6 +273,13 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 분류 「기타」를 고르면 이름을 직접 입력한다(20자, `place_edits.details.label`). 카드·상세·지도·코스·관광지 필터에서 「기타」 대신 입력한 글자를 그대로 표시하며 자동 번역하지 않는다. DB 검사 함수 변경이 먼저 필요하다: [CATEGORY-LABEL.sql](proposals/CATEGORY-LABEL.sql)(승인 후 적용).
 - 쿠폰 화면 하단에는 상태(로그인 전 / 로그인 중)만 표시하고, 로그인·로그아웃은 프로필 버튼에서 한다. 테스트 `tests/p11-account-category.test.mjs`.
 
+### 직접 입력 카테고리 다국어 표시 (2026-12-16, p12)
+
+- 「기타」의 직접 입력 이름은 저장된 글자 그대로 두고, 화면 언어로 바꿔 표시한다(`place-type.js` `LABELS`, `labelInfo`). 駅·역·Station은 같은 뜻으로 보고 한국어 「역」, 일본어 「駅」, 영어 「Station」으로 표시한다. 여러 뜻이면 `駅、ショッピング` → 「역 · 쇼핑」처럼 각각 바꾼다.
+- 관광지 필터는 뜻으로 묶는다(`categoryKey`: `custom:station`). 어느 언어로 입력했든 칩이 하나다. 검색은 입력 원문과 세 언어 이름을 모두 쓴다(`categoryWords`).
+- `LABELS`에 없는 이름은 추측해서 번역하지 않는다. 입력한 글자를 그대로 보이고, 상세 해시태그의 title에 「작성자가 입력한 분류 · 번역 확인 전」을 붙인다. 확인할 목록은 `MUSUBU_PLACE_TYPE.unverifiedLabels(MUSUBU_EXPLORE.places)`로 본다. 새 이름을 추가할 때는 세 언어 이름을 모두 넣는다(테스트가 확인).
+- 기본 분류(맛집·카페·디저트 등)와 가맹점(shops)의 표시는 바뀌지 않았다. DB·RLS·번역 API는 쓰지 않는다. 테스트 `tests/category-i18n.test.mjs`.
+
 ### 테스트와 배포
 
 1. `node --test tests/*.test.mjs routes/*.test.mjs`로 자동 테스트를 실행한다.

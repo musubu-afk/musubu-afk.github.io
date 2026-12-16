@@ -47,9 +47,11 @@ const words={
  addressHintNs:['가맹점은 운영시간 확인을 위해 도로명과 건물번호까지 입력해 주세요. 「논산시」처럼 시 단위만 쓰면 가게를 찾을 수 없어요.','加盟店は営業時間を確認できるよう、道路名と建物番号まで入力してください。','For businesses, enter the road name and building number; a city name alone is not enough.'],
  visitTitle:['방문 안내 · 작성자 제공','訪問案内・投稿者提供','Visiting · from editors'],
  visitNote:['이용자가 입력한 정보로, 공식 확인 정보가 아니에요. 방문 전에 확인해 주세요.','利用者が入力した情報で、公式に確認された情報ではありません。訪問前にご確認ください。','Entered by users, not officially confirmed. Please check before you go.'],
- historyType:['유형 변경: {from} → {to}','種類の変更：{from} → {to}','Type changed: {from} → {to}']
+ historyType:['유형 변경: {from} → {to}','種類の変更：{from} → {to}','Type changed: {from} → {to}'],
+ labelUnverified:['작성자가 입력한 분류 · 번역 확인 전','投稿者が入力した分類・翻訳未確認','Category as typed by the author · translation not checked']
 };
-const lang=()=>({ko:0,ja:1,en:2})[root.MUSUBU_I18N?.lang]??0;
+const langCode=()=>['ko','ja','en'].includes(root.MUSUBU_I18N?.lang)?root.MUSUBU_I18N.lang:'ko';
+const lang=()=>({ko:0,ja:1,en:2})[langCode()];
 // Korean particle after the type name: 관광지로 / 가맹점으로 (final consonant check on the last syllable).
 const ro=word=>{const c=String(word).charCodeAt(String(word).length-1)-0xAC00;return c>=0&&c<11172&&c%28!==0&&c%28!==8?'으로':'로';};
 const w=(k,vars={})=>(words[k]?.[lang()]??k).replace(/\{(\w+)\}\(으\)로/g,(_,v)=>String(vars[v]??'')+ro(vars[v]??'')).replace(/\{(\w+)\}/g,(_,v)=>String(vars[v]??''));
@@ -58,7 +60,51 @@ const w=(k,vars={})=>(words[k]?.[lang()]??k).replace(/\{(\w+)\}\(으\)로/g,(_,v
 const typeOf=r=>r?.place_type==='business'||r?.place_type==='spot'?r.place_type:BUSINESS.includes(r?.category)?'business':'spot';
 // 기타 with a typed name: stored as details.label, shown everywhere in place of 「기타」. The category itself stays 'other'.
 const cleanLabel=v=>typeof v==='string'?[...v.replace(/[#<>\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim()].slice(0,LABEL_MAX).join('').trim():'';
-const customCategory=p=>p&&!p.shop_id&&p.category==='other'?cleanLabel(p.details?.label)||null:null;
+const rawLabel=p=>p&&!p.shop_id&&p.category==='other'?cleanLabel(p.details?.label)||null:null;
+// Typed 기타 names with one meaning in ko/ja/en: matched in any of the three languages and shown in the visitor's
+// language. The stored text is never changed. A name that is not listed here is shown as typed and marked as
+// not translated (labelInfo().verified === false, unverifiedLabels()) so it can be checked; it is never guessed.
+// Names equal to an existing category reuse that category's words (맛집 / グルメ / Food = mapCategory_meal).
+const LABELS={
+ station:{ko:'역',ja:'駅',en:'Station',alias:['기차역','전철역','지하철역','철도역','えき','jr駅','鉄道駅','地下鉄駅','電車の駅','trainstation','railwaystation','subwaystation']},
+ cafe:{ko:'카페',ja:'カフェ',en:'Cafe',alias:['café','喫茶店','coffeeshop']},
+ food:{ko:'맛집',ja:'グルメ',en:'Food',alias:['음식점','식당','飲食店','グルメスポット','restaurant']},
+ shopping:{ko:'쇼핑',ja:'ショッピング',en:'Shopping',alias:['買い物','쇼핑몰','ショッピングモール','shoppingmall']},
+ park:{ko:'공원',ja:'公園',en:'Park'},
+ shrine:{ko:'신사',ja:'神社',en:'Shrine'},
+ temple:{ko:'사찰',ja:'寺院',en:'Temple',alias:['절','寺','お寺']},
+ museum:{ko:'박물관',ja:'博物館',en:'Museum'},
+ artMuseum:{ko:'미술관',ja:'美術館',en:'Art museum'},
+ market:{ko:'시장',ja:'市場',en:'Market'},
+ hotSpring:{ko:'온천',ja:'温泉',en:'Hot spring',alias:['hotsprings','onsen']},
+ airport:{ko:'공항',ja:'空港',en:'Airport'},
+ beach:{ko:'해변',ja:'ビーチ',en:'Beach',alias:['해수욕장','海水浴場']},
+ university:{ko:'대학교',ja:'大学',en:'University',alias:['대학','캠퍼스','キャンパス','campus']},
+ library:{ko:'도서관',ja:'図書館',en:'Library'},
+ dormitory:{ko:'기숙사',ja:'寮',en:'Dormitory',alias:['学生寮','dorm']}
+};
+const labelKey=v=>String(v).normalize('NFKC').toLowerCase().replace(/[\s#'’.\-]/g,'');
+const LABEL_INDEX=new Map();
+for(const [id,d] of Object.entries(LABELS))for(const a of [d.ko,d.ja,d.en,...(d.alias||[])])LABEL_INDEX.set(labelKey(a),id);
+// Several meanings in one name: 駅、ショッピング → 역 · 쇼핑. Every part must be known, or the whole name stays as typed.
+const LABEL_SPLIT=/[、,，\/／・·|＋+&＆]/;
+const JOIN={ko:' · ',ja:'・',en:' · '};
+function labelInfo(p,lang=langCode()){
+ const text=rawLabel(p);if(!text)return null;
+ const parts=text.split(LABEL_SPLIT).map(x=>x.trim()).filter(Boolean),ids=parts.map(x=>LABEL_INDEX.get(labelKey(x)));
+ if(!parts.length||ids.some(id=>!id))return {text,original:text,ids:[],key:'custom:raw:'+labelKey(text),verified:false};
+ const uniq=[...new Set(ids)];
+ return {text:uniq.map(id=>LABELS[id][lang]||LABELS[id].ko).join(JOIN[lang]||JOIN.ko),original:text,ids:uniq,key:'custom:'+uniq.join('+'),verified:true};
+}
+const customCategory=p=>labelInfo(p)?.text||null;
+// Note for a hashtag whose typed name has no translation yet ('' when there is nothing to note).
+const labelNote=p=>{const i=labelInfo(p);return i&&!i.verified?w('labelUnverified'):'';};
+// Filter key: the same meaning gives the same chip whatever language the name was typed in.
+const categoryKey=p=>labelInfo(p)?.key||null;
+// Search words: the typed text plus all three languages of a known meaning.
+const categoryWords=p=>{const i=labelInfo(p);return i?[i.original,...i.ids.flatMap(id=>[LABELS[id].ko,LABELS[id].ja,LABELS[id].en])]:[];};
+// Typed names without a translation, for review (nothing is sent anywhere).
+const unverifiedLabels=list=>(list||[]).map(p=>({id:p.id,info:labelInfo(p)})).filter(x=>x.info&&!x.info.verified).map(x=>({id:x.id,label:x.info.original}));
 const categoriesFor=type=>type==='business'?BUSINESS:SPOT;
 // Effective type per history row, oldest → newest, starting from the original place row. Edits without
 // place_type/category inherit the previous type.
@@ -89,7 +135,7 @@ function detailRows(type,d){
   rows.push({key:k,label,text});}
  return rows;
 }
-const api={typeOf,cleanLabel,customCategory,LABEL_MAX,categoriesFor,historyTypes,cleanDetails,detailRows,BUSINESS,SPOT,words,w};
+const api={typeOf,cleanLabel,customCategory,labelInfo,labelNote,categoryKey,categoryWords,unverifiedLabels,LABELS,LABEL_MAX,categoriesFor,historyTypes,cleanDetails,detailRows,BUSINESS,SPOT,words,w};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof document==='undefined'){root.MUSUBU_PLACE_TYPE=api;return;}
 
@@ -192,8 +238,17 @@ function open(row,version){
 function close(){state=null;const s=$('wikiTypeStep');if(s)s.hidden=true;const f=$('wikiForm');if(f)f.hidden=false;$('ptFields')?.remove();$('ptHead')?.remove();$('ptChange')?.remove();$('ptAddressHint')?.remove();}
 
 // Detail box: editor-provided visit details for the place's type.
+// Hashtag of a typed name with no translation: shown as typed (green as usual); its title says it is not translated.
+// The detail chips are redrawn by phase-two.js at several moments, so the note follows every redraw.
+function noteTag(){const tag=$('placeDialog')?.querySelector('.p2-chips span'),p=root.MUSUBU_EXPLORE?.selected,note=p&&!p.shop_id?labelNote(p):'';
+ if(!tag||tag.title===note||(!note&&!tag.hasAttribute('title')))return;if(note)tag.title=note;else tag.removeAttribute('title');}
+let chipWatch=null;
+function watchChips(){const box=$('placeDialog')?.querySelector('.p2-chips');if(!box||chipWatch?.box===box)return;chipWatch?.obs.disconnect();
+ const obs=new MutationObserver(noteTag);obs.observe(box,{childList:true,subtree:true,characterData:true});chipWatch={box,obs};}
 function renderDetail(p){
+ watchChips();
  document.querySelectorAll('#placeDialog .pt-visit').forEach(n=>n.remove());
+ noteTag();
  if(!p||p.shop_id||p.is_example||p.is_demo)return;
  const rows=detailRows(typeOf(p),p.details);if(!rows.length)return;
  const box=el('section','pt-visit');box.append(el('h3',null,w('visitTitle')));const dl=el('dl');

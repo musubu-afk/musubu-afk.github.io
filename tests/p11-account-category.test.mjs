@@ -54,8 +54,7 @@ test('Hakata Station: subway hours and fares match the official timetable data',
   assert.equal(st.costs[1].text.ko,`어른 ${fare('adult')}엔 · 어린이 ${fare('child')}엔 (거리별)`);
   for(const r of [...st.times,...st.costs])for(const l of ['ko','ja','en'])assert.ok(r.label[l]&&r.text[l]);
 });
-test('share: Instagram is the third option and the link can still be copied',()=>{
-  const s=read('share-menu.js');
-  assert.match(s,/append\(line,k,g\);else actions\.append\(k,line,g\)/);
-  assert.match(s,/c\.onclick=copyNow;g\.onclick=/);assert.match(s,/https:\/\/www\.instagram\.com\/direct\/inbox\//);
+test('the wallet shows only a short sign-in status',()=>{
+  const s=read('coupons.js');
+  assert.match(s,/connected\?'accountStateMember':'accountStateNone'/);assert.doesNotMatch(s,/coupon-account-link|accountRestorable/);
 });

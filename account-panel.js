@@ -80,16 +80,13 @@ function makePanel({balance,hasHistory}){
     button('accountBack',()=>change('profile'),'account-text-button'));
    if(!hasGoogle)body.append(el('p','account-provider-note',t('accountGooglePending')));
   }else if(kind==='email'||kind==='google'){
-   heading(kind==='google'?'accountGoogleMember':'accountEmailMember');
+   heading('accountStateMember');
    if(A.account?.email)body.append(el('p','coupon-identity',A.account.email));
    if(kind==='email'&&!A.account?.identities?.some(i=>i.provider==='google'))entry();
-   else body.append(el('p','',t('accountRestorable')));
-   body.append(el('p','account-provider-note',t('accountNotMine')));
    body.append(
     button('accountSignOut',()=>run(async()=>{await A.signOut();dialog.close();},'accountAuthError')));
   }else{
-   heading(A.account?'accountGuest':'accountSignedOut');
-   body.append(el('p','',t(A.account?'accountGuestDevice':'accountVisitorHelp')));
+   heading('accountStateNone');
    entry();
    body.append(el('hr'),
     button('accountKeepGuest',()=>dialog.close(),'account-text-button'));

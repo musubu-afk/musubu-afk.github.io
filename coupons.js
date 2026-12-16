@@ -80,9 +80,8 @@ function renderSummary(){
  field(counts,'couponUsed',used?String(used.length):'—');
  const guidance=el('div','coupon-account-note');
  const connected=A.currentPolicy.kind!=='guest';
- guidance.append(el('strong','coupon-account-state',t(connected?'accountStateMember':'accountStateNone')),
-  el('span','',t(connected?'accountRestorable':A.account?'accountGuestDevice':'accountVisitorHelp')),
-  button(connected?'accountDetails':'accountLoginShort',openAccount,'coupon-account-link'));
+ // Status only: sign-in and account management stay behind the profile button above.
+ guidance.append(el('span','coupon-account-state'+(connected?' is-on':''),t(connected?'accountStateMember':'accountStateNone')));
  summary.replaceChildren(top,balance,counts,guidance);
  notice.textContent=t('couponDemoNotice');
 }

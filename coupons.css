@@ -210,5 +210,6 @@ body[data-browse-view=coupon] #couponShops .discovery-cards{grid-template-column
  .coupon-account-dialog .account-login-line .account-text-button{min-height:36px}
 }
 
-.coupon-account-state{padding:3px 9px;border:1px solid #ffffff80;border-radius:999px;color:#fff;font-size:12px;line-height:1.4}
-.coupon-account-note>span{flex:1 1 180px;line-height:1.5}
+.coupon-account-state{display:inline-flex;align-items:center;gap:7px;font-size:13px;line-height:1.6;color:#fff}
+.coupon-account-state::before{content:'';width:7px;height:7px;border-radius:50%;background:#ffffff70}
+.coupon-account-state.is-on::before{background:#8fe0aa}

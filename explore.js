@@ -46,7 +46,7 @@ function draw(){
   const v=view(p), b=document.createElement('button');b.type='button';b.dataset.placeId=p.id;
   const label=document.createElement('span'), title=document.createElement('strong'), sub=document.createElement('small');title.textContent=v.name;sub.textContent=kindLabel(p);label.append(title,sub);b.append(label);
   const heart=document.createElement('span');heart.textContent='❤️ '+(counts.get(p.id)??'—');b.append(heart);b.onclick=()=>choose(p,true);$('placeList').append(b);
-  if(map&&(!browseRenderer||picking)){const marker=L.marker([p.latitude,p.longitude],{icon:pin(p),title:v.name+' · '+t('mapCategory_'+p.category),alt:v.name});marker.on('click',()=>{if(picking)pick({lat:p.latitude,lng:p.longitude});else choose(p);});marker.addTo(markers);}
+  if(map&&(!browseRenderer||picking)){const marker=L.marker([p.latitude,p.longitude],{icon:pin(p),title:v.name+' · '+categoryName(p),alt:v.name});marker.on('click',()=>{if(picking)pick({lat:p.latitude,lng:p.longitude});else choose(p);});marker.addTo(markers);}
  });
  if(browseRenderer)browseRenderer(picking);
  document.dispatchEvent(new Event('musubu:place-list-rendered'));
@@ -66,7 +66,7 @@ function choose(p,pan=false){
 }
 function likeButton(){if(window.MUSUBU_COMMUNITY){window.MUSUBU_COMMUNITY.renderVotes();return;}if(!selected)return;const count=counts.get(selected.id)??'—';text('detailLike',liked.has(selected.id)?'mapLiked':'mapLike',{count});$('detailLike').disabled=liking||!db;}
 function detail(){
- if(!selected)return;const p=selected,v=view(p);$('placeDetailTitle').textContent=v.name;$('placeDetailMeta').textContent=kindLabel(p)+' · '+t('mapCategory_'+p.category)+' · '+(v.address||t('mapAddressUnknown'));
+ if(!selected)return;const p=selected,v=view(p);$('placeDetailTitle').textContent=v.name;$('placeDetailMeta').textContent=kindLabel(p)+' · '+categoryName(p)+' · '+(v.address||t('mapAddressUnknown'));
  document.querySelectorAll('#officialStories .destination-story').forEach(a=>a.hidden=a.id!=='story-'+p.story_key);
  $('officialStories').hidden=!p.story_key;$('communityStory').hidden=!!p.story_key;
  $('communityReason').textContent=v.reason;$('communityReason').lang=p.language;
@@ -120,6 +120,14 @@ function attachFukuokaPhotos(rows){
 // The launch category and the local suggestion are hints. Only a selection
 // made by the person filling out this form changes the submitted value.
 const categoryChoice=$('placeCategory'),suggestion=document.createElement('button');
+// 기타: the person names the category. Kept in the first wiki row of the new place (details.label).
+let labelField=null;
+function mountLabel(){
+ const T=window.MUSUBU_PLACE_TYPE;if(!T?.labelField)return;
+ if(!labelField){labelField=T.labelField('placeCategoryLabel',categoryChoice,'');suggestion.after(labelField);}
+ labelField.relabel();labelField.sync();
+}
+const categoryName=p=>window.MUSUBU_PLACE_TYPE?.customCategory(p)||t('mapCategory_'+p.category);
 const localized=(ko,ja,en)=>I.lang==='ja'?ja:I.lang==='en'?en:ko;
 suggestion.type='button';suggestion.hidden=true;categoryChoice.after(suggestion);
 function recommendCategory(){
@@ -137,8 +145,9 @@ function recommendCategory(){
 }
 for(const control of [$('placeName'),$('placeReason'),categoryChoice])control.addEventListener('input',recommendCategory);
 categoryChoice.addEventListener('change',()=>{categoryChoice.dataset.manual='yes';recommendCategory();});
-$('recommendForm').addEventListener('reset',()=>{delete categoryChoice.dataset.manual;suggestion.hidden=true;});
+$('recommendForm').addEventListener('reset',()=>{delete categoryChoice.dataset.manual;suggestion.hidden=true;setTimeout(()=>labelField?.sync(),0);});
 document.addEventListener('musubu:languagechange',recommendCategory);
+document.addEventListener('musubu:languagechange',mountLabel);
 
 // Off until the proposed narrowly scoped RPC and read grant are approved.
 const editCategories=C.categoryEditing===true;
@@ -244,7 +253,7 @@ $('continuePick').onclick=async()=>{
  if(!point)return;
  if(!formStarted){$('recommendForm').reset();submissionId=crypto.randomUUID();formStarted=true;}I.clear($('placeSubmitStatus'));$('sendPlace').disabled=false;
  showAddress();$('placeAddress').value=pointAddress;addressEdited=false;showOriginal();
- $('recommendDialog').showModal();document.body.classList.add('modal-open');
+ mountLabel();$('recommendDialog').showModal();document.body.classList.add('modal-open');
  const version=++addressVersion;addressRequest?.abort();const controller=new AbortController();addressRequest=controller;
  text('addressStatus','mapAddressLoading');const timer=setTimeout(()=>controller.abort(),10000);
  try{
@@ -278,7 +287,11 @@ $('recommendForm').onsubmit=async e=>{
   const image_url=await window.MUSUBU_REGISTRATION?.preparePhoto();
   const {error}=await account.db.from('places').insert({...(C.visitInfoEnabled===true&&visitEntry?{visit_details:visitEntry.values()}:{}),... (image_url?{image_url}:{}),id:submissionId,region:formRegion,latitude:point.lat,longitude:point.lng,name,category:data.get('category'),reason,tip,language:I.lang,address:data.get('address').trim(),address_original:addressEdited?data.get('address').trim():pointOriginal,pin_color:data.get('pin_color')});
   // The UUID is retained on retry. An identical accepted request cannot create duplicates.
-  if(error&&error.code!=='23505')throw error;text('placeSubmitStatus','mapSubmitted');$('recommendForm').reset();clearDraft();setPicking(false);await load();document.dispatchEvent(new Event('musubu:reward-earned'));
+  if(error&&error.code!=='23505')throw error;
+  const label=data.get('category')==='other'?window.MUSUBU_PLACE_TYPE?.cleanLabel($('placeCategoryLabel')?.value):'';
+  // The place is already public here; if naming the category fails it simply stays 기타 and can be edited.
+  if(label){const address=data.get('address').trim(),named=await db.from('place_edits').insert({place_id:submissionId,previous_id:null,name,reason,tip,address,address_original:addressEdited?address:pointOriginal,pin_color:data.get('pin_color'),language:I.lang,edit_note:'카테고리: '+label,place_type:'spot',category:'other',details:{label}});if(named.error)console.warn('[MUSUBU category]',named.error.code);}
+  text('placeSubmitStatus','mapSubmitted');$('recommendForm').reset();clearDraft();setPicking(false);await load();document.dispatchEvent(new Event('musubu:reward-earned'));
  }catch(error){text('placeSubmitStatus',error.code==='musubu_auth_required'?'accountAuthError':error.message?.includes('musubu_registration_limit')?'r42Limit':error.message==='r42PhotoError'?'r42PhotoError':'mapSaveError');$('sendPlace').disabled=false;}
  finally{sending=false;$('closeRecommend').disabled=false;}
 };

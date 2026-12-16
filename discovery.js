@@ -23,11 +23,20 @@ const placeCategories=[['all','discoverAll'],['history','phaseHistory'],['nature
 const shopCategories=[['all','discoverAll'],['meal','phaseMeal'],['dessert','phaseDessert'],['gift','phaseGift'],['stay','phaseStay']];
 const newCategories=[['all','discoverAll'],['attractions','uxNewAttractions'],['businesses','uxNewBusinesses']];
 const listCategories=()=>['new','bookmarks'].includes(source)?newCategories:source==='shops'?shopCategories:placeCategories;
+// 기타 places with a typed category: their own chip (#text) replaces 「기타」, which is listed only while an unnamed one exists.
+const customOf=p=>window.MUSUBU_PLACE_TYPE?.customCategory(p)||null;
+const filterKey=p=>{const name=customOf(p);return name?'custom:'+name:group(p);};
+function filterChips(){
+ const list=listCategories();if(list!==placeCategories)return list.map(([id,key])=>[id,t(key)]);
+ const others=X.places.filter(p=>p.region===region()&&M.publicPlace(p)&&!M.business(p)&&group(p)==='other');
+ const names=[...new Set(others.map(customOf).filter(Boolean))];
+ return [...list.filter(([id])=>id!=='other'||others.some(p=>!customOf(p))).map(([id,key])=>[id,t(key)]),...names.map(name=>['custom:'+name,name])];
+}
 const categories=[['all','discoverAll'],['history','discoverHistory'],['nature','discoverNature'],['walk','discoverWalk'],['local','mapCategory_local'],['other','mapCategory_other'],['meal','category_meal'],['dessert','category_dessert'],['gift','category_gift'],['stay','category_stay'],['saved','discoverSaved']];
 function group(p){if(M.business(p))return ['meal','dessert','gift','stay'].includes(p.category)?p.category:'other';if(p.story_key==='donam'&&!p.category_manual)return 'history';if(['walk','photo'].includes(p.category))return 'walk';return ['scenery','rest'].includes(p.category)?'nature':p.category==='local'?'local':'other';}
 function newEligible(p){return M.userPlace(p)&&!M.testPlace(p);}
 function newDate(p){const ms=M.publicDate(p)??Date.parse(p.created_at||'');return Number.isFinite(ms)?ms:null;}
-function matches(p){if(source==='bookmarks')return favorite(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source==='new')return newEligible(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source!=='shops'&&M.business(p))return false;if(source==='shops'&&!M.business(p))return false;if(source==='shops'&&recommendation==='business'&&!M.business(p))return false;if(source==='shops'&&recommendation==='new'&&!M.userPlace(p))return false;return filter==='all'||group(p)===filter;}
+function matches(p){if(source==='bookmarks')return favorite(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source==='new')return newEligible(p)&&(filter==='all'||(filter==='attractions'&&!M.business(p))||(filter==='businesses'&&M.business(p)));if(source!=='shops'&&M.business(p))return false;if(source==='shops'&&!M.business(p))return false;if(source==='shops'&&recommendation==='business'&&!M.business(p))return false;if(source==='shops'&&recommendation==='new'&&!M.userPlace(p))return false;return filter==='all'||filterKey(p)===filter;}
 function distance(p){if(window.MUSUBU_LOCATION)return window.MUSUBU_LOCATION.label(p);const r=window.MUSUBU_MAP_CONFIG.regions[region()],rad=x=>x*Math.PI/180;const a=Math.sin(rad(p.latitude-r.latitude)/2)**2+Math.cos(rad(r.latitude))*Math.cos(rad(p.latitude))*Math.sin(rad(p.longitude-r.longitude)/2)**2;return t(p.is_demo?'discoverDemoDistance':'discoverOrigin',{km:(6371*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a))).toFixed(1)});}
 function image(p){return p.shop_id?p.image_url:p.image_url||document.querySelector('#story-'+p.story_key+' .story-photo')?.getAttribute('src') || null;}
 function open(p){if(p.shop_id)A.openShop(p);else {X.choose(p);X.openDetail();}}
@@ -54,7 +63,7 @@ const v=p.shop_id?I.shopView(p):X.view(p),card=el('article','discovery-card'),bu
  if(options.mobileListing)content.append(media);
  const U=window.MUSUBU_PHASE_ONE;
 
- const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_other')));
+ const text=el('span','discovery-copy'),cat=el('small','phase-card-category');cat.append(el('span','phase-category-chip',customOf(p)||t([...placeCategories,...shopCategories].find(([id])=>id===group(p))?.[1]||'mapCategory_other')));
  // PHASE 05: no origin badge on cards (the source stays in the data and the detail); a fictional shop and an
  // example place get one plain grey line at the bottom of the card, never a coloured badge.
  const demoNote=!options.story&&p.shop_id&&p.is_demo?t('phaseDemoShop'):!options.story&&p.is_example&&!p.shop_id&&p.photoReference?(I.lang==='ja'?'参考写真':I.lang==='en'?'Reference photo':'참고 이미지'):'';
@@ -114,12 +123,12 @@ function renderMapShops(){document.querySelector('.map-list').hidden=true;if(!sh
  window.MUSUBU_SHOPS.filter(p=>p.region===region()&&matches(p)).forEach(p=>{const v=I.shopView(p),icon=L.divIcon({className:'map-pin nearby-map-pin',html:'<span><b>'+({meal:'🍚',dessert:'☕',gift:'🎁',stay:'🛏️'}[p.category])+'</b></span>',iconSize:[36,36],iconAnchor:[18,36]});const m=L.marker([p.latitude,p.longitude],{icon,title:v.name+' · '+t('demo'),alt:v.name});
  const content=el('div','discovery-popup');content.append(el('strong','',v.name),el('p','',summary(p)),el('small','',p.is_demo?t('demo'):t('mapCategory_'+p.category)));const b=el('button','community-button',t('mapDetails'));b.type='button';b.onclick=()=>{X.map.closePopup();open(p);};content.append(b);m.bindPopup(content).addTo(shopMarkers);});
 }
-function drawFilters(){tabs.hidden=true;tabs.replaceChildren();filters.hidden=false;section.dataset.activeFilter=filter;document.body.dataset.discoveryFilter=filter;for(const root of [filters,mapFilters]){root.replaceChildren();root.setAttribute('role','group');root.setAttribute('aria-label',t('mapCategory'));for(const [id,key]of listCategories()){const b=el('button','',t(key));b.type='button';b.setAttribute('aria-pressed',String(filter===id));b.onclick=()=>{filter=id;drawFilters();X.setFilter(matches);renderCards();$('mapPreview').hidden=true;};root.append(b);}}}
+function drawFilters(){const chips=filterChips();if(!chips.some(([id])=>id===filter)&&X.places.length){filter='all';X.setFilter(matches);}tabs.hidden=true;tabs.replaceChildren();filters.hidden=false;section.dataset.activeFilter=filter;document.body.dataset.discoveryFilter=filter;for(const root of [filters,mapFilters]){root.replaceChildren();root.setAttribute('role','group');root.setAttribute('aria-label',t('mapCategory'));for(const [id,name]of chips){const b=el('button','',name);b.type='button';b.setAttribute('aria-pressed',String(filter===id));b.onclick=()=>{filter=id;drawFilters();X.setFilter(matches);renderCards();$('mapPreview').hidden=true;};root.append(b);}}}
 function labels(){const titleKey=source==='bookmarks'?'uxBookmarks':source==='new'?'uxNew':source==='places'?(I.lang==='ko'?'uxNewAttractions':'phaseStoryTitle'):'uxShops';title.textContent=t(titleKey);shortcut.textContent=t('discoverNav');mapButton.textContent=t('phaseMapView');mapBack.textContent='‹ '+t(titleKey);note.textContent=t(source==='places'?'phaseStoryNote':recommendation==='popular'?'p3PopularNote':recommendation==='new'?'p3NewNote':'p3BusinessNote');$('browsePlaces').dataset.i18n=source==='places'?'phaseStoryBrowse':'discoverTitle';$('browsePlaces').textContent=t($('browsePlaces').dataset.i18n);drawFilters();renderCards();renderMapShops();}
 shortcut.onclick=()=>{selectSource('shops');$('browsePlaces').click();window.MUSUBU_SCREENS.go('story');requestAnimationFrame(()=>section.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}));};
 mapButton.onclick=()=>{setMapMode(true);mapPane.scrollIntoView({block:'start'});};
 document.addEventListener('musubu:place-list-rendered',()=>{renderMapShops();if(!document.querySelector('#placeList button')){const p=$('placeList').querySelector('p');if(p)p.textContent=t('discoverEmpty');}});
-document.addEventListener('musubu:places-loaded',()=>{renderCards();renderMapShops();});
+document.addEventListener('musubu:places-loaded',()=>{drawFilters();renderCards();renderMapShops();});
 document.addEventListener('musubu:favorites',()=>{renderCards();if(source==='bookmarks')X.setFilter(matches);});
 document.addEventListener('musubu:preview-stats',e=>{reviewStats=new Map();for(const r of e.detail.rows){if(!reviewStats.has(r.place_id))reviewStats.set(r.place_id,[]);reviewStats.get(r.place_id).push(r);}reviewStats.loaded=true;renderCards();});
 document.addEventListener('musubu:shop-stats',()=>{renderCards();renderMapShops();});

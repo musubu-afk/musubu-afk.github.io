@@ -80,8 +80,8 @@ function renderSummary(){
  field(counts,'couponUsed',used?String(used.length):'—');
  const guidance=el('div','coupon-account-note');
  const connected=A.currentPolicy.kind!=='guest';
- guidance.append(el('span','',t(connected?'accountRestorable':'accountConnectHelp')),
-  button(connected?'accountTitle':'accountDetails',openAccount,'coupon-account-link'));
+ // Status only: sign-in and account management stay behind the profile button above.
+ guidance.append(el('span','coupon-account-state'+(connected?' is-on':''),t(connected?'accountStateMember':'accountStateNone')));
  summary.replaceChildren(top,balance,counts,guidance);
  notice.textContent=t('couponDemoNotice');
 }
@@ -204,8 +204,11 @@ async function refresh(explicit=false){
  if(!inWallet()||redeeming||(!explicit&&!A.walletEntryAllowed))return;
  const version=++request;
  try{
-  const identity=await A.ensure();
-  if(version!==request||identity.id!==A.account?.id)return;
+  // Only an explicit start (or earning a coupon) creates a guest; opening this page shows "not signed in".
+  const identity=explicit?await A.ensure():await A.current();
+  if(version!==request)return;
+  if(!identity){rows=[];loadError=false;await A.policy();return;}
+  if(identity.id!==A.account?.id)return;
   const [{data,error}]=await Promise.all([
    A.db.from('community_rewards').select('id,kind,amount,used,created_at,used_at').order('created_at'),
    A.policy()

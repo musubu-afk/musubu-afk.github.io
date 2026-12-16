@@ -102,6 +102,8 @@ function mount() {
     categoryLabel(id) {
       const row = latest(id);
       if (!row || !window.MUSUBU_DISCOVERY?.group) return null;
+      const custom = window.MUSUBU_PLACE_TYPE?.customCategory?.(row);
+      if (custom) return custom;
       const group = window.MUSUBU_DISCOVERY.group(row);
       const key = {history:'phaseHistory', nature:'phaseNature', walk:'phaseWalk', local:'phaseExperience',
         meal:'phaseMeal', dessert:'phaseDessert', gift:'phaseGift', stay:'phaseStay'}[group] || 'mapCategory_other';

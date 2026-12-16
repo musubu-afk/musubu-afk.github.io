@@ -143,3 +143,6 @@
 .visit-access .visit-stop{display:block;line-height:1.5;overflow-wrap:anywhere}
 .visit-access .visit-bus-number{background:none;padding:0;color:#1a5335;font-size:inherit;font-weight:750}
 .visit-access .journey-info{vertical-align:middle;margin-inline-start:5px}
+
+.visit-subhead{margin:12px 0 4px;font-size:14px;font-weight:700;color:#385543}
+.visit-hours .visit-row dd{word-break:keep-all;overflow-wrap:anywhere}

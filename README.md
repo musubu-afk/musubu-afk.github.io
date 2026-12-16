@@ -266,6 +266,13 @@ Supabase 환경변수의 이름은 `ORS_API_KEY`, `GOOGLE_ROUTES_API_KEY`, `GOOG
 - 번역된 후기는 화면 언어로 먼저 보이고 「MUSUBU による翻訳 · 原文を見る」로 원문을 볼 수 있다. 목록에 없는 새 후기는 기존처럼 기기 내 번역·원문 선택·외부 번역을 안내한다.
 - 장소 수정 창은 화면의 번역이 아니라 저장된 원문으로 시작하고, 언어는 글에서 판별해 저장한다. 테스트 `tests/p10-content-ja.test.mjs`. DB·RLS·Storage·Edge 변경 없음.
 
+### 계정 표시·하카타역·카테고리 직접 입력 (2026-12-16, p11)
+
+- 쿠폰 화면을 여는 것만으로는 게스트 계정을 만들지 않는다(`account-auth.js` `current()`). 세션이 없으면 「로그인 전」으로 표시하고, 계정은 후기·장소 등록이나 사용자가 직접 시작할 때만 만든다. 세션은 브라우저마다 따로이며 공유 링크에는 로그인 정보가 들어가지 않는다.
+- 하카타역은 「시설마다 다름」 대신 첫차–막차와 역 이용 비용을 표시한다(`visit/catalog.js` `station`). 지하철 시각·요금은 `routes/data/fukuoka-subway.json`과 테스트로 대조한다. JR·신칸센은 2026-12-16 공식 시간표, 입장권은 JR九州営業部 안내 기준이며 시간표가 바뀌면 문구·URL·확인일을 함께 고친다.
+- 분류 「기타」를 고르면 이름을 직접 입력한다(20자, `place_edits.details.label`). 카드·상세·지도·코스·관광지 필터에서 「기타」 대신 입력한 글자를 그대로 표시하며 자동 번역하지 않는다. DB 검사 함수 변경이 먼저 필요하다: [CATEGORY-LABEL.sql](proposals/CATEGORY-LABEL.sql)(승인 후 적용).
+- 쿠폰 화면 하단에는 상태(로그인 전 / 로그인 중)만 표시하고, 로그인·로그아웃은 프로필 버튼에서 한다. 테스트 `tests/p11-account-category.test.mjs`.
+
 ### 테스트와 배포
 
 1. `node --test tests/*.test.mjs routes/*.test.mjs`로 자동 테스트를 실행한다.

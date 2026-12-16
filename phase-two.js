@@ -294,16 +294,16 @@ class Detail {
   if(!this.langNote){this.langNote=make('div','p7-lang-note');this.langNote.setAttribute('aria-live','polite');}
   if(this.intro.nextSibling!==this.langNote)this.intro.after(this.langNote);
   this.langNote.replaceChildren();this.langNote.hidden=true;this.intro.removeAttribute('lang');
-  // A wiki edit (community.js) replaces the text and carries its own language; MUSUBU translations then no longer apply.
+  // A wiki edit (community.js) replaces the text and carries its own language; place-scope.js says which fields still have a translation.
   const wiki=p.wiki||null,written=wiki?.language||p.language;
   const lang=I.lang,src=['ko','ja','en'].includes(written)?written:'ko';
   if(this.shop||story||lang===src)return;
   const L=(ko,ja,en)=>({ko,ja,en})[lang]||ko;
-  const S=window.MUSUBU_PLACE_SCOPE,nameBasis=wiki?null:S?.basis?.(p,lang,'name'),reasonBasis=wiki?null:S?.basis?.(p,lang,'reason');
+  const S=window.MUSUBU_PLACE_SCOPE,nameBasis=S?.basis?.(p,lang,'name'),reasonBasis=S?.basis?.(p,lang,'reason');
   const srcName={ko:L('한국어','韓国語','Korean'),ja:L('일본어','日本語','Japanese'),en:L('영어','英語','English')}[src];
   const lines=[];
   if(nameBasis==='translation'||nameBasis==='transliteration'){
-   lines.push(make('span','p7-lang-name',(nameBasis==='transliteration'?L('발음 표기','読み方の表記','Romanised reading'):L('MUSUBU 번역 이름','MUSUBU による訳名','Name translated by MUSUBU'))+' · '+L('공식 명칭 아님','公式名称ではありません','not an official name')+' · '+L('원래 이름','元の名前','Original name')+': '+p.name));
+   lines.push(make('span','p7-lang-name',(nameBasis==='transliteration'?L('발음 표기','読み方の表記','Romanised reading'):L('MUSUBU 번역 이름','MUSUBU による訳名','Name translated by MUSUBU'))+' · '+L('공식 명칭 아님','公式名称ではありません','not an official name')+' · '+L('원래 이름','元の名前','Original name')+': '+(wiki?.name||p.name)));
   }
   const original=(wiki?wiki.reason:p.reason)||'';
   if(original&&v.reason===original){

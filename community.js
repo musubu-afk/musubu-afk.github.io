@@ -40,7 +40,10 @@ $('detailLike').onclick=()=>vote(1);
 function currentReview(r){return {...r,...(reviewEdits.find(e=>e.review_id===r.id)||{}),id:r.id,created_at:r.created_at};}
 function openEditor(type,row,versionContent=null){
  if(!row)return;editorTarget={type,row,previous:type==='place'?edits.get(row.id)?.[0]?.id||null:reviewEdits.find(e=>e.review_id===row.id)?.id||null};
- const v=versionContent||(type==='place'?X.view(row):currentReview(row));$('wikiForm').reset();I.clear($('wikiStatus'));
+ // The form always starts from the stored text, not from the translation on screen: saving an address fix on the
+ // Japanese page must not replace the writer's Korean text for everyone.
+ const stored=row.wiki||row;
+ const v=versionContent||(type==='place'?{...X.view(row),name:stored.name,reason:stored.reason,tip:stored.tip}:currentReview(row));$('wikiForm').reset();I.clear($('wikiStatus'));
  $('wikiPlaceFields').hidden=type!=='place';$('wikiRatingField').hidden=type==='place';$('wikiName').required=type==='place';$('wikiName').value=v.name||'';$('wikiAddress').value=(v.addressPartial?v.address_original:v.address)||'';$('wikiPinColor').value=v.pin_color||(row.kind==='official'?'blue':row.kind==='walk'?'orange':'green');$('wikiTip').value=v.tip||'';$('wikiRating').value=String(v.rating||5);
  $('wikiText').minLength=type==='place'?10:2;$('wikiText').maxLength=type==='place'?1200:1000;
  let content=v.reason||v.review_text||'';
@@ -52,7 +55,7 @@ $('wikiForm').onsubmit=async e=>{
  e.preventDefault();if(busy||!editorTarget)return;const {type,row,previous}=editorTarget,content=$('wikiText').value.trim(),note=$('wikiNote').value.trim();if(content.length<(type==='place'?10:2)||note.length<2)return;
  const PT=window.MUSUBU_PLACE_TYPE;if(type==='place'&&PT&&!PT.confirmChange())return;
  busy=true;$('saveWiki').disabled=true;status($('wikiStatus'),'saving');
- try{const data=type==='place'?{place_id:row.id,previous_id:previous,name:$('wikiName').value.trim(),reason:content,tip:$('wikiTip').value.trim(),address:$('wikiAddress').value.trim(),address_original:$('wikiAddress').value.trim()!==X.view(row).address?$('wikiAddress').value.trim():(X.view(row).address_original||row.address_original||row.address||''),pin_color:$('wikiPinColor').value,language:I.lang,edit_note:note,...(PT?.payload()||{})}:{review_id:row.id,previous_id:previous,rating:Number($('wikiRating').value),review_text:content,language:I.lang,edit_note:note};
+ try{const data=type==='place'?{place_id:row.id,previous_id:previous,name:$('wikiName').value.trim(),reason:content,tip:$('wikiTip').value.trim(),address:$('wikiAddress').value.trim(),address_original:$('wikiAddress').value.trim()!==X.view(row).address?$('wikiAddress').value.trim():(X.view(row).address_original||row.address_original||row.address||''),pin_color:$('wikiPinColor').value,language:window.MUSUBU_REVIEW_CARDS?.sourceLanguage?.(content,I.lang)||I.lang,edit_note:note,...(PT?.payload()||{})}:{review_id:row.id,previous_id:previous,rating:Number($('wikiRating').value),review_text:content,language:I.lang,edit_note:note};
  const {error}=await db.from(type==='place'?'place_edits':'place_review_edits').insert(data);if(error)throw error;
  editor.close();await X.load();if(type==='review')await loadReviews();if($('placeDialog').open){renderWiki(X.selected);}status($('placeReviewStatus'),'editSaved');
  }catch(error){status($('wikiStatus'),String(error.message).includes('version_conflict')?'editConflict':'mapSaveError');}finally{busy=false;$('saveWiki').disabled=false;renderVotes();}

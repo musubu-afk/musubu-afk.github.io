@@ -25,12 +25,14 @@ const newCategories=[['all','discoverAll'],['attractions','uxNewAttractions'],['
 const listCategories=()=>['new','bookmarks'].includes(source)?newCategories:source==='shops'?shopCategories:placeCategories;
 // 기타 places with a typed category: their own chip (#text) replaces 「기타」, which is listed only while an unnamed one exists.
 const customOf=p=>window.MUSUBU_PLACE_TYPE?.customCategory(p)||null;
-const filterKey=p=>{const name=customOf(p);return name?'custom:'+name:group(p);};
+// The chip id is the meaning (custom:station), so 駅 / 역 / Station share one chip; untranslated names keep their own.
+const customKey=p=>window.MUSUBU_PLACE_TYPE?.categoryKey?.(p)||null;
+const filterKey=p=>customKey(p)||group(p);
 function filterChips(){
  const list=listCategories();if(list!==placeCategories)return list.map(([id,key])=>[id,t(key)]);
  const others=X.places.filter(p=>p.region===region()&&M.publicPlace(p)&&!M.business(p)&&group(p)==='other');
- const names=[...new Set(others.map(customOf).filter(Boolean))];
- return [...list.filter(([id])=>id!=='other'||others.some(p=>!customOf(p))).map(([id,key])=>[id,t(key)]),...names.map(name=>['custom:'+name,name])];
+ const named=new Map();for(const p of others){const k=customKey(p);if(k&&!named.has(k))named.set(k,customOf(p));}
+ return [...list.filter(([id])=>id!=='other'||others.some(p=>!customKey(p))).map(([id,key])=>[id,t(key)]),...named];
 }
 const categories=[['all','discoverAll'],['history','discoverHistory'],['nature','discoverNature'],['walk','discoverWalk'],['local','mapCategory_local'],['other','mapCategory_other'],['meal','category_meal'],['dessert','category_dessert'],['gift','category_gift'],['stay','category_stay'],['saved','discoverSaved']];
 function group(p){if(M.business(p))return ['meal','dessert','gift','stay'].includes(p.category)?p.category:'other';if(p.story_key==='donam'&&!p.category_manual)return 'history';if(['walk','photo'].includes(p.category))return 'walk';return ['scenery','rest'].includes(p.category)?'nature':p.category==='local'?'local':'other';}

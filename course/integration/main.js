@@ -7,7 +7,7 @@
 //   weather  visit/weather.js forecast() for the region centre (Asia/Tokyo, Asia/Seoul), once per region
 //   location routes/location.js geoOptions + fix(), only when the visitor presses 현재 위치
 // No snapshot, no test data, no merchants (none are approved), no community posts, no DB writes.
-import {mountCoursePlanner} from '../interface.js?v=p09';
+import {mountCoursePlanner} from '../interface.js?v=p12';
 import {createHostOptions, connectHost, liveRows, withPageNames} from './host.js?v=p09';
 import {LEAFLET_COURSE_CSS} from './leaflet-map.js?v=p09';
 import {fromVisitForecast, weatherLookup} from '../weather.js?v=p09';
@@ -29,7 +29,7 @@ let planner = null, root = null, entered = false, loading = false;
 function css() {
   if (doc.querySelector('link[data-course-css]')) return;
   const link = doc.createElement('link');
-  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p09', import.meta.url).href; link.dataset.courseCss = '';
+  link.rel = 'stylesheet'; link.href = new URL('../course.css?v=p12', import.meta.url).href; link.dataset.courseCss = '';
   const st = doc.createElement('style');
   st.dataset.courseCss = '';
   st.textContent = LEAFLET_COURSE_CSS + '.course-planner .cp-map .leaflet-container{height:100%}' +

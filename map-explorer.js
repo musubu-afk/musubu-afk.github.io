@@ -74,7 +74,7 @@ function fillCard(p,{save,card,cover,title,category,stats,reason,detail,route}){
  cover.onerror=()=>{failedImages.add(src);cover.hidden=true;card.classList.add('m4-no-photo');};
  card.classList.toggle('m4-no-photo',cover.hidden);title.textContent=v.name;
  // PHASE 07-A: #category │ ★ rating (count) — rating and divider only with reviews; no "no reviews yet" text.
- const label=t(({meal:'category_meal',dessert:'category_dessert',stay:'category_stay',gift:'category_gift'})[p.category]||(p.category&&window.MUSUBU_LOCALES[I.lang]?.['mapCategory_'+p.category]?'mapCategory_'+p.category:D.listCategories().find(([id])=>id===D.group(p))?.[1]||'mapCategory_other'));
+ const label=window.MUSUBU_PLACE_TYPE?.customCategory(p)||t(({meal:'category_meal',dessert:'category_dessert',stay:'category_stay',gift:'category_gift'})[p.category]||(p.category&&window.MUSUBU_LOCALES[I.lang]?.['mapCategory_'+p.category]?'mapCategory_'+p.category:D.listCategories().find(([id])=>id===D.group(p))?.[1]||'mapCategory_other'));
  const tag=make('span','p5-tag',label),metric=D.metrics(p);category.replaceChildren(tag);
  if(metric.count){const divider=make('span','m4-divider','│');divider.setAttribute('aria-hidden','true');category.append(divider,make('span','m4-rating','★ '+metric.rating.toFixed(1)+' ('+metric.count+')'));}
  const extra=[p.is_example?t('mapExample'):p.is_demo?t('phaseDemoShop'):'',position?t(p.shop_id?'locationDemoDistance':'locationDistance',{km:window.MUSUBU_LOCATION.kilometres(position,p).toFixed(1)}):''].filter(Boolean);

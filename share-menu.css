@@ -22,3 +22,10 @@
 .musubu-share-thumb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .musubu-share-thumb [hidden]{display:none!important}
 @media(max-width:360px){.musubu-share-thumb{flex-basis:68px;width:68px;height:68px}}
+
+/* p11: Instagram is the third option; copying the link stays as a small row under the buttons. */
+.musubu-share-icon.instagram{background:#a8327a}
+.musubu-share-hint{margin:8px 0 0;font-size:12px;line-height:1.5;color:#68776d;text-align:center;word-break:keep-all}
+.musubu-share-copy{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:8px;border:1px solid #dce5de;border-radius:10px;background:#fff;color:#385543;font:inherit;font-size:13px;cursor:pointer;box-shadow:none}
+.musubu-share-copy .musubu-share-icon{width:20px;height:20px;background:none}.musubu-share-copy .musubu-share-icon svg{width:18px;height:18px}
+.musubu-share-copy:focus-visible{outline:2px solid #385543;outline-offset:2px}

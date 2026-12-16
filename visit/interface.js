@@ -1,11 +1,11 @@
-import {visitProfile,community} from './catalog.js?v=p07b';
+import {visitProfile,community} from './catalog.js?v=p11';
 import {parkingSummary,parkingFacts} from './parking.js?v=u23';
 import {forecast, sky, validCoordinates} from './weather.js';
 import {localTime, scheduleDay, operatingState, recommend} from './planning.js?v=journey-poi1';
-import {translator} from './labels.js?v=p07b';
+import {translator} from './labels.js?v=p11';
 import {mapLinks} from './access.js';
-import {mountRoutes} from '../routes/interface.js?v=p10';
-import {openViewer} from '../routes/viewer.js?v=p10';
+import {mountRoutes} from '../routes/interface.js?v=p11';
+import {openViewer} from '../routes/viewer.js?v=p11';
 import {labels as routeLabels} from '../routes/labels.js?v=tf1';
 import {charichari,bikeParking,cityBicycleParking,metresText} from '../routes/bike.js?v=u23';
 import {verifiedPortNear,loadBikePorts,loadedPorts,usablePort} from '../routes/bike-ports.js?v=u13';
@@ -241,6 +241,18 @@ function drawHours(state,now) {
     if(p.unidentified&&p.fee?.kind)row(list,t('cost'),t('fee_'+p.fee.kind));
     tip.hidden=true;return;
   }
+  // A railway station: first and last departures and what it costs to enter or ride, instead of opening hours.
+  if(p.station){
+    heading.textContent=t('firstLast');heading.dataset.open='false';
+    for(const r of p.station.times)row(list,r.label[lang],r.text[lang]);
+    if(!info.firstElementChild){
+      info.append(list);
+      const costs=el('dl');for(const r of p.station.costs)row(costs,r.label[lang],r.text[lang]);
+      info.append(el('h4',t('stationCost'),'visit-subhead'),costs);
+      if(p.note)info.append(el('p',p.note[lang],'visit-note'));
+    }
+    tip.hidden=true;return;
+  }
   const intervals=day.periods.map(r=>r.open+'–'+r.close).join(' / ');
   const daylight=p.schedule?.mode==='daylight';
   row(list,t('today'),daylight?[t('daylight'),intervals].filter(Boolean).join(' · '):day.state==='scheduled'?intervals:t(day.state));
@@ -347,7 +359,7 @@ function show(place) {
   if(!p.timezone)return;
   const t=translator(lang), root=el('section',null,'visit-info');
   const hours=el('section',null,'visit-hours'), header=el('div',null,'visit-head');
-  const title=el('h3');title.append(icon('hours'),document.createTextNode(t(p.restricted||p.unidentified?'visitInfo':p.fee?.kind?'hoursCost':'hours')));
+  const title=el('h3');title.append(icon('hours'),document.createTextNode(t(p.station?'stationHours':p.restricted||p.unidentified?'visitInfo':p.fee?.kind?'hoursCost':'hours')));
   const heading=el('span',null,'visit-state');
   header.append(title,heading);hours.append(header);
   if(p.scope)hours.append(el('small',p.scope[lang],'visit-scope'));

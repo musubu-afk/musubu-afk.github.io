@@ -35,6 +35,13 @@ async function ensure(){
  }
  return pending;
 }
+// The session already on this device, or null. Never creates a guest: looking at the coupon page is not signing in.
+async function current(){
+ if(account)return account;
+ const found=await user();
+ if(found&&!account)account=found;
+ return account;
+}
 db.auth.onAuthStateChange((event,session)=>{
  const previous=account?.id;
  account=session?.user||null;
@@ -45,9 +52,14 @@ db.auth.onAuthStateChange((event,session)=>{
  }
 });
 async function policy(){
- if(!account)return currentPolicy;
- const id=account.id;
+ const id=account?.id;
  if(!settings)settings=X.readAuthSettings().then(data=>data.external||{}).catch(()=>{settings=null;return {};});
+ // A visitor without a session cannot call the account RPC; the public provider setting decides the Google button.
+ if(!id){
+  const external=await settings;
+  if(!account)currentPolicy={...currentPolicy,google:external.google===true,email:false,kind:'guest'};
+  return currentPolicy;
+ }
  const [{data,error},external]=await Promise.all([db.rpc('coupon_account_policy'),settings]);
  if(id!==account?.id)return currentPolicy;
  if(error){
@@ -149,7 +161,7 @@ async function finishOAuth(){
 }
 document.addEventListener('DOMContentLoaded',finishOAuth);
 window.MUSUBU_ACCOUNT={
- db,ensure,policy,google,signOut,requestEmail,verifyEmail,
+ db,ensure,current,policy,google,signOut,requestEmail,verifyEmail,
  get currentPolicy(){return currentPolicy;},
  get account(){return account;},get walletEntryAllowed(){return allowWalletEntry;}
 };

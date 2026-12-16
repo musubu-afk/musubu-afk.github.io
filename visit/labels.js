@@ -14,6 +14,7 @@ const labels = {
   cost:['이용 비용','費用','Cost'], hoursCost:['운영시간 및 이용 비용','営業時間・費用','Hours & cost'], visitInfo:['방문 안내','訪問案内','Visiting'],
   fee_order:['입장료 없음 · 주문한 메뉴 가격','入場料なし・注文したメニューの料金','No admission; you pay for what you order'],
   fee_purchase:['입장료 없음 · 구매한 상품 가격','入場料なし・購入した商品の代金','No admission; you pay for what you buy'],
+  stationHours:['열차 시간 및 역 이용 비용','列車の時間・駅の利用料金','Train hours & station costs'], firstLast:['첫차–막차','始発〜最終','First–last train'], stationCost:['역 이용 비용','駅の利用料金','Station costs'],
   fee_varies:['시설마다 다름','施設ごとに異なる','Varies by facility'],
   varies:['시설마다 운영시간 다름','施設ごとに営業時間が異なる','Hours vary by facility'],
   restricted:['일반 공개 시설 아님','一般公開施設ではありません','Not open to the public'],

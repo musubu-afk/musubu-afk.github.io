@@ -132,7 +132,7 @@ export const sites = {
 // A chain branch is used only when the row names it; otherwise the entry says why nothing is shown.
 // `sameAs` reuses an official entry for the same place (its parking data too). course/ reads `sites` only.
 const checked = '2026-12-15';
-const ordered = {kind:'order'}, bought = {kind:'purchase'}, varies = {kind:'varies'};
+const ordered = {kind:'order'}, bought = {kind:'purchase'};
 export const community = {
   // 오호리공원 (resident row) = official 大濠公園.
   '94380cb2-9874-4524-b5c5-b719cb13ebfa': {sameAs:'ceb3134d-f2f8-4203-b3ac-4df8a935edd0'},
@@ -169,9 +169,26 @@ export const community = {
     sources:[source('https://www.crossroadfukuoka.jp/en/vegetarian-muslim/16801',['schedule','address'],checked)]
   },
   'b83d5804-a0b9-4632-b2b9-86804b996a6c': {
-    name:'博多駅', schedule:{mode:'varies'}, fee:varies,
-    note:words('역과 역 안 상업시설은 시설마다 운영시간이 달라요. 이용할 시설의 공식 안내를 확인해 주세요.','駅と駅ビルの商業施設は、施設ごとに営業時間が異なります。利用する施設の公式案内をご確認ください。','Station and shopping facilities each have their own hours. Check the facility you plan to use.'),
-    sources:[source('https://www.jrhakatacity.com/',['schedule'],checked)]
+    name:'博多駅', schedule:{mode:'varies'},
+    // First and last departures from this station and what it costs to enter or ride. Subway times and fares are
+    // computed from routes/data/fukuoka-subway.json (tests/p11 recomputes them); JR from the operators' timetables.
+    station:{
+      times:[
+        {label:words('지하철','地下鉄','Subway'),text:words('05:30–00:40 (일·공휴일 막차 00:13)','5:30〜0:40（日曜・祝日の最終は0:13）','05:30–00:40 (Sundays & holidays until 00:13)')},
+        {label:words('JR 재래선','JR在来線','JR local lines'),text:words('05:01–00:16','5:01〜0:16','05:01–00:16')},
+        {label:words('신칸센','新幹線','Shinkansen'),text:words('06:00–23:28','6:00〜23:28','06:00–23:28')}],
+      costs:[
+        {label:words('역 입장권','入場券','Platform ticket'),text:words('어른 150엔 · 어린이 70엔 (JR 개찰구 안 2시간, 승차 불가)','おとな150円・こども70円（JR改札内2時間、乗車不可）','Adult ¥150 · child ¥70 (inside JR gates for 2 hours, no boarding)')},
+        {label:words('지하철 요금','地下鉄運賃','Subway fare'),text:words('어른 210–340엔 · 어린이 110–170엔 (거리별)','おとな210〜340円・こども110〜170円（区間別）','Adult ¥210–340 · child ¥110–170 (by distance)')},
+        {label:words('JR 승차권','JRのきっぷ','JR ticket'),text:words('목적지에 따라 다름','行き先により異なります','Depends on the destination')}]},
+    note:words('하카타역 출발 첫차–막차예요. JR은 2026년 12월 16일(평일) 시간표 기준이며, 방면·요일·연말연시에 따라 달라요. 역 건물 상점은 영업시간이 따로 있어요.','博多駅発の始発〜最終です。JRは2026年12月16日（平日）の時刻表によるもので、方面・曜日・年末年始により異なります。駅ビルの店舗は営業時間が別に定められています。','First to last departures from Hakata. JR times are from the timetable for Wed 16 Dec 2026 and vary by direction, day and over New Year. Shops in the station building keep their own hours.'),
+    sources:[
+      source('https://subway.city.fukuoka.lg.jp/subway/about/data/kukohakozaki_timetable.xls',['station.subway'],'2026-12-08'),
+      source('https://subway.city.fukuoka.lg.jp/subway/about/data/nanakuma_timetable.xlsx',['station.subway'],'2026-12-08'),
+      source('https://www.jrkyushu-timetable.jp/cgi-bin/sp/sp-tt_dep.cgi/2828301l/',['station.jr'],'2026-12-16'),
+      source('https://www.jrkyushu-timetable.jp/cgi-bin/sp/sp-tt_dep.cgi/2828302l/',['station.jr'],'2026-12-16'),
+      source('https://timetable.jr-odekake.net/station-timetable/4102002001',['station.shinkansen'],'2026-12-16'),
+      source('https://note.com/jrkyushu_tetsudo/n/n8ef8cddf2a94',['station.platformTicket'],'2026-12-16')]
   },
   // Student dormitory: no visitor policy published, so it is not presented as a place to visit.
   'a0819a73-da19-4409-91b0-e0cb853ee2fe': {

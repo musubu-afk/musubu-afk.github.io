@@ -172,3 +172,6 @@ dialog .visit-access .visit-bike-line>button.journey-info::after{content:'';posi
 .pt-visit dd{margin:0;font-size:14px;overflow-wrap:anywhere}
 .pt-visit-note{margin:8px 0 0;color:#6b776f;font-size:12px}
 @media (pointer:coarse){.pt-back{min-height:44px}#wikiForm label.pt-check{min-height:44px}}
+
+.pt-label-field[hidden]{display:none}
+.pt-label-field .pt-label-hint{color:#52705f}

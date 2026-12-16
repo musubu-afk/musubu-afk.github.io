@@ -209,3 +209,6 @@ body[data-browse-view=coupon] #couponShops .discovery-cards{grid-template-column
  .coupon-account-dialog .account-text-button{font-size:16px;min-height:40px}
  .coupon-account-dialog .account-login-line .account-text-button{min-height:36px}
 }
+
+.coupon-account-state{padding:3px 9px;border:1px solid #ffffff80;border-radius:999px;color:#fff;font-size:12px;line-height:1.4}
+.coupon-account-note>span{flex:1 1 180px;line-height:1.5}

@@ -282,7 +282,7 @@ class Detail {
   };
   this.hero.src=heroSrc;
  }else this.hero.removeAttribute('src');
- this.chips.replaceChildren(...(this.shop||p.category?[make('span','',t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();/* PHASE 05: category only as a hashtag; the fictional-shop and example notices stay in the text below. */this.chips.querySelectorAll('span').forEach(x=>x.classList.add('p5-tag'));if(this.meta.firstChild!==this.chips)this.meta.prepend(this.chips);
+ this.chips.replaceChildren(...(this.shop||p.category?[make('span','',window.MUSUBU_PLACE_TYPE?.customCategory(p)||t(category(p)))]:[]));this.meta.querySelector('.phase-origin')?.remove();/* PHASE 05: category only as a hashtag; the fictional-shop and example notices stay in the text below. */this.chips.querySelectorAll('span').forEach(x=>x.classList.add('p5-tag'));if(this.meta.firstChild!==this.chips)this.meta.prepend(this.chips);
  const raw=window.MUSUBU_LOCATION.label(p);this.dist.replaceChildren(U.icon('pin'),document.createTextNode(U.distance(raw)));this.dist.title=raw;this.dist.setAttribute('aria-label',raw);
  const story=p.story_key&&$('story-'+p.story_key);this.intro.textContent=this.shop?v.description:[story?.querySelector('p')?.textContent||v.reason||'',p.photoReference?.[I.lang]||p.photoReference?.ko||''].filter(Boolean).join('\n');
  this.renderLangNote(p,v,story);this.emptyTitle.textContent=t('recentReviews');this.empty.textContent=t('p2NoReviews');if(this.shop)this.renderShopTabs(p,v);this.syncHeart();this.updateStats();
@@ -393,6 +393,8 @@ $('showReviews').addEventListener('click',()=>shop.selectShopTab('reviews'),true
 $('openReview').addEventListener('click',()=>{if($('shopDialog').open)shop.openShopReviewForm();});
 function refresh(){if(place.p)place.render(place.p);if(shop.p)shop.render(shop.p);close.setAttribute('aria-label',t('mapClose'));close.title=t('mapClose');}
 document.addEventListener('musubu:place-detail',e=>queueMicrotask(()=>place.render(e.detail.place)));
+// A saved edit can rename the category while the detail is open: redraw only the category tag.
+document.addEventListener('musubu:places-loaded',()=>{const p=window.MUSUBU_EXPLORE.selected,tag=place.chips?.querySelector('span');if(tag&&p&&document.getElementById('placeDialog').open)tag.textContent=window.MUSUBU_PLACE_TYPE?.customCategory(p)||t(category(p));});
 document.addEventListener('musubu:place-photos',e=>{if(place.p&&place.p.id===e.detail?.id&&place.dialog.open)place.render(place.p);});
 document.addEventListener('musubu:shop-detail',e=>queueMicrotask(()=>shop.render(e.detail.shop)));
 document.addEventListener('musubu:preview-stats',e=>{stats=e.detail.rows;place.updateStats();});

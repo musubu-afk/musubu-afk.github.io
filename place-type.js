@@ -9,6 +9,7 @@ const DAYS=['mon','tue','wed','thu','fri','sat','sun','holiday','irregular'];
 const PAY={fukuoka:['cash','card','paypay','ic','qr','other'],nonsan:['cash','card','qr','other']};
 const STAY=['15','30','60','90','120','180'];
 const PRICE={fukuoka:['~1000','1000-2000','2000-3000','3000-5000','5000~'],nonsan:['~10000','10000-20000','20000-30000','30000-50000','50000~']};
+const LABEL_MAX=20;
 const FIELDS={spot:['fee','hours','stay'],business:['hours','closed','price','menu','payments','phone']};
 const words={
  step:['이 장소는 어떤 곳인가요?','この場所はどんな所ですか？','What kind of place is this?'],
@@ -23,6 +24,9 @@ const words={
  confirm:['{from} → {to}(으)로 변경됩니다. 저장할까요?','{from} → {to} に変更します。保存しますか？','Change {from} → {to} and save?'],
  reasonHint:['유형을 바꾸는 이유를 적어 주세요.','種類を変える理由を書いてください。','Please say why the type changes.'],
  category:['분류','分類','Category'],
+ otherOption:['기타 (직접 입력)','その他（直接入力）','Other (type your own)'],
+ label:['카테고리 이름 직접 입력','カテゴリー名を入力','Name your category'], labelPh:['예: 쇼핑','例：ショッピング','e.g. Shopping'],
+ labelHint:['「기타」 대신 #입력한 이름으로 표시돼요. (20자 이내)','「その他」の代わりに #入力した名前 で表示されます。（20文字以内）','Shown as #your text instead of “Other” (20 characters or fewer).'],
  fee:['입장료','入場料','Admission'], feePh:['예: 무료 / 어른 500엔','例：無料／大人500円','e.g. Free / adults ¥500'],
  feePhKo:['예: 무료 / 어른 3,000원','例：無料／大人3,000ウォン','e.g. Free / adults ₩3,000'],
  hoursSpot:['운영시간 (선택)','開園・開館時間（任意）','Opening hours (optional)'], hoursShort:['운영시간','開園・開館時間','Opening hours'],
@@ -52,6 +56,9 @@ const w=(k,vars={})=>(words[k]?.[lang()]??k).replace(/\{(\w+)\}\(으\)로/g,(_,v
 
 // Type of a place or an edit row: explicit place_type, else from category (meal/dessert/gift/stay = 가맹점), else 관광지.
 const typeOf=r=>r?.place_type==='business'||r?.place_type==='spot'?r.place_type:BUSINESS.includes(r?.category)?'business':'spot';
+// 기타 with a typed name: stored as details.label, shown everywhere in place of 「기타」. The category itself stays 'other'.
+const cleanLabel=v=>typeof v==='string'?[...v.replace(/[#<>\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim()].slice(0,LABEL_MAX).join('').trim():'';
+const customCategory=p=>p&&!p.shop_id&&p.category==='other'?cleanLabel(p.details?.label)||null:null;
 const categoriesFor=type=>type==='business'?BUSINESS:SPOT;
 // Effective type per history row, oldest → newest, starting from the original place row. Edits without
 // place_type/category inherit the previous type.
@@ -65,6 +72,7 @@ function cleanDetails(type,raw){
  const d={};for(const k of FIELDS[type]){const v=raw?.[k];
   if(Array.isArray(v)){const list=[...new Set(v.filter(x=>DAYS.includes(x)||Object.values(PAY).flat().includes(x)))].slice(0,8);if(list.length)d[k]=list;}
   else if(typeof v==='string'&&v.trim())d[k]=v.trim().slice(0,200);}
+ if(type==='spot'){const label=cleanLabel(raw?.label);if(label)d.label=label;}
  if(d.phone&&!/^[0-9+() -]{6,20}$/.test(d.phone))delete d.phone;
  return Object.keys(d).length?d:null;
 }
@@ -81,7 +89,7 @@ function detailRows(type,d){
   rows.push({key:k,label,text});}
  return rows;
 }
-const api={typeOf,categoriesFor,historyTypes,cleanDetails,detailRows,BUSINESS,SPOT,words,w};
+const api={typeOf,cleanLabel,customCategory,LABEL_MAX,categoriesFor,historyTypes,cleanDetails,detailRows,BUSINESS,SPOT,words,w};
 if(typeof module!=='undefined')module.exports=api;
 if(typeof document==='undefined'){root.MUSUBU_PLACE_TYPE=api;return;}
 
@@ -119,13 +127,26 @@ function checks(name,label,options,selected){const fs=el('fieldset','pt-checks')
  fs.append(box);return fs;}
 function select(id,label,options,value,none,fmt){const s=el('select');const z=el('option',null,none);z.value='';s.append(z);
  for(const o of options){const opt=el('option',null,fmt?fmt(o):w('mapCategory_'+o));opt.value=o;s.append(opt);}s.value=options.includes(value)?value:'';return field(label,s,id);}
+// Name field that belongs to a category select: visible and required only while 기타 is chosen. Also used by the
+// new-place form (explore.js).
+function labelField(id,choice,value){
+ const wrap=text(id,w('label'),value,w('labelPh'),LABEL_MAX),input=wrap.querySelector('input');wrap.classList.add('pt-label-field');
+ wrap.append(el('p','pt-hint pt-label-hint',w('labelHint')));
+ const sync=()=>{const on=choice.value==='other';wrap.hidden=!on;input.required=on;};
+ input.oninput=()=>input.setCustomValidity('');
+ input.oninvalid=()=>input.setCustomValidity(input.value?'':w('label'));
+ choice.addEventListener('change',()=>{sync();if(!wrap.hidden)input.focus();});sync();wrap.sync=sync;
+ wrap.relabel=()=>{wrap.querySelector('label').textContent=w('label');input.placeholder=w('labelPh');wrap.querySelector('.pt-label-hint').textContent=w('labelHint');};
+ return wrap;
+}
 function drawFields(){
  let box=$('ptFields');if(!box){box=el('div','pt-fields');box.id='ptFields';$('wikiTip').after(box);}
  box.replaceChildren();const type=state.chosen,d=state.details||{},fk=region()!=='nonsan';
  // Category list follows the type; keep the current category when it fits.
  const cats=categoriesFor(type),cat=cats.includes(state.category)?state.category:cats[0];
- const c=el('select');for(const o of cats){const opt=el('option',null,root.MUSUBU_I18N?.t('mapCategory_'+o)||o);opt.value=o;c.append(opt);}c.value=cat;
+ const c=el('select');for(const o of cats){const opt=el('option',null,o==='other'?w('otherOption'):root.MUSUBU_I18N?.t('mapCategory_'+o)||o);opt.value=o;c.append(opt);}c.value=cat;
  box.append(field(w('category'),c,'ptCategory'));
+ if(type==='spot')box.append(labelField('ptLabel',c,d.label));
  if(type==='spot'){
   box.append(text('ptFee',w('fee'),d.fee,w(fk?'feePh':'feePhKo')),text('ptHoursSpot',w('hoursSpot'),d.hours,'09:00–17:00'),
    select('ptStay',w('stay'),STAY,d.stay,w('stayNone'),stayLabel));
@@ -155,7 +176,7 @@ function readChecks(name){return [...document.querySelectorAll(`#ptFields input[
 function read(){
  if(!state||!$('ptFields'))return {};
  const v=id=>$(id)?.value??'';
- const raw=state.chosen==='spot'?{fee:v('ptFee'),hours:v('ptHoursSpot'),stay:v('ptStay')}:{hours:v('ptHours'),closed:readChecks('ptClosed'),price:v('ptPrice'),menu:v('ptMenu'),payments:readChecks('ptPay'),phone:v('ptPhone')};
+ const raw=state.chosen==='spot'?{fee:v('ptFee'),hours:v('ptHoursSpot'),stay:v('ptStay'),label:v('ptCategory')==='other'?v('ptLabel'):''}:{hours:v('ptHours'),closed:readChecks('ptClosed'),price:v('ptPrice'),menu:v('ptMenu'),payments:readChecks('ptPay'),phone:v('ptPhone')};
  return {place_type:state.chosen,category:v('ptCategory')||categoriesFor(state.chosen)[0],details:cleanDetails(state.chosen,raw)};
 }
 // Called by community.js on submit: the extra columns, and a confirmation when the type changes.
@@ -187,5 +208,5 @@ document.addEventListener('musubu:place-detail',e=>setTimeout(()=>renderDetail(e
 document.addEventListener('musubu:languagechange',()=>{const dialog=$('placeDialog');if(dialog?.open)setTimeout(()=>renderDetail(root.MUSUBU_EXPLORE?.selected),0);
  if(state){if(!$('wikiTypeStep').hidden)drawStep();else{const keep=read();state.details=keep.details;state.category=keep.category;drawHead();drawFields();}}});
 $('wikiEditor')?.addEventListener('close',close);
-root.MUSUBU_PLACE_TYPE=Object.freeze({...api,payload,confirmChange,renderDetail,historyLabel:(from,to)=>w('historyType',{from:w(from),to:w(to)})});
+root.MUSUBU_PLACE_TYPE=Object.freeze({...api,labelField,payload,confirmChange,renderDetail,historyLabel:(from,to)=>w('historyType',{from:w(from),to:w(to)})});
 })(typeof window!=='undefined'?window:globalThis);

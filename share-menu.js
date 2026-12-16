@@ -6,9 +6,9 @@ const SDK='https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
 const INTEGRITY='sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj';
 const FALLBACK=['https://t1.kakaocdn.net/kakao_js_sdk/2.8.1/kakao.min.js','sha384-OL+ylM/iuPLtW5U3XcvLSGhE8JzReKDank5InqlHGWPhb4140/yrBw0bg0y7+C9J'];
 const copy={
- ko:{title:'장소 공유하기',close:'닫기',kakao:'카카오톡',line:'LINE',copy:'링크 복사',copied:'장소 링크가 복사됐어요.',manual:'링크를 직접 복사해 주세요.',loading:'카카오톡 연결 중…',error:'카카오톡 연결에 실패했어요. 다시 시도해 주세요.',visit:'장소 바로가기',nonsan:'논산',fukuoka:'후쿠오카',place:'관광 이야기',shop:'지역 가맹점'},
- ja:{title:'場所を共有',close:'閉じる',kakao:'カカオトーク',line:'LINE',copy:'リンクをコピー',copied:'リンクをコピーしました。',manual:'リンクを手動でコピーしてください。',loading:'カカオトークに接続中…',error:'接続できませんでした。もう一度お試しください。',visit:'場所を見る',nonsan:'論山',fukuoka:'福岡',place:'観光ストーリー',shop:'地域のお店'},
- en:{title:'Share place',close:'Close',kakao:'KakaoTalk',line:'LINE',copy:'Copy link',copied:'Place link copied.',manual:'Copy the link manually.',loading:'Connecting to KakaoTalk…',error:'Could not connect to KakaoTalk. Please try again.',visit:'View place',nonsan:'Nonsan',fukuoka:'Fukuoka',place:'Travel stories',shop:'Local shop'}
+ ko:{title:'장소 공유하기',close:'닫기',kakao:'카카오톡',line:'LINE',instagram:'Instagram',instagramHint:'Instagram을 누르면 링크가 복사되고 DM이 열려요. 대화창에 붙여 넣어 주세요.',copy:'링크 복사',copied:'장소 링크가 복사됐어요.',manual:'링크를 직접 복사해 주세요.',loading:'카카오톡 연결 중…',error:'카카오톡 연결에 실패했어요. 다시 시도해 주세요.',visit:'장소 바로가기',nonsan:'논산',fukuoka:'후쿠오카',place:'관광 이야기',shop:'지역 가맹점'},
+ ja:{title:'場所を共有',close:'閉じる',kakao:'カカオトーク',line:'LINE',instagram:'Instagram',instagramHint:'Instagramを押すとリンクがコピーされ、DMが開きます。トークに貼り付けてください。',copy:'リンクをコピー',copied:'リンクをコピーしました。',manual:'リンクを手動でコピーしてください。',loading:'カカオトークに接続中…',error:'接続できませんでした。もう一度お試しください。',visit:'場所を見る',nonsan:'論山',fukuoka:'福岡',place:'観光ストーリー',shop:'地域のお店'},
+ en:{title:'Share place',close:'Close',kakao:'KakaoTalk',line:'LINE',instagram:'Instagram',instagramHint:'Instagram copies the link and opens your messages. Paste it into a chat.',copy:'Copy link',copied:'Place link copied.',manual:'Copy the link manually.',loading:'Connecting to KakaoTalk…',error:'Could not connect to KakaoTalk. Please try again.',visit:'View place',nonsan:'Nonsan',fukuoka:'Fukuoka',place:'Travel stories',shop:'Local shop'}
 };
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n;};
 let sdkPromise=null,dialog=null;
@@ -76,12 +76,14 @@ function preview(p){
  return wrap;
 }
 function lineUrl(p){return 'https://social-plugins.line.me/lineit/share?url='+encodeURIComponent(p.url)+'&text='+encodeURIComponent(p.name+' · MUSUBU');}
-const shapes={kakao:'<path d="M16 4C8.4 4 2 8.5 2 14.1c0 3.6 2.5 6.8 6.3 8.6L7 28l6.3-4.2c.9.1 1.8.2 2.7.2 7.6 0 14-4.5 14-10S23.6 4 16 4Z" fill="#332019"/><text x="16" y="17" text-anchor="middle" font-size="7.8" font-weight="bold" fill="#FEE500">TALK</text>',line:'<path d="M16 4C8.4 4 3 8.6 3 14.4c0 5.4 4.7 9.6 11.1 10.5l.8 3.6c.2 1 1 .8 1.7.3C25 23 29 19.4 29 14.4 29 8.6 23.6 4 16 4Z" fill="white"/><text x="16" y="18" text-anchor="middle" font-size="8" font-weight="bold" fill="#06C755">LINE</text>',copy:'<path d="M13 20l-2 2a5 5 0 0 1-7-7l5-5a5 5 0 0 1 7 0M19 12l2-2a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7 0M12 20l8-8" transform="translate(0 -1)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',pin:'<path d="M26 13c0 7-10 15-10 15S6 20 6 13a10 10 0 1 1 20 0Z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'};
+const shapes={kakao:'<path d="M16 4C8.4 4 2 8.5 2 14.1c0 3.6 2.5 6.8 6.3 8.6L7 28l6.3-4.2c.9.1 1.8.2 2.7.2 7.6 0 14-4.5 14-10S23.6 4 16 4Z" fill="#332019"/><text x="16" y="17" text-anchor="middle" font-size="7.8" font-weight="bold" fill="#FEE500">TALK</text>',line:'<path d="M16 4C8.4 4 3 8.6 3 14.4c0 5.4 4.7 9.6 11.1 10.5l.8 3.6c.2 1 1 .8 1.7.3C25 23 29 19.4 29 14.4 29 8.6 23.6 4 16 4Z" fill="white"/><text x="16" y="18" text-anchor="middle" font-size="8" font-weight="bold" fill="#06C755">LINE</text>',instagram:'<path d="M27 5 4 14.5l8.6 3.4M27 5l-7.5 22-6.9-9.1M27 5 12.6 17.9v7.6l3.7-4.1" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',copy:'<path d="M13 20l-2 2a5 5 0 0 1-7-7l5-5a5 5 0 0 1 7 0M19 12l2-2a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7 0M12 20l8-8" transform="translate(0 -1)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',pin:'<path d="M26 13c0 7-10 15-10 15S6 20 6 13a10 10 0 1 1 20 0Z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="16" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'};
 function glyph(kind){const b=el('span','musubu-share-icon '+kind);b.setAttribute('aria-hidden','true');b.innerHTML='<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">'+shapes[kind]+'</svg>';return b;}
 async function copyLink(url,d){
  if(navigator.clipboard?.writeText){try{await navigator.clipboard.writeText(url);return true;}catch{}}
  if(!d.open)return false;const input=el('textarea');input.value=url;input.readOnly=true;input.style.cssText='position:fixed;left:-9999px;top:0';d.append(input);input.select();let ok=false;try{ok=document.execCommand('copy');}catch{}input.remove();return ok;
 }
+// Instagram has no web address that receives a shared link, so the link is copied and the person's messages open.
+const INSTAGRAM='https://www.instagram.com/direct/inbox/';
 function open(p){
  if(dialog?.open)dialog.close();
  const l=copy[p.lang]||copy.ko,d=el('dialog','musubu-share-dialog');dialog=d;d.setAttribute('aria-label',l.title);
@@ -89,17 +91,19 @@ function open(p){
  const info=el('div','musubu-share-info'),infoText=el('div');infoText.append(el('strong','',p.name),el('small','',subtitle(p,l)));info.append(preview(p),infoText);
  const actions=el('div','musubu-share-actions'),status=el('p','musubu-share-status');status.setAttribute('role','status');
  const manual=el('input','musubu-share-manual');manual.value=p.url;manual.readOnly=true;manual.hidden=true;manual.setAttribute('aria-label',l.copy);manual.onclick=()=>manual.select();
- const k=el('button','musubu-share-option'),line=el('a','musubu-share-option'),c=el('button','musubu-share-option');k.type=c.type='button';
- k.append(glyph('kakao'),el('span','',l.kakao));line.append(glyph('line'),el('span','',l.line));c.append(glyph('copy'),el('span','',l.copy));line.href=lineUrl(p);line.target='_blank';line.rel='noopener noreferrer';
+ const k=el('button','musubu-share-option'),line=el('a','musubu-share-option'),g=el('a','musubu-share-option'),c=el('button','musubu-share-copy');k.type=c.type='button';
+ k.append(glyph('kakao'),el('span','',l.kakao));line.append(glyph('line'),el('span','',l.line));g.append(glyph('instagram'),el('span','',l.instagram));g.href=INSTAGRAM;g.target='_blank';g.rel='noopener noreferrer';c.append(glyph('copy'),el('span','',l.copy));line.href=lineUrl(p);line.target='_blank';line.rel='noopener noreferrer';
  let ready=false,busy=false;const diag=diagnostics[p.lang]||diagnostics.ko;const photoReady=preparePhoto(p);
  const fallback=el('button','musubu-share-option',diag.SYSTEM);fallback.type='button';fallback.style.cssText='display:none;min-height:36px;width:100%;font-size:12px;text-decoration:underline';
  fallback.onclick=()=>{if(navigator.share){try{navigator.share({title:p.name,text:p.name,url:p.url}).catch(e=>{if(e.name!=='AbortError')status.textContent=l.error;});}catch{status.textContent=l.error;}}};
  function showError(e,stage){if(!d.open)return;const code=errorCode(e,stage);status.textContent=(diag[code]||diag[stage]||l.error)+' ('+code+')';fallback.style.display=typeof navigator.share==='function'?'flex':'none';console.warn('[MUSUBU Kakao]',code);}
  function prepare(){if(busy)return;busy=true;k.disabled=true;fallback.style.display='none';status.textContent=l.loading;Promise.all([sdk(),photoReady]).then(()=>{ready=true;if(d.open)status.textContent='';}).catch(e=>{ready=false;showError(e,'SDK_LOAD');}).finally(()=>{busy=false;if(d.open)k.disabled=false;});}
  k.onclick=()=>{if(!ready){prepare();return;}try{status.textContent='';fallback.style.display='none';const result=initialize().Share.sendDefault(payload(p,l));result?.catch?.(e=>showError(e,'SHARE'));}catch(e){showError(e,'SHARE');}};
- c.onclick=async()=>{const ok=await copyLink(p.url,d);if(!d.open)return;status.textContent=ok?l.copied:l.manual;fallback.style.display='none';manual.hidden=ok;if(!ok){manual.focus();manual.select();}};
- if(p.region==='fukuoka')actions.append(line,k,c);else actions.append(k,line,c);
- d.append(head,info,actions,status,fallback,manual);document.body.append(d);
+ // One copy routine: the Instagram link opens by itself while the same click copies the address.
+ const copyNow=async()=>{const ok=await copyLink(p.url,d);if(!d.open)return;status.textContent=ok?l.copied:l.manual;fallback.style.display='none';manual.hidden=ok;if(!ok){manual.focus();manual.select();}};
+ c.onclick=copyNow;g.onclick=()=>{copyNow();};
+ if(p.region==='fukuoka')actions.append(line,k,g);else actions.append(k,line,g);
+ d.append(head,info,actions,el('p','musubu-share-hint',l.instagramHint),c,status,fallback,manual);document.body.append(d);
  d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}});
  d.addEventListener('close',()=>{d.remove();if(dialog===d){dialog=null;p.trigger?.focus({preventScroll:true});}},{once:true});
  d.showModal();prepare();
